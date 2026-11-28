@@ -1,16 +1,18 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import dynamic from "next/dynamic";
 import {AuthGate,type AppIdentity} from "./components/AuthGate";
-import {CarRegistrationScreen} from "./components/CarRegistrationScreen";
-import {AnalysisTab} from "./components/AnalysisTab";
-import {ExpensesHub} from "./components/ExpensesHub";
-import {WorkersHub} from "./components/WorkersHub";
-import {SettlementHub} from "./components/SettlementHub";
-import {SettingsHub} from "./components/SettingsHub";
-import {OfflineStatusBadge} from "./components/OfflineStatusBadge";
-import {ServiceWorkerRegister} from "./components/ServiceWorkerRegister";
-import {ErrorMonitor} from "./components/ErrorMonitor";
 import {ErrorBoundary} from "./components/ErrorBoundary";
+const SectionLoading=()=> <section role="status" className="card py-8 text-center text-sm txt-muted">جارٍ فتح الصفحة...</section>;
+const CarRegistrationScreen=dynamic(()=>import("./components/CarRegistrationScreen").then(m=>m.CarRegistrationScreen),{ssr:false,loading:SectionLoading});
+const AnalysisTab=dynamic(()=>import("./components/AnalysisTab").then(m=>m.AnalysisTab),{ssr:false,loading:SectionLoading});
+const ExpensesHub=dynamic(()=>import("./components/ExpensesHub").then(m=>m.ExpensesHub),{ssr:false,loading:SectionLoading});
+const WorkersHub=dynamic(()=>import("./components/WorkersHub").then(m=>m.WorkersHub),{ssr:false,loading:SectionLoading});
+const SettlementHub=dynamic(()=>import("./components/SettlementHub").then(m=>m.SettlementHub),{ssr:false,loading:SectionLoading});
+const SettingsHub=dynamic(()=>import("./components/SettingsHub").then(m=>m.SettingsHub),{ssr:false,loading:SectionLoading});
+const OfflineStatusBadge=dynamic(()=>import("./components/OfflineStatusBadge").then(m=>m.OfflineStatusBadge),{ssr:false});
+const ServiceWorkerRegister=dynamic(()=>import("./components/ServiceWorkerRegister").then(m=>m.ServiceWorkerRegister),{ssr:false});
+const ErrorMonitor=dynamic(()=>import("./components/ErrorMonitor").then(m=>m.ErrorMonitor),{ssr:false});
 type Tab="car"|"dashboard"|"expenses"|"workers"|"settlement"|"settings";
 const pages:{key:Tab;label:string;icon:string}[]=[
  {key:"car",label:"تسجيل سيارة",icon:"🚗"},
@@ -25,7 +27,6 @@ const valid=(v:string|null):v is Tab=>pages.some(x=>x.key===v);
 function CarwashApp({identity}:{identity:AppIdentity}){
  const [tab,setTab]=useState<Tab>("car");
  const [restored,setRestored]=useState(false);
- const [preloaded,setPreloaded]=useState(0);
  useEffect(()=>{
   try{
    const url=new URL(window.location.href);
@@ -42,12 +43,6 @@ function CarwashApp({identity}:{identity:AppIdentity}){
   window.addEventListener("popstate",pop);
   return()=>window.removeEventListener("popstate",pop);
  },[]);
- useEffect(()=>{
-  if(!restored)return;
-  const jobs=[1300,2600,3900,5100,6300].map((ms,i)=>
-   window.setTimeout(()=>setPreloaded(i+1),ms));
-  return()=>jobs.forEach(window.clearTimeout);
- },[restored]);
  const navigate=useCallback((next:Tab)=>{
   setTab(next);
   try{
@@ -74,11 +69,11 @@ function CarwashApp({identity}:{identity:AppIdentity}){
    </nav>
    <main className="content-section-wrapper">
     {restored&&tab==="car"&&<CarRegistrationScreen manager managerUserId={identity.userId}/>}
-    {restored&&(tab==="dashboard"||preloaded>=1)&&<div hidden={tab!=="dashboard"}><AnalysisTab/></div>}
-    {restored&&(tab==="expenses"||preloaded>=2)&&<div hidden={tab!=="expenses"}><ExpensesHub/></div>}
-    {restored&&(tab==="workers"||preloaded>=3)&&<div hidden={tab!=="workers"}><WorkersHub/></div>}
-    {restored&&(tab==="settlement"||preloaded>=4)&&<div hidden={tab!=="settlement"}><SettlementHub/></div>}
-    {restored&&(tab==="settings"||preloaded>=5)&&<div hidden={tab!=="settings"}><SettingsHub identity={identity}/></div>}
+    {restored&&tab==="dashboard"&&<AnalysisTab/>}
+    {restored&&tab==="expenses"&&<ExpensesHub/>}
+    {restored&&tab==="workers"&&<WorkersHub/>}
+    {restored&&tab==="settlement"&&<SettlementHub/>}
+    {restored&&tab==="settings"&&<SettingsHub identity={identity}/>}
    </main>
    <div id="toast-container"/>
    <OfflineStatusBadge/>
