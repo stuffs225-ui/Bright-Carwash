@@ -22,6 +22,14 @@ import {operatingResult,netProfitMarginPercent,displaySar,displayPercent,OPERATI
 import {ArabicDateField} from "./ArabicDateField";
 
 const PALETTE = ["#2563eb", "#7c3aed", "#059669", "#dc2626", "#d97706", "#0891b2", "#db2777", "#4f46e5", "#65a30d", "#9333ea"];
+// Share the verified snapshot across tab unmounts; this keeps the manager's
+// full-history dashboard instantly usable on repeat visits. Always revalidate
+// after writes or after a short freshness window.
+let historyCache:{entries:Entry[];expenses:Expense[];at:number;updatedAt:string}|null=null;
+let historyDirty=false;
+if(typeof window!=="undefined"){
+ window.addEventListener("carwash:data-changed",()=>{historyDirty=true;});
+}
 
 type DailyRow = { date: string; cars: number; cash: number; card: number; revenue: number; expenses: number; net: number };
 type Granularity = "daily" | "weekly" | "monthly";
@@ -74,12 +82,12 @@ export function AnalysisTab() {
   const [appliedFilter,setAppliedFilter]=useState({start:startDate,end:endDate,car:"",service:""});
   const refreshInFlight=useRef(false);
   const refreshAgain=useRef(false);
-  const [allEntries, setAllEntries] = useState<Entry[]>([]);
-  const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [historyReady,setHistoryReady]=useState(false);
+  const [allEntries, setAllEntries] = useState<Entry[]>(()=>historyCache?.entries||[]);
+  const [allExpenses, setAllExpenses] = useState<Expense[]>(()=>historyCache?.expenses||[]);
+  const [loading, setLoading] = useState(()=>!historyCache);
+  const [historyReady,setHistoryReady]=useState(()=>Boolean(historyCache));
   const [historyError,setHistoryError]=useState(false);
-  const [updatedAt,setUpdatedAt]=useState<string|null>(null);
+  const [updatedAt,setUpdatedAt]=useState<string|null>(()=>historyCache?.updatedAt||null);
   const [showDaily, setShowDaily] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [kpiDetails, setKpiDetails] = useState<"cars"|"revenue"|"expenses"|"net"|"cash"|"card"|"avgTicket"|"avgCars"|null>(null);
@@ -116,7 +124,12 @@ export function AnalysisTab() {
     }
   }
 
-  const loadHistory=useCallback(async()=>{
+  const loadHistory=useCallback(async(force=false)=>{
+    if(!force&&historyCache&&!historyDirty&&Date.now()-historyCache.at<20000){
+      setAllEntries(historyCache.entries);setAllExpenses(historyCache.expenses);
+      setUpdatedAt(historyCache.updatedAt);setHistoryReady(true);setLoading(false);
+      return;
+    }
     if(refreshInFlight.current){refreshAgain.current=true;return;}
     refreshInFlight.current=true;
     try{
@@ -127,7 +140,9 @@ export function AnalysisTab() {
             fetchHistory<Entry>("entries","id,car_type,service_type,cash_paid,card_paid,gross,payment_method,notes,occurred_at,worker_name,discount_amount,list_price"),
             fetchHistory<Expense>("expenses","id,expense_type,amount,notes,occurred_at,crew_business_date,recognition_kind"),
           ]);
-          setAllEntries(e);setAllExpenses(x);setUpdatedAt(new Date().toISOString());setHistoryReady(true);setHistoryError(false);setLoading(false);
+          const stamp=new Date().toISOString();
+          historyCache={entries:e,expenses:x,at:Date.now(),updatedAt:stamp};historyDirty=false;
+          setAllEntries(e);setAllExpenses(x);setUpdatedAt(stamp);setHistoryReady(true);setHistoryError(false);setLoading(false);
         }catch(err){
           setHistoryError(true);setLoading(false);
           showToast("خطأ في تحميل السجل الكامل: "+describeError(err),"error");
@@ -163,12 +178,12 @@ export function AnalysisTab() {
       .order("sort_order")
       .then(({ data }) => setServiceTypeOptions((data || []).map((s) => s.name)));
 
-    const afterCar=()=>{void loadHistory();};
+    const afterCar=()=>{void loadHistory(true);};
     window.addEventListener("carwash:data-changed",afterCar);
     const channel = supabase
       .channel("analysis-history-changes")
-      .on("postgres_changes", { event: "*", schema: "public", table: "entries" }, () => loadHistory())
-      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => loadHistory())
+      .on("postgres_changes", { event: "*", schema: "public", table: "entries" }, () => loadHistory(true))
+      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => loadHistory(true))
       .subscribe();
     return () => {
       window.removeEventListener("carwash:data-changed",afterCar);
