@@ -1,14 +1,16 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
+import dynamic from "next/dynamic";
 import type {AppIdentity} from "./AuthGate";
-import {SettingsTab} from "./SettingsTab";
-import {WorkerDirectorySettings} from "./WorkerDirectorySettings";
-import {InventoryTab} from "./InventoryTab";
-import {AccountSettings} from "./AccountSettings";
-import {AlertsTab} from "./AlertsTab";
-import {ReconciliationTab} from "./ReconciliationTab";
-import {UsersTab} from "./UsersTab";
-import {ImportSheetSection} from "./ImportSheetSection";
+const LoadingSection=()=> <section role="status" className="card text-center py-5 txt-muted">جارٍ فتح الإعداد...</section>;
+const SettingsTab=dynamic(()=>import("./SettingsTab").then(m=>m.SettingsTab),{ssr:false,loading:LoadingSection});
+const WorkerDirectorySettings=dynamic(()=>import("./WorkerDirectorySettings").then(m=>m.WorkerDirectorySettings),{ssr:false,loading:LoadingSection});
+const InventoryTab=dynamic(()=>import("./InventoryTab").then(m=>m.InventoryTab),{ssr:false,loading:LoadingSection});
+const AccountSettings=dynamic(()=>import("./AccountSettings").then(m=>m.AccountSettings),{ssr:false,loading:LoadingSection});
+const AlertsTab=dynamic(()=>import("./AlertsTab").then(m=>m.AlertsTab),{ssr:false,loading:LoadingSection});
+const ReconciliationTab=dynamic(()=>import("./ReconciliationTab").then(m=>m.ReconciliationTab),{ssr:false,loading:LoadingSection});
+const UsersTab=dynamic(()=>import("./UsersTab").then(m=>m.UsersTab),{ssr:false,loading:LoadingSection});
+const ImportSheetSection=dynamic(()=>import("./ImportSheetSection").then(m=>m.ImportSheetSection),{ssr:false,loading:LoadingSection});
 
 type Section="home"|"workers"|"services"|"operations"|"inventory"|"alerts"|"links"|"device"|"audit"|"backup";
 const cards:{key:Exclude<Section,"home">;title:string;description:string;icon:string}[]=[
