@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {createAdminClient} from "@/lib/supabaseAdmin";
 import {submissionInServerRiyadhDay} from "@/lib/workerSubmissionClock";
+import {acceptsNewRegistrationDiscount} from "@/lib/priceGovernance";
 import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
 import {capabilityHash,validCapability,managerAccess,NO_STORE,requestIsSameOrigin} from "@/lib/carwashCapability";
 export const runtime="nodejs";
@@ -53,8 +54,10 @@ export async function POST(request:Request){
     (!isManual&&(typeof body?.presetId!=="string"||!uuid.test(body.presetId)))||
     (isManual&&!manual))return reply(400,"بيانات الخدمة أو السعر الاستثنائي غير صالحة");
   const cash=money(body.cash),card=money(body.card),discount=money(body.discount);
-  if(cash===null||card===null||discount===null||cash+card<=0||discount>5000)
-   return reply(400,"مبالغ الدفع أو الخصم غير صحيحة");
+  if(cash===null||card===null||discount===null||cash+card<=0)
+   return reply(400,"مبالغ الدفع غير صحيحة");
+  if(!acceptsNewRegistrationDiscount(discount))
+   return reply(409,"الخصم غير متاح للتسجيلات الجديدة. راجع المدير لتسجيل أي عملية قديمة مؤجلة.");
   const notes=typeof body.notes==="string"?body.notes.trim():"";
   if(notes.length>500)return reply(400,"الملاحظات طويلة جدًا");
   const addons=Array.isArray(body.addons)?body.addons:null;
@@ -129,6 +132,8 @@ export async function POST(request:Request){
       .eq("created_by",access.user.id).eq("client_mutation_id",body.mutationId).maybeSingle();
      if(found.data?.id)return NextResponse.json({ok:true,id:found.data.id,duplicate:true},{headers:NO_STORE});
     }
+    if(/Insufficient measured material stock|Configured automatic material unavailable|Automatic material accounting not ready/i.test(error.message||""))
+     return reply(409,"مخزون المادة المطلوبة للخدمة غير كافٍ. أبلغ المدير لتحديث الجرد أو تعطيل الوصفة قبل إعادة التسجيل.");
     return reply(409,"تعذر تسجيل السيارة: تأكد من السعر وحالة اليوم. "+error.message.slice(0,120));
    }
    return NextResponse.json({ok:true,id:data?.id,duplicate:false},{headers:NO_STORE});
@@ -175,6 +180,8 @@ export async function POST(request:Request){
     return reply(410,"رابط العامل انتهى أو أُلغي. اطلب رابطًا جديدًا.");
    if(/limit reached|rate limit|Too many new registrations/i.test(msg))
     return reply(429,"تجاوز عدد المحاولات المسموح مؤقتًا؛ انتظر ثم أعد المزامنة.");
+   if(/Insufficient measured material stock|Configured automatic material unavailable|Automatic material accounting not ready/i.test(msg))
+    return reply(409,"مخزون المواد المقاسة لهذه الخدمة غير كافٍ. العملية لم تُسجَّل وتبقى محفوظة للمراجعة.");
    if(/approved|price|discount|payment|addon|manual|not open|review/i.test(msg))
     return reply(409,"السعر أو حالة اليوم غير معتمدة؛ احتفظ بالعملية على الجهاز وراجع المدير.");
    return reply(503,"لم ينجح الحفظ؛ أعد المحاولة بنفس العملية دون تسجيل جديد.");

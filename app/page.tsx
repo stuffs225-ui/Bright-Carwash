@@ -1,16 +1,18 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import dynamic from "next/dynamic";
 import {AuthGate,type AppIdentity} from "./components/AuthGate";
-import {CarRegistrationScreen} from "./components/CarRegistrationScreen";
-import {AnalysisTab} from "./components/AnalysisTab";
-import {ExpensesHub} from "./components/ExpensesHub";
-import {WorkersHub} from "./components/WorkersHub";
-import {SettlementHub} from "./components/SettlementHub";
-import {SettingsHub} from "./components/SettingsHub";
-import {OfflineStatusBadge} from "./components/OfflineStatusBadge";
-import {ServiceWorkerRegister} from "./components/ServiceWorkerRegister";
-import {ErrorMonitor} from "./components/ErrorMonitor";
 import {ErrorBoundary} from "./components/ErrorBoundary";
+const SectionLoading=()=> <section role="status" className="card py-8 text-center text-sm txt-muted">جارٍ فتح الصفحة...</section>;
+const CarRegistrationScreen=dynamic(()=>import("./components/CarRegistrationScreen").then(m=>m.CarRegistrationScreen),{ssr:false,loading:SectionLoading});
+const AnalysisTab=dynamic(()=>import("./components/AnalysisTab").then(m=>m.AnalysisTab),{ssr:false,loading:SectionLoading});
+const ExpensesHub=dynamic(()=>import("./components/ExpensesHub").then(m=>m.ExpensesHub),{ssr:false,loading:SectionLoading});
+const WorkersHub=dynamic(()=>import("./components/WorkersHub").then(m=>m.WorkersHub),{ssr:false,loading:SectionLoading});
+const SettlementHub=dynamic(()=>import("./components/SettlementHub").then(m=>m.SettlementHub),{ssr:false,loading:SectionLoading});
+const SettingsHub=dynamic(()=>import("./components/SettingsHub").then(m=>m.SettingsHub),{ssr:false,loading:SectionLoading});
+const OfflineStatusBadge=dynamic(()=>import("./components/OfflineStatusBadge").then(m=>m.OfflineStatusBadge),{ssr:false});
+const ServiceWorkerRegister=dynamic(()=>import("./components/ServiceWorkerRegister").then(m=>m.ServiceWorkerRegister),{ssr:false});
+const ErrorMonitor=dynamic(()=>import("./components/ErrorMonitor").then(m=>m.ErrorMonitor),{ssr:false});
 type Tab="car"|"dashboard"|"expenses"|"workers"|"settlement"|"settings";
 const pages:{key:Tab;label:string;icon:string}[]=[
  {key:"car",label:"تسجيل سيارة",icon:"🚗"},
@@ -55,7 +57,7 @@ function CarwashApp({identity}:{identity:AppIdentity}){
   <div className="app-shell" dir="rtl">
    <header className="app-header carwash-compact-header">
     <h1 className="text-2xl sm:text-3xl font-extrabold">مغسلة سيارتك اللامعة</h1>
-    <p className="text-sm opacity-90 mt-1">إدارة المغسلة</p>
+
    </header>
    <nav className="carwash-main-tabs" aria-label="الصفحات الرئيسية">
     {pages.map(p=><button type="button" key={p.key}
@@ -67,11 +69,11 @@ function CarwashApp({identity}:{identity:AppIdentity}){
    </nav>
    <main className="content-section-wrapper">
     {restored&&tab==="car"&&<CarRegistrationScreen manager managerUserId={identity.userId}/>}
-    {restored&&<div hidden={tab!=="dashboard"}><AnalysisTab/></div>}
+    {restored&&tab==="dashboard"&&<AnalysisTab/>}
     {restored&&tab==="expenses"&&<ExpensesHub/>}
     {restored&&tab==="workers"&&<WorkersHub/>}
     {restored&&tab==="settlement"&&<SettlementHub/>}
-    {restored&&tab==="settings"&&<SettingsHub/>}
+    {restored&&tab==="settings"&&<SettingsHub identity={identity}/>}
    </main>
    <div id="toast-container"/>
    <OfflineStatusBadge/>
