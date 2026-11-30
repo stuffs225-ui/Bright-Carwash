@@ -1,4 +1,5 @@
 import type { Entry, Expense } from "./types";
+import { subtractExisting } from "./importDelta";
 
 // نفس منطق التحليل بالضبط اللي استُخدم بالترحيل الأول (scripts/migrate.mjs)
 // عشان أي شيت بنفس تنسيق Google Sheets الأصلي (Main_Data + Expenses) يُقرأ
@@ -50,10 +51,13 @@ const EXPENSE_TYPE_ALIASES: Record<string, string> = {
 
 export type ParsedImport = {
   entries: Omit<Entry, "id" | "gross" | "payment_method" | "pending">[];
-  expenses: Omit<Expense, "id">[];
+  expenses: ImportedExpense[];
   skippedEntries: number;
   skippedExpenses: number;
 };
+
+type ImportedExpense = Omit<Expense, "id"> & { legacy_ref?: string | null };
+type ExpenseMatch = Pick<ImportedExpense, "occurred_at" | "expense_type" | "amount" | "legacy_ref">;
 
 export async function parseSheet(buffer: ArrayBuffer): Promise<ParsedImport> {
   const XLSX = await import("xlsx");
@@ -110,6 +114,9 @@ export async function parseSheet(buffer: ArrayBuffer): Promise<ParsedImport> {
   const expenseSheet = workbook.Sheets["Expenses"];
   if (expenseSheet) {
     const expenseRows = XLSX.utils.sheet_to_json(expenseSheet, { header: 1, defval: null, range: 1 }) as unknown[][];
+    const headers = XLSX.utils.sheet_to_json(expenseSheet, { header: 1, range: "A1:H1" }) as unknown[][];
+    const referenceColumn = headers[0]?.findIndex(cell => String(cell).trim().toLowerCase() === "no") ?? -1;
+    const references = new Set<number>();
     for (const row of expenseRows) {
       const dateCell = row[0];
       const rawType = row[1];
@@ -127,11 +134,18 @@ export async function parseSheet(buffer: ArrayBuffer): Promise<ParsedImport> {
       }
 
       const type = String(rawType).trim();
+      const sourceNumber = Number(row[referenceColumn]);
+      const expenseNumber = Number.isSafeInteger(sourceNumber) && sourceNumber > 0 ? sourceNumber : null;
+      if (expenseNumber !== null) {
+        if (references.has(expenseNumber)) throw new Error(`رقم المصروف مكرر في الملف: ${expenseNumber}`);
+        references.add(expenseNumber);
+      }
       expenses.push({
         expense_type: EXPENSE_TYPE_ALIASES[type] || type,
         amount,
         notes: notes ? String(notes).trim() : null,
         occurred_at: occurredAt,
+        ...(expenseNumber !== null ? { legacy_ref: `Expenses:${expenseNumber}` } : {}),
       });
     }
   }
@@ -143,14 +157,26 @@ export async function parseSheet(buffer: ArrayBuffer): Promise<ParsedImport> {
 // (للدقيقة، بدون ثواني) + النوع + المبلغ الإجمالي — بدون رقم مميز بالشيت
 // هذا أدق ما يُميّز نفس العملية دون تحسّس زائد لثواني غير موثوقة بالإكسل.
 function minuteKey(occurredAt: string): string {
-  return occurredAt.slice(0, 16); // YYYY-MM-DDTHH:MM
+  return new Date(occurredAt).toISOString().slice(0, 16);
 }
 
-export function entryKey(e: { occurred_at: string; car_type: string; service_type: string; cash_paid: number; card_paid: number }): string {
-  const gross = (Number(e.cash_paid) || 0) + (Number(e.card_paid) || 0);
+export function entryKey(e: {
+  occurred_at: string; car_type: string; service_type: string; cash_paid: number; card_paid: number;
+  legacy_import_flag?: string | null; legacy_reported_total?: number | null;
+}): string {
+  const paid = (Number(e.cash_paid) || 0) + (Number(e.card_paid) || 0);
+  const gross = e.legacy_import_flag === "missing_payment" && paid === 0 ? Number(e.legacy_reported_total) || 0 : paid;
   return `${minuteKey(e.occurred_at)}|${e.car_type}|${e.service_type}|${gross.toFixed(2)}`;
 }
 
 export function expenseKey(x: { occurred_at: string; expense_type: string; amount: number }): string {
   return `${minuteKey(x.occurred_at)}|${x.expense_type}|${Number(x.amount).toFixed(2)}`;
+}
+
+export function subtractExistingExpenses(incoming: ImportedExpense[], existing: ExpenseMatch[]): ImportedExpense[] {
+  const knownReferences = new Set(existing.map(row => row.legacy_ref).filter(Boolean));
+  const unmatched = incoming.filter(row => !row.legacy_ref || !knownReferences.has(row.legacy_ref));
+  const legacyWithoutNumber = existing.filter(row => !/^Expenses:\d+$/.test(row.legacy_ref ?? ""));
+  const candidates = incoming.some(row => row.legacy_ref) ? legacyWithoutNumber : existing;
+  return subtractExisting(unmatched, candidates, expenseKey, expenseKey);
 }
