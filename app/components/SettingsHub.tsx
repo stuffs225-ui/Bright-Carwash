@@ -1,4 +1,5 @@
 "use client";
+import {ThemeSwitch} from "./ModeSwitch";
 import {useEffect,useMemo,useState} from "react";
 import dynamic from "next/dynamic";
 import type {AppIdentity} from "./AuthGate";
@@ -34,6 +35,7 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
  useEffect(()=>{
   const readRoute=()=>{
    const query=new URLSearchParams(window.location.search);
+   if(query.get("tab")!=="settings")return;
    const wanted=query.get("section");
    setSection(validSection(wanted)?wanted:"home");
    const id=query.get("worker")||"";
@@ -82,6 +84,10 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
    </div>
   </section>
   {section==="home"&&<>
+   <section className="card space-y-2">
+    <h3 className="subsection-title mb-0">مظهر الواجهة</h3>
+    <ThemeSwitch/>
+   </section>
    <div className="grid grid-cols-2 md:grid-cols-3 gap-2" data-testid="settings-quick-actions">
     <button type="button" className="btn-primary py-3" onClick={()=>navigate("workers",{quickAdd:true})}>+ عامل جديد</button>
     <button type="button" className="btn-secondary py-3" onClick={()=>navigate("services")}>تعديل الأسعار</button>

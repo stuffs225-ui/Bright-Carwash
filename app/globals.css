@@ -62,7 +62,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root[data-theme="auto"] {
     --primary: #60a5fa;
     --primary-strong: #3b82f6;
     --on-primary: #06122a;

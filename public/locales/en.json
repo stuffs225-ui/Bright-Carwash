@@ -99,6 +99,8 @@
   "ready.sharePhoto": "Share photo separately",
   "ready.confirmDelivery": "Confirm car delivery?",
   "ready.savedReady": "Car status updated.",
+  "ready.savingDelivery": "Saving the delivery…",
+  "ready.deliveryFailed": "Delivery could not be confirmed. Check your connection and try again.",
   "ready.savedDelivered": "Delivery recorded.",
   "ready.savedPhoto": "Photo saved.",
   "ready.noPhone": "No valid customer phone for this car.",

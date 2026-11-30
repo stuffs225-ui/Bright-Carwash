@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection,workerTime,type WorkerLocale} from "@/lib/workerI18n";
@@ -36,14 +36,19 @@ async function imageForShare(raw:File):Promise<File>{
  }finally{URL.revokeObjectURL(url);}
 }
 
-export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
- token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number
+export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,active=true}:{
+ token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;active?:boolean
 }){
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
  const [open,setOpen]=useState(false);
  const [cars,setCars]=useState<Car[]>([]);
  const [readyMessage,setReadyMessage]=useState("");
  const [busy,setBusy]=useState("");
+ const pending=useRef(new Set<string>());
+ const [pendingCount,setPendingCount]=useState(0);
+ const revision=useRef(0);
+ const summaryRead=useRef(0);
+ const listRead=useRef(0);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [truncated,setTruncated]=useState(false);
@@ -65,52 +70,84 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
   const response=await fetch("/api/worker-links/active",{
    method:"POST",headers:await headers(),
    body:JSON.stringify({op,entryId,...(token?{token}:{})}),
-   credentials:"same-origin",cache:"no-store",keepalive:op==="share_opened"
+   credentials:"same-origin",cache:"no-store",keepalive:op==="share_opened"||op==="delivered",
+   signal:op==="delivered"?AbortSignal.timeout(20000):undefined
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(data.error||"تعذر تحميل السيارات");
   return data;
  },[headers,token]);
  const loadSummary=useCallback(async()=>{
+  if(pending.current.size)return;
+  const started=revision.current;
+  const read=++summaryRead.current;
+  const current=()=>started===revision.current&&read===summaryRead.current;
   try{
    const data=await call("today_summary");
-   if(data?.ok===true&&data.counts&&typeof data.today==="string"){
+   if(current()&&data?.ok===true&&data.counts&&typeof data.today==="string"){
     setSummary(data as TodaySummary);setSummaryError("");
    }
-  }catch(e){setSummaryError(e instanceof Error?e.message:"تعذر تحديث ملخص اليوم");}
+  }catch(e){if(current())setSummaryError(e instanceof Error?e.message:"تعذر تحديث ملخص اليوم");}
  },[call]);
- useEffect(()=>{
-  void loadSummary();
-  const timer=window.setInterval(()=>{
-   if(!document.hidden&&navigator.onLine)void loadSummary();
-  },20000);
-  return()=>window.clearInterval(timer);
- },[loadSummary,refreshKey]);
+ useEffect(()=>{void loadSummary();},[loadSummary,refreshKey]);
  const load=useCallback(async()=>{
+  if(pending.current.size)return;
+  const started=revision.current;
+  const read=++listRead.current;
+  const current=()=>started===revision.current&&read===listRead.current;
   try{
    const data=await call("list");
+   if(!current())return;
    setCars(data.cars||[]);
    setReadyMessage(data.readyMessage||"سيارتك جاهزة للاستلام من مغسلة سيارتك اللامعة.");
    setTruncated(!!data.truncated);
-   setError("");
-  }catch(e){setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}
+  }catch(e){if(current())setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}
  },[call]);
+ useEffect(()=>{if(open)void load();},[open,load,refreshKey]);
  useEffect(()=>{
-  if(!open)return;
-  void load();
-  const timer=window.setInterval(()=>{if(!document.hidden&&navigator.onLine)void load();},25000);
-  return()=>window.clearInterval(timer);
- },[open,load,refreshKey]);
+  if(!active)return;
+  const refresh=()=>{
+   if(!document.hidden&&navigator.onLine){void loadSummary();if(open)void load();}
+  };
+  const timer=window.setInterval(refresh,20000);
+  window.addEventListener("online",refresh);
+  document.addEventListener("visibilitychange",refresh);
+  return()=>{
+   window.clearInterval(timer);
+   window.removeEventListener("online",refresh);
+   document.removeEventListener("visibilitychange",refresh);
+  };
+ },[active,open,load,loadSummary]);
 
+ function moveSummary(car:Car,from:Status,to:Status){
+  setSummary(previous=>{
+   if(!previous||previous.archived||previous.today!==car.date||previous.counts[from]<1)return previous;
+   const counts={...previous.counts};
+   counts[from]--;counts[to]++;
+   return {...previous,counts};
+  });
+ }
  async function deliver(car:Car){
-  if(busy||car.status==="delivered")return;
-  setBusy(car.id);setError("");setNotice("");
+  if(busy===car.id||car.status==="delivered"||pending.current.has(car.id))return;
+  if(!navigator.onLine){setError(workerText("ar","ready.deliveryFailed"));return;}
+  pending.current.add(car.id);setPendingCount(pending.current.size);
+  revision.current++;
+  setError("");setNotice("");
+  setCars(rows=>rows.map(row=>row.id===car.id?{...row,status:"delivered"}:row));
+  moveSummary(car,car.status,"delivered");
   try{
-   await call("delivered",car.id);
+   const result=await call("delivered",car.id);
+   if(result.ok!==true||result.status!=="delivered")throw Error("Delivery was not confirmed");
    setNotice(workerText("ar","ready.savedDelivered"));
-   await load();void loadSummary();
-  }catch(e){setError(e instanceof Error?e.message:"فشل تحديث حالة السيارة");}
-  finally{setBusy("");}
+   window.dispatchEvent(new Event("carwash:delivery-saved"));
+  }catch{
+   setCars(rows=>rows.map(row=>row.id===car.id?car:row));
+   moveSummary(car,"delivered",car.status);
+   setError(workerText("ar","ready.deliveryFailed"));
+  }finally{
+   pending.current.delete(car.id);setPendingCount(pending.current.size);
+   if(pending.current.size===0){void load();void loadSummary();}
+  }
  }
  async function upload(car:Car,original:File){
   if(busy)return;
@@ -133,7 +170,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
   finally{setBusy("");}
  }
  function share(car:Car){
-  if(car.status==="delivered"||busy)return;
+  if(car.status==="delivered"||busy||pending.current.has(car.id))return;
   setError("");setNotice("");
   const phone=(car.phone||"").replace(/\D/g,"");
   if(!/^9665\d{8}$/.test(phone)){
@@ -183,6 +220,9 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
    {summary.truncated&&<p className="txt-warning text-xs" role="status">{tt("ready.countsLimited")}</p>}
   </div>}
   {summaryError&&<p className="txt-warning text-xs" role="status">{workerMessage(locale,summaryError,"error.cars")}</p>}
+  {pendingCount>0&&<p className="txt-muted text-sm" role="status">{tt("ready.savingDelivery")}</p>}
+  {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error,"ready.deliveryFailed")}</p>}
+  {notice&&<p className="txt-cash text-sm" role="status">{workerMessage(locale,notice,"ready.savedReady")}</p>}
   {open&&<>
    <div className="flex flex-wrap gap-2">
     <button type="button" className={scope==="today"?"btn-primary text-xs":"btn-secondary text-xs"}
@@ -199,8 +239,6 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
    </div>
    <p className="txt-muted text-xs">{tt("ready.archived")}</p>
    {truncated&&<p className="txt-warning text-sm">{tt("ready.truncated")}</p>}
-   {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error,"error.cars")}</p>}
-   {notice&&<p className="txt-cash text-sm" role="status">{workerMessage(locale,notice,"ready.savedReady")}</p>}
 
    {visibleCars.length===0?<p className="txt-muted text-sm">{tt("ready.statusMissing")}</p>:
     <div className="space-y-3">{visibleCars.map(car=><div key={car.id}
@@ -218,7 +256,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
        <button type="button" className="btn-primary py-3"
         disabled={!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>
        <button type="button" className="btn-secondary py-3"
-        disabled={!!busy} onClick={()=>void deliver(car)}>{tt("ready.markDelivered")}</button>
+        disabled={busy===car.id} onClick={()=>void deliver(car)}>{tt("ready.markDelivered")}</button>
       </div>
       <details className="rounded-lg border p-2 text-sm" style={{borderColor:"var(--border)"}}>
        <summary className="cursor-pointer txt-muted">{tt("ready.photoOptional")}</summary>

@@ -22,13 +22,19 @@ import {operatingResult,netProfitMarginPercent,displaySar,displayPercent,OPERATI
 import {ArabicDateField} from "./ArabicDateField";
 
 const PALETTE = ["#2563eb", "#7c3aed", "#059669", "#dc2626", "#d97706", "#0891b2", "#db2777", "#4f46e5", "#65a30d", "#9333ea"];
-// Share the verified snapshot across tab unmounts; this keeps the manager's
-// full-history dashboard instantly usable on repeat visits. Always revalidate
-// after writes or after a short freshness window.
-let historyCache:{entries:Entry[];expenses:Expense[];at:number;updatedAt:string}|null=null;
-let historyDirty=false;
-if(typeof window!=="undefined"){
- window.addEventListener("carwash:data-changed",()=>{historyDirty=true;});
+type HistoryRow<T> = T & { id:string;updated_at:string;deleted_at:string|null };
+const ENTRY_COLUMNS="id,car_type,service_type,cash_paid,card_paid,gross,payment_method,notes,occurred_at,worker_name,discount_amount,list_price,updated_at,deleted_at";
+const EXPENSE_COLUMNS="id,expense_type,amount,notes,occurred_at,crew_business_date,recognition_kind,updated_at,deleted_at";
+function mergeHistory<T>(previous:HistoryRow<T>[], changes:HistoryRow<T>[]):HistoryRow<T>[] {
+  const merged=new Map(previous.map(row=>[row.id,row]));
+  for(const row of changes){
+    if(row.deleted_at)merged.delete(row.id);
+    else merged.set(row.id,row);
+  }
+  return Array.from(merged.values());
+}
+function latestUpdate<T>(rows:HistoryRow<T>[], previous=0){
+  return rows.reduce((latest,row)=>Math.max(latest,Date.parse(row.updated_at)||0),previous);
 }
 
 type DailyRow = { date: string; cars: number; cash: number; card: number; revenue: number; expenses: number; net: number };
@@ -82,12 +88,15 @@ export function AnalysisTab() {
   const [appliedFilter,setAppliedFilter]=useState({start:startDate,end:endDate,car:"",service:""});
   const refreshInFlight=useRef(false);
   const refreshAgain=useRef(false);
-  const [allEntries, setAllEntries] = useState<Entry[]>(()=>historyCache?.entries||[]);
-  const [allExpenses, setAllExpenses] = useState<Expense[]>(()=>historyCache?.expenses||[]);
-  const [loading, setLoading] = useState(()=>!historyCache);
-  const [historyReady,setHistoryReady]=useState(()=>Boolean(historyCache));
+  const history=useRef<{entries:HistoryRow<Entry>[];expenses:HistoryRow<Expense>[];
+    entriesAt:number;expensesAt:number}|null>(null);
+  const needsFullRefresh=useRef(false);
+  const [allEntries, setAllEntries] = useState<Entry[]>([]);
+  const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [historyReady,setHistoryReady]=useState(false);
   const [historyError,setHistoryError]=useState(false);
-  const [updatedAt,setUpdatedAt]=useState<string|null>(()=>historyCache?.updatedAt||null);
+  const [updatedAt,setUpdatedAt]=useState<string|null>(null);
   const [showDaily, setShowDaily] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [kpiDetails, setKpiDetails] = useState<"cars"|"revenue"|"expenses"|"net"|"cash"|"card"|"avgTicket"|"avgCars"|null>(null);
@@ -124,28 +133,39 @@ export function AnalysisTab() {
     }
   }
 
-  const loadHistory=useCallback(async(force=false)=>{
-    if(!force&&historyCache&&!historyDirty&&Date.now()-historyCache.at<20000){
-      setAllEntries(historyCache.entries);setAllExpenses(historyCache.expenses);
-      setUpdatedAt(historyCache.updatedAt);setHistoryReady(true);setLoading(false);
-      return;
-    }
+  const loadHistory=useCallback(async(full=false)=>{
+    if(full)needsFullRefresh.current=true;
     if(refreshInFlight.current){refreshAgain.current=true;return;}
     refreshInFlight.current=true;
+    async function readChanges<T>(table:"entries"|"expenses",columns:string,watermark:number){
+      if(!watermark)return fetchHistory<HistoryRow<T>>(table,columns);
+      // Overlap the latest server timestamp to include rows committed during the previous read.
+      const since=new Date(Math.max(0,watermark-30000)).toISOString();
+      return fetchAllRows<HistoryRow<T>>(async(from,to)=>{
+        const result=await supabase.from(table).select(columns).gte("updated_at",since)
+          .order("updated_at").order("id").range(from,to);
+        return {data:(result.data||[]) as unknown as HistoryRow<T>[],error:result.error};
+      });
+    }
     try{
       do{
         refreshAgain.current=false;
+        const previous=needsFullRefresh.current?null:history.current;
+        needsFullRefresh.current=false;
         try{
-          const [e,x]=await Promise.all([
-            fetchHistory<Entry>("entries","id,car_type,service_type,cash_paid,card_paid,gross,payment_method,notes,occurred_at,worker_name,discount_amount,list_price"),
-            fetchHistory<Expense>("expenses","id,expense_type,amount,notes,occurred_at,crew_business_date,recognition_kind"),
+          const [entryChanges,expenseChanges]=await Promise.all([
+            readChanges<Entry>("entries",ENTRY_COLUMNS,previous?.entriesAt||0),
+            readChanges<Expense>("expenses",EXPENSE_COLUMNS,previous?.expensesAt||0)
           ]);
-          const stamp=new Date().toISOString();
-          historyCache={entries:e,expenses:x,at:Date.now(),updatedAt:stamp};historyDirty=false;
-          setAllEntries(e);setAllExpenses(x);setUpdatedAt(stamp);setHistoryReady(true);setHistoryError(false);setLoading(false);
+          const entries=previous?mergeHistory(previous.entries,entryChanges):entryChanges;
+          const expenses=previous?mergeHistory(previous.expenses,expenseChanges):expenseChanges;
+          history.current={entries,expenses,entriesAt:latestUpdate(entryChanges,previous?.entriesAt),
+            expensesAt:latestUpdate(expenseChanges,previous?.expensesAt)};
+          setAllEntries(entries);setAllExpenses(expenses);setUpdatedAt(new Date().toISOString());
+          setHistoryReady(true);setHistoryError(false);setLoading(false);
         }catch(err){
           setHistoryError(true);setLoading(false);
-          showToast("خطأ في تحميل السجل الكامل: "+describeError(err),"error");
+          if(previous||history.current)showToast("تعذر تحديث الأرقام المالية: "+describeError(err),"error");
         }
       }while(refreshAgain.current);
     }finally{refreshInFlight.current=false;}
@@ -178,15 +198,24 @@ export function AnalysisTab() {
       .order("sort_order")
       .then(({ data }) => setServiceTypeOptions((data || []).map((s) => s.name)));
 
-    const afterCar=()=>{void loadHistory(true);};
-    window.addEventListener("carwash:data-changed",afterCar);
+    let refreshTimer:ReturnType<typeof setTimeout>|undefined;
+    const scheduleRefresh=(full=false)=>{
+      if(full)needsFullRefresh.current=true;
+      if(refreshTimer!==undefined)clearTimeout(refreshTimer);
+      refreshTimer=setTimeout(()=>{refreshTimer=undefined;void loadHistory();},250);
+    };
+    const afterChange=()=>scheduleRefresh();
     const channel = supabase
       .channel("analysis-history-changes")
-      .on("postgres_changes", { event: "*", schema: "public", table: "entries" }, () => loadHistory(true))
-      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, () => loadHistory(true))
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "entries" }, event=>scheduleRefresh(event.eventType==="DELETE"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "expenses" }, event=>scheduleRefresh(event.eventType==="DELETE"))
+      .subscribe(status=>{if(status==="SUBSCRIBED"&&history.current)scheduleRefresh();});
+    window.addEventListener("carwash:data-changed",afterChange);
+    window.addEventListener("online",afterChange);
     return () => {
-      window.removeEventListener("carwash:data-changed",afterCar);
+      if(refreshTimer!==undefined)clearTimeout(refreshTimer);
+      window.removeEventListener("carwash:data-changed",afterChange);
+      window.removeEventListener("online",afterChange);
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

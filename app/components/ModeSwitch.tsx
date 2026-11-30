@@ -10,7 +10,7 @@ const CHOICES: { value: ThemeChoice; label: string; title: string }[] = [
 ];
 
 export function ThemeSwitch() {
-  const [theme, setThemeState] = useState<ThemeChoice>("auto");
+  const [theme, setThemeState] = useState<ThemeChoice>("light");
 
   useEffect(() => {
     const current = getTheme();

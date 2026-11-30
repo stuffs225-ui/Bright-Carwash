@@ -143,7 +143,6 @@ export function ExpensesTab(){
    setSelectedMonth(expenseDate.slice(0,7));
    resetForm();
    window.dispatchEvent(new Event("carwash:data-changed"));
-   void loadExpenses();
   }finally{setSubmitting(false);}
  }
  async function removeExpense(exp:Expense){

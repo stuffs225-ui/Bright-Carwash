@@ -99,6 +99,8 @@
   "ready.sharePhoto": "مشاركة الصورة منفصلًا",
   "ready.confirmDelivery": "تأكيد تسليم السيارة؟",
   "ready.savedReady": "تم تحديث حالة السيارة.",
+  "ready.savingDelivery": "جارٍ حفظ تسليم السيارة…",
+  "ready.deliveryFailed": "تعذر تأكيد التسليم. تحقق من الاتصال وحاول مرة أخرى.",
   "ready.savedDelivered": "تم توثيق التسليم.",
   "ready.savedPhoto": "تم حفظ الصورة.",
   "ready.noPhone": "لا يوجد رقم جوال صالح لهذه السيارة.",

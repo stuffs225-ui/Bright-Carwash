@@ -3,7 +3,7 @@ const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium;
- const browser=await engine.launch({headless:true});
+ const browser=await engine.launch({headless:true,...(process.env.CHROMIUM_BIN?{executablePath:process.env.CHROMIUM_BIN}:{})});
  const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
  await context.addInitScript(()=>{
   Object.defineProperty(navigator,"canShare",{configurable:true,value:p=>p.files?.length===1});
@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
  // verifies that untouched devices start in Hausa and remembers last choice.
  await context.addInitScript(()=>localStorage.setItem('bright_carwash_worker_lang_v1','ar'));
  const page=await context.newPage();
- const recorded=new Map();let writes=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
+ const recorded=new Map();let writes=0,deliveries=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
  const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
  const car={id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:25,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
  await page.route('**/api/worker-links/**',async route=>{
@@ -28,7 +28,13 @@ const assert=require('node:assert/strict');
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
     cash:25*recorded.size,card:0,crew:10*recorded.size,cars:recorded.size,truncated:false};
    if(body.op==='share_opened')car.status='ready';
-   if(body.op==='delivered')car.status='delivered';
+   if(body.op==='delivered'){
+    deliveries++;
+    await new Promise(resolve=>setTimeout(resolve,1300));
+    if(deliveries===1)return route.fulfill({status:503,json:{error:"synthetic failure"}});
+    car.status='delivered';
+    return route.fulfill({json:{ok:true,status:'delivered'}});
+   }
    if(body.op!=='today_summary')
     json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:{ok:true};
   }
@@ -115,7 +121,15 @@ const assert=require('node:assert/strict');
  checks.push('Share directly opens selected customer WhatsApp with Arabic text and logs only attempt');
  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.type());void d.dismiss()});
  await actions.getByRole('button',{name:'تم التسليم',exact:true}).click();
+ await page.getByText('جارٍ حفظ تسليم السيارة…',{exact:true}).waitFor({timeout:800});
+ await actions.waitFor({state:'hidden',timeout:800});
+ await page.getByText(/تعذر تأكيد التسليم/).waitFor();
+ await actions.waitFor();
+ await actions.getByRole('button',{name:'تم التسليم',exact:true}).click();
+ await actions.waitFor({state:'hidden',timeout:800});
  await page.getByText('تم توثيق التسليم.',{exact:true}).waitFor();
+ assert.equal(deliveries,2);
+ checks.push('Delivery updates before a slow server response and restores the row on failure');
  assert.deepEqual(dialogs,[],'Delivery must not trigger a confirmation popup');
  assert.equal(await page.getByTestId('direct-ready-actions').count(),0);
  checks.push('Delivered directly from the ready list with no confirmation dialog');

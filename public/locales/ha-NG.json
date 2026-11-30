@@ -99,6 +99,8 @@
   "ready.sharePhoto": "Tura hoto dabam",
   "ready.confirmDelivery": "A tabbatar an miƙa motar?",
   "ready.savedReady": "An sabunta halin motar.",
+  "ready.savingDelivery": "Ana adana bayanin miƙa mota…",
+  "ready.deliveryFailed": "An kasa tabbatar da miƙa motar. Duba haɗin intanet ka sake gwadawa.",
   "ready.savedDelivered": "An rubuta an miƙa motar.",
   "ready.savedPhoto": "An ajiye hoton.",
   "ready.noPhone": "Babu ingantacciyar lambar waya ga motar nan.",

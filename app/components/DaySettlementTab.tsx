@@ -41,7 +41,7 @@ function DifferenceCard({title,system,reported,systemLabel="النظام",report
 }
 
 
-export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolean}){
+export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVariance:boolean;active?:boolean}){
  const [now,setNow]=useState(new Date());
  const [days,setDays]=useState<Day[]>([]);
  const [selected,setSelected]=useState("");
@@ -257,12 +257,26 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  },[selected]);
 
  useEffect(()=>{setPendingDeliveries(null);},[selected]);
+ useEffect(()=>{void reloadDays();},[reloadDays]);
+ useEffect(()=>{void reloadDay();},[reloadDay]);
  useEffect(()=>{
-  void reloadDays();
-  const timer=setInterval(()=>{setNow(new Date());if(navigator.onLine)void reloadDays();},20000);
-  return()=>clearInterval(timer);
- },[reloadDays]);
- useEffect(()=>{void reloadDay();const timer=setInterval(()=>void reloadDay(),12000);return()=>clearInterval(timer)},[reloadDay]);
+  const onDelivery=()=>{if(selected)void reloadDay();};
+  const onChange=()=>{void reloadDays();onDelivery();};
+  window.addEventListener("carwash:delivery-saved",onDelivery);
+  window.addEventListener("carwash:data-changed",onChange);
+  return()=>{
+   window.removeEventListener("carwash:delivery-saved",onDelivery);
+   window.removeEventListener("carwash:data-changed",onChange);
+  };
+ },[reloadDay,reloadDays,selected]);
+ useEffect(()=>{
+  if(!active)return;
+  const datesTimer=setInterval(()=>{
+   if(!document.hidden){setNow(new Date());void reloadDays();}
+  },20000);
+  const detailTimer=setInterval(()=>{if(!document.hidden)void reloadDay();},12000);
+  return()=>{clearInterval(datesTimer);clearInterval(detailTimer);};
+ },[active,reloadDay,reloadDays]);
 
  async function addCashMovement(e:React.FormEvent){
   e.preventDefault();

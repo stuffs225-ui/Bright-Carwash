@@ -6,10 +6,10 @@ import {dayIsFinished} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerDate,workerDirection,workerMoney,type WorkerLocale} from "@/lib/workerI18n";
 
 type OpenDay={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean};
-type Props={token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;queued?:number};
+type Props={token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;queued?:number;active?:boolean};
 const sar=(n:number)=>new Intl.NumberFormat("ar-SA-u-nu-latn",{maximumFractionDigits:2}).format(n)+" ر.س";
 const dateLabel=(date:string,locale:WorkerLocale)=>workerDate(date,locale);
-export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0,queued=0}:Props){
+export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0,queued=0,active=true}:Props){
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
  const money=(value:number)=>manager?sar(value):workerMoney(value);
  const [days,setDays]=useState<OpenDay[]>([]);
@@ -33,16 +33,22 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
   }catch(e){setError(e instanceof Error?e.message:"تعذر تحديث الملخص");}
   finally{setLoading(false);}
  },[token,manager]);
+ useEffect(()=>{void refresh();},[refresh,refreshKey]);
  useEffect(()=>{
-  void refresh();
+  const onDelivery=()=>{void refresh();};
+  window.addEventListener("carwash:delivery-saved",onDelivery);
+  return()=>window.removeEventListener("carwash:delivery-saved",onDelivery);
+ },[refresh]);
+ useEffect(()=>{
+  if(!active)return;
   const periodic=window.setInterval(()=>{if(!document.hidden&&navigator.onLine)void refresh();},20000);
-  const focus=()=>{if(navigator.onLine)void refresh();};
+  const focus=()=>{if(!document.hidden&&navigator.onLine)void refresh();};
   document.addEventListener("visibilitychange",focus);
   window.addEventListener("online",focus);
   return()=>{window.clearInterval(periodic);
    document.removeEventListener("visibilitychange",focus);
    window.removeEventListener("online",focus);};
- },[refresh,refreshKey]);
+ },[active,refresh]);
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale}>
   <div className="flex flex-wrap justify-between items-center gap-2">
    <h2 className="section-title mb-0">{tt("days.title")}</h2>

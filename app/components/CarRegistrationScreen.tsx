@@ -17,7 +17,9 @@ type Catalog={label:string;presets:Preset[];addons:Addon[];
 const sar=(value:number)=>new Intl.NumberFormat("ar-SA-u-nu-latn",{maximumFractionDigits:2,minimumFractionDigits:2}).format(value)+" ر.س";
 const rounded=(n:number)=>Math.round(n*100)/100;
 
-export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:{token?:string;manager?:boolean;managerUserId?:string}){
+export function CarRegistrationScreen({token="",manager=false,managerUserId="",active=true,onReady}:{
+ token?:string;manager?:boolean;managerUserId?:string;active?:boolean;onReady?:()=>void
+}){
  // Stable per-manager namespace, not an authorization credential.
  // Outbox records are encrypted using a random non-extractable device key.
  const outboxKey=manager
@@ -80,6 +82,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
  // Keep the same idempotency key if online direct submission has an uncertain outcome.
  const directPending=useRef<WorkerSubmission|null>(null);
  const safeToken=manager||/^[a-f0-9]{64}$/.test(token);
+ useEffect(()=>{if(!loading&&(draftReady||invalid))onReady?.();},[draftReady,invalid,loading,onReady]);
 
  useEffect(()=>{
   let cancelled=false;
@@ -491,8 +494,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
    </button>
 
   </form>}
-  {safeToken&&!invalid&&<ReadyCarsPanel token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}
-  {safeToken&&!invalid&&<WorkerDailySummary token={manager?undefined:token}
+  {safeToken&&!invalid&&<ReadyCarsPanel active={active} token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}
+  {safeToken&&!invalid&&<WorkerDailySummary active={active} token={manager?undefined:token}
    manager={manager} locale={locale} refreshKey={summaryVersion} queued={queued}/>}
  </main>;
 }
