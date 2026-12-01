@@ -44,6 +44,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const [cars,setCars]=useState<Car[]>([]);
  const [readyMessage,setReadyMessage]=useState("");
  const [busy,setBusy]=useState("");
+ const [preparedPhoto,setPreparedPhoto]=useState<{id:string;file:File}|null>(null);
  const pending=useRef(new Set<string>());
  const [pendingCount,setPendingCount]=useState(0);
  const revision=useRef(0);
@@ -89,7 +90,6 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    }
   }catch(e){if(current())setSummaryError(e instanceof Error?e.message:"تعذر تحديث ملخص اليوم");}
  },[call]);
- useEffect(()=>{void loadSummary();},[loadSummary,refreshKey]);
  const load=useCallback(async()=>{
   if(pending.current.size)return;
   const started=revision.current;
@@ -99,15 +99,20 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    const data=await call("list");
    if(!current())return;
    setCars(data.cars||[]);
+   if(data.todaySummary?.counts){
+    ++summaryRead.current;
+    setSummary(data.todaySummary as TodaySummary);setSummaryError("");
+   }
    setReadyMessage(data.readyMessage||"سيارتك جاهزة للاستلام من مغسلة سيارتك اللامعة.");
    setTruncated(!!data.truncated);
   }catch(e){if(current())setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}
  },[call]);
- useEffect(()=>{if(open)void load();},[open,load,refreshKey]);
+ const refreshOperations=useCallback(()=>{if(open)void load();else void loadSummary();},[open,load,loadSummary]);
+ useEffect(()=>{refreshOperations();},[refreshOperations,refreshKey]);
  useEffect(()=>{
   if(!active)return;
   const refresh=()=>{
-   if(!document.hidden&&navigator.onLine){void loadSummary();if(open)void load();}
+   if(!document.hidden&&navigator.onLine)refreshOperations();
   };
   const timer=window.setInterval(refresh,20000);
   window.addEventListener("online",refresh);
@@ -117,7 +122,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    window.removeEventListener("online",refresh);
    document.removeEventListener("visibilitychange",refresh);
   };
- },[active,open,load,loadSummary]);
+ },[active,refreshOperations]);
 
  function moveSummary(car:Car,from:Status,to:Status){
   setSummary(previous=>{
@@ -146,7 +151,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    setError(workerText("ar","ready.deliveryFailed"));
   }finally{
    pending.current.delete(car.id);setPendingCount(pending.current.size);
-   if(pending.current.size===0){void load();void loadSummary();}
+   if(pending.current.size===0)refreshOperations();
   }
  }
  async function upload(car:Car,original:File){
@@ -164,7 +169,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    });
    const json=await result.json().catch(()=>({}));
    if(!result.ok)throw Error(json.error||"تعذر حفظ الصورة");
-   setNotice("تم حفظ الصورة.");
+   setPreparedPhoto({id:car.id,file});
+   setNotice(workerText("ar","ready.savedPhoto"));
    await load();
   }catch(e){setError(e instanceof Error?e.message:"فشل الصورة");}
   finally{setBusy("");}
@@ -185,9 +191,39 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   // Log only an attempted share, even if WhatsApp is canceled.
   void call("share_opened",car.id).then(()=>{
    setNotice("تم تسجيل محاولة مشاركة الجاهزية؛ إرسال الرسالة غير مؤكد. يمكنك إضافة الصورة يدويًا من واتساب.");
-   void load();void loadSummary();
+   refreshOperations();
    if(!popup)window.location.assign(url);
   }).catch(err=>setError(err instanceof Error?err.message:tt("error.cars")));
+ }
+ async function preparePhoto(car:Car){
+  setBusy(car.id);setError("");
+  try{
+   const response=await call("photo",car.id);
+   if(typeof response.url!=="string")throw Error("Photo unavailable");
+   const photo=await fetch(response.url,{cache:"no-store",referrerPolicy:"no-referrer"});
+   if(!photo.ok)throw Error("Photo unavailable");
+   const blob=await photo.blob();
+   if(blob.type!=="image/jpeg"||!blob.size||blob.size>6_000_000)throw Error("Invalid image");
+   setPreparedPhoto({id:car.id,file:new File([blob],"carwash-ready.jpg",{type:"image/jpeg"})});
+  }catch{setError(workerText("ar","ready.imageError"));}
+  finally{setBusy("");}
+ }
+ function sharePhoto(car:Car,file:File){
+  setError("");setNotice("");
+  const files=[file];
+  if(!navigator.share||!navigator.canShare?.({files})){
+   setError(workerText("ar","ready.noSharing"));return;
+  }
+  const text=readyMessage||"سيارتك جاهزة للاستلام من مغسلة سيارتك اللامعة.";
+  // Invoke directly from the click while the browser still grants user activation.
+  void navigator.share({files,text}).then(async()=>{
+   setNotice(workerText("ar","ready.shareClosed"));
+   await call("share_opened",car.id);
+   refreshOperations();
+  }).catch(error=>{
+   if(error instanceof DOMException&&error.name==="AbortError")return;
+   setError(workerText("ar","ready.imageError"));
+  });
  }
  const today=summary?.today||riyadhDayKey(new Date());
  const visibleCars=cars.filter(c=>(scope==="unapproved"||c.date===today)&&
@@ -258,6 +294,11 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
        <button type="button" className="btn-secondary py-3"
         disabled={busy===car.id} onClick={()=>void deliver(car)}>{tt("ready.markDelivered")}</button>
       </div>
+      {preparedPhoto?.id===car.id?
+       <button type="button" className="btn-secondary w-full" disabled={!!busy}
+        onClick={()=>sharePhoto(car,preparedPhoto.file)}>{tt("ready.sharePhoto")}</button>:
+       car.photoAvailable&&<button type="button" className="btn-secondary w-full" disabled={!!busy}
+        onClick={()=>void preparePhoto(car)}>{tt("ready.preparePhoto")}</button>}
       <details className="rounded-lg border p-2 text-sm" style={{borderColor:"var(--border)"}}>
        <summary className="cursor-pointer txt-muted">{tt("ready.photoOptional")}</summary>
        <label className="btn-secondary block mt-2 text-center cursor-pointer">

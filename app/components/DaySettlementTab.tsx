@@ -74,6 +74,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const [error,setError]=useState("");
  const [detail,setDetail]=useState<Entry|null>(null);
  const [filter,setFilter]=useState<"all"|"cash"|"card"|"crew"|null>(null);
+ const [syncConfirmed,setSyncConfirmed]=useState(false);
  const [cashActual,setCashActual]=useState("");
  const [posActual,setPosActual]=useState("");
  const [managerProof,setManagerProof]=useState<File|null>(null);
@@ -118,7 +119,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   cardMismatch:cardDiff!==null&&cardDiff!==0,differenceReason:reason
  });
  const pendingCloseChecks=closeChecks.filter(c=>c.state!=="passed");
- const readyToClose=pendingCloseChecks.length===0;
+ const readyToClose=pendingCloseChecks.length===0&&syncConfirmed;
 
  const reloadDays=useCallback(async()=>{
   if(!navigator.onLine)return;
@@ -256,12 +257,12 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   return()=>window.cancelAnimationFrame(frame);
  },[selected]);
 
- useEffect(()=>{setPendingDeliveries(null);},[selected]);
+ useEffect(()=>{setPendingDeliveries(null);setSyncConfirmed(false);},[selected]);
  useEffect(()=>{void reloadDays();},[reloadDays]);
  useEffect(()=>{void reloadDay();},[reloadDay]);
  useEffect(()=>{
   const onDelivery=()=>{if(selected)void reloadDay();};
-  const onChange=()=>{void reloadDays();onDelivery();};
+  const onChange=()=>{setSyncConfirmed(false);void reloadDays();onDelivery();};
   window.addEventListener("carwash:delivery-saved",onDelivery);
   window.addEventListener("carwash:data-changed",onChange);
   return()=>{
@@ -333,6 +334,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  }
  async function closeDay(){
   if(!current||current.status!=="open"||!dayIsFinished(selected,now)||busy)return;
+  if(!syncConfirmed){setError("أكّد اكتمال المزامنة على جهاز العامل أولًا.");return;}
   if(pendingDeliveries!==0){
    setError(pendingDeliveries===null?"لم يكتمل فحص تسليم السيارات.":
     "لا يمكن اعتماد اليوم: توجد "+pendingDeliveries+" سيارة لم يتم تسليمها.");
@@ -495,10 +497,10 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
       <div className="flex items-center justify-between gap-2">
        <strong className="text-sm">فحص جاهزية الإقفال</strong>
        <span className={readyToClose?"txt-cash text-xs":"txt-warning text-xs"}>
-        {closeChecks.length-pendingCloseChecks.length} / {closeChecks.length} مكتمل
+        {closeChecks.length-pendingCloseChecks.length+(syncConfirmed?1:0)} / {closeChecks.length+1} مكتمل
        </span>
       </div>
-      {pendingCloseChecks.length===0?<p className="text-sm txt-cash">✓ اكتملت فحوص الواجهة؛ سيعيد الخادم التحقق عند الاعتماد.</p>:
+      {readyToClose?<p className="text-sm txt-cash">✓ اكتملت فحوص الواجهة؛ سيعيد الخادم التحقق عند الاعتماد.</p>:
        pendingCloseChecks.map(check=><p key={check.id} className="text-xs txt-warning">
         {check.state==="checking"?"⏳":"⚠️"} {check.label}: {check.message}
        </p>)}
@@ -514,6 +516,15 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
       pendingDeliveries>0?<p role="alert" className="txt-danger font-bold">
        يجب تسليم {pendingDeliveries} سيارة قبل إقفال اليوم. افتح قائمة السيارات وسجّل «تم التسليم» أولًا.
       </p>:null}
+     <div className="grid grid-cols-2 gap-2 text-sm">
+      <div className="rounded-xl border p-3">الكاش المتوقع <strong className="block">{formatCurrency(expectedCash)}</strong></div>
+      <div className="rounded-xl border p-3">الشبكة المسجلة <strong className="block">{formatCurrency(totals.card)}</strong></div>
+     </div>
+     <p className="txt-muted text-xs">صرف الفريق من الكاش {formatCurrency(Number(crewPayout?.cash_paid||0))} · المصروفات النقدية {formatCurrency(cashExpenses)} · الدفعات الأخرى {formatCurrency(cashWorkerPayouts)} · صافي حركة الصندوق {formatCurrency(movementNet)}</p>
+     <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+      <input type="checkbox" className="mt-1" checked={syncConfirmed} onChange={e=>setSyncConfirmed(e.target.checked)}/>
+      <span>تأكدت من اكتمال المزامنة على جوال العامل والأجهزة المستخدمة في هذا اليوم.</span>
+     </label>
      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <label className="form-label">الكاش الفعلي (ر.س)
        <input type="number" inputMode="decimal" min="0" step=".01" value={cashActual}

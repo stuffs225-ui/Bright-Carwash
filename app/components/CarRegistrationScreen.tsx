@@ -232,11 +232,13 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const otherCarTypes=Array.from(new Set((catalog?.presets||[]).map(p=>p.car_type)))
   .filter(name=>!carChoices.some(c=>c.name===name));
  const filteredPresets=recommendedForCar(catalog?.presets||[],carType,recentByCar);
+ const quickPresets=carChoices.flatMap(({name})=>
+  recommendedForCar(catalog?.presets||[],name,recentByCar).slice(0,1));
  const serviceSuggestions=Array.from(new Set((catalog?.presets||[]).map(p=>p.service_type)));
- function chooseCarType(name:string){
+ function chooseCarType(name:string,chosenPreset?:string){
   const last=catalog?.fastRecentEnabled===false?null:
    recentPresetForCar(catalog?.presets||[],name,recentByCar);
-  setCarType(name);setPresetId(last?.id||"");
+  setCarType(name);setPresetId(chosenPreset??last?.id??"");
   setManualMode(false);setShowMoreServices(false);
   setManualPrice("");setManualService("");setPriceReason("");setSelectedAddons([]);
  }
@@ -375,6 +377,18 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    {!draftReady&&<p role="status">{tt("reg.draft")}</p>}
    {status&&<p className="rounded-lg p-3 text-sm" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
+   {quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
+    <h2 className="form-label">{tt("reg.quickServices")}</h2>
+    <div className="grid grid-cols-2 gap-2">
+     {quickPresets.map(item=><button type="button" key={item.id}
+      className={presetId===item.id&&!manualMode?"btn-primary text-start":"btn-secondary text-start"}
+      aria-pressed={presetId===item.id&&!manualMode}
+      onClick={()=>chooseCarType(item.car_type,item.id)}>
+      <span className="block text-sm">{workerCarName(locale,item.car_type)} · {workerServiceName(locale,item.service_type)}</span>
+      <strong dir="ltr">{money(Number(item.amount))}</strong>
+     </button>)}
+    </div>
+   </div>}
    <div className="space-y-3">
     <h2 className="form-label">{tt("reg.vehicle")}</h2>
     <div className="grid grid-cols-3 gap-2" data-testid="car-type-choices">

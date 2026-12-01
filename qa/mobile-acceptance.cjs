@@ -15,18 +15,24 @@ const assert=require('node:assert/strict');
  // verifies that untouched devices start in Hausa and remembers last choice.
  await context.addInitScript(()=>localStorage.setItem('bright_carwash_worker_lang_v1','ar'));
  const page=await context.newPage();
- const recorded=new Map();let writes=0,deliveries=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
+ const recorded=new Map();let writes=0,deliveries=0,listReads=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
  const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
- const car={id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:25,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
+ const car={id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:25,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:true};
  await page.route('**/api/worker-links/**',async route=>{
   const url=route.request().url(),body=route.request().postDataJSON();let json={};
   if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset],addons:[],discountLimit:10,manualServiceEnabled:true};
   else if(url.endsWith('/summary'))json={days:[{date:today,status:'open',cars:recorded.size,cash:25*recorded.size,card:0,crew:10*recorded.size}],today};
   else if(url.endsWith('/record')){writes++;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
   else if(url.endsWith('/active')){
-   if(body.op==='today_summary')json={ok:true,today,counts:{washing:car.status==='washing'?1:0,
+   const todaySummary={ok:true,today,counts:{washing:car.status==='washing'?1:0,
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
     cash:25*recorded.size,card:0,crew:10*recorded.size,cars:recorded.size,truncated:false};
+   if(body.op==='today_summary')return route.fulfill({json:todaySummary});
+   if(body.op==='photo')return route.fulfill({json:{ok:true,url:"/test-vehicle-photo.jpg"}});
+   if(body.op==='list'){
+    listReads++;
+    return route.fulfill({json:{cars:[car],readyMessage:'سيارتك جاهزة للاستلام',todaySummary}});
+   }
    if(body.op==='share_opened')car.status='ready';
    if(body.op==='delivered'){
     deliveries++;
@@ -35,22 +41,25 @@ const assert=require('node:assert/strict');
     car.status='delivered';
     return route.fulfill({json:{ok:true,status:'delivered'}});
    }
-   if(body.op!=='today_summary')
-    json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:{ok:true};
+   json={ok:true};
   }
   await route.fulfill({json});
  });
  await context.route("https://wa.me/**",route=>route.fulfill({status:200,contentType:"text/html",body:"WhatsApp mocked"}));
+ await context.route("**/test-vehicle-photo.jpg",route=>route.fulfill({
+  status:200,contentType:"image/jpeg",body:Buffer.from([255,216,255,217])
+ }));
  const checks=[];
  await page.goto('http://localhost:3000/w/'+'a'.repeat(64));
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).waitFor();
  assert.equal(await page.getByTestId('service-choices').count(),0,'Service menu stays hidden before car type selection');
- await page.getByRole('button',{name:'شاحنة'}).click();
+ await page.getByRole('button',{name:'شاحنة',exact:true}).click();
  await page.getByTestId('service-choices').getByRole('button',{name:'غسيل كامل',exact:true}).click();
  assert.equal(await page.getByLabel(/السعر لهذه السيارة/).inputValue(),'');
  await page.getByLabel(/السعر لهذه السيارة/).fill('55');
- await page.getByRole('button',{name:'سيارة صغيرة'}).click();
- await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
+ await page.getByTestId('quick-vehicle-services').getByRole('button',{name:/سيارة صغيرة.*غسيل كامل/}).click();
+ assert.equal(await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().getAttribute('aria-pressed'),'true');
+ checks.push('Quick service selects the active vehicle, service, and posted price in one tap');
  const dayDetails=page.getByTestId('worker-day').first();
  await dayDetails.waitFor({state:'attached'});
  assert.equal(await page.locator('details[open]').count(),0,'All collapsible sections must start closed');
@@ -84,7 +93,7 @@ const assert=require('node:assert/strict');
  await page.getByLabel('المبلغ شبكة',{exact:true}).fill('15');
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,1);checks.push('Mixed payment saved once');
- await page.getByRole('button',{name:'سيارة صغيرة'}).click();
+ await page.getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  assert.equal(await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().getAttribute('aria-pressed'),'true',
   'Successful last service must preselect only for its own car size');
  checks.push('Recent successful service is preselected with current official price');
@@ -94,7 +103,7 @@ const assert=require('node:assert/strict');
  checks.push('Current-day operations center renders tappable car statuses');
  await context.setOffline(true);
  await page.getByRole('button',{name:'كاش',exact:true}).click();
- await page.getByRole('button',{name:'سيارة صغيرة'}).click();
+ await page.getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByText('عمليات بانتظار المزامنة: 1',{exact:true}).waitFor();assert.equal(recorded.size,1);checks.push('Offline write stored without server revenue');
@@ -118,6 +127,11 @@ const assert=require('node:assert/strict');
  assert.match(parsed.searchParams.get('text')||'',/سيارتك جاهزة/);
  await page.getByText(/تم تسجيل محاولة مشاركة الجاهزية/).waitFor();
  await opened.close();
+ await page.getByRole('button',{name:'تحميل الصورة للمشاركة'}).click();
+ await page.getByRole('button',{name:'مشاركة الصورة مع النص'}).click();
+ assert.deepEqual(await page.evaluate(()=>window.__share),{name:'carwash-ready.jpg',mime:'image/jpeg',caption:'سيارتك جاهزة للاستلام',size:4});
+ assert.ok(listReads>=1);
+ checks.push('Saved photo and readiness text open the native share sheet together');
  checks.push('Share directly opens selected customer WhatsApp with Arabic text and logs only attempt');
  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.type());void d.dismiss()});
  await actions.getByRole('button',{name:'تم التسليم',exact:true}).click();
