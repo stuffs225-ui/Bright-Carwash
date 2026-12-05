@@ -6,9 +6,9 @@ const source=readFileSync(new URL("../public/sw.js",import.meta.url),"utf8");
 function boot(){
   const listeners=new Map<string,(event:any)=>void>();
   const caching=vi.fn();
-  const mockResponse={ok:true,clone:()=>mockResponse};
+  const mockResponse={ok:true,redirected:false,type:"basic",headers:new Headers({"content-type":"application/javascript"}),clone:()=>mockResponse};
   const fetching=vi.fn(async()=>mockResponse);
-  const cache={match:vi.fn(async(_key?:unknown):Promise<unknown>=>null),put:caching};
+  const cache={match:vi.fn(async(_key?:unknown):Promise<unknown>=>null),put:caching,delete:vi.fn(async()=>true)};
   const caches={
     open:vi.fn(async()=>cache),
     keys:vi.fn(async()=>[]),
@@ -99,4 +99,36 @@ describe("Carwash worker service worker private data isolation",()=>{
     listeners.get("fetch")?.({request:request("https://carwash.example/_next/static/test.js","script",new Headers({"Authorization":"Bearer FAKE"})),respondWith});
     expect(respondWith).not.toHaveBeenCalled();
   });
+});
+
+
+describe("static asset update safety",()=>{
+ it("does not cache a successful HTML error response for a script",async()=>{
+  const {listeners,fetching,caching}=boot();
+  const html={ok:true,redirected:false,type:"basic",headers:new Headers({"content-type":"text/html"}),clone:()=>html};
+  fetching.mockResolvedValueOnce(html);
+  const respondWith=vi.fn();
+  listeners.get("fetch")?.({request:request("https://carwash.example/_next/static/chunks/stale.js","script"),respondWith});
+  expect(await respondWith.mock.calls[0][0]).toBe(html);
+  expect(caching).not.toHaveBeenCalled();
+ });
+ it("discards poisoned cached HTML and refetches the real script",async()=>{
+  const {listeners,cache,fetching,caching}=boot();
+  cache.match.mockResolvedValueOnce({ok:true,headers:new Headers({"content-type":"text/html"})});
+  const respondWith=vi.fn();
+  listeners.get("fetch")?.({request:request("https://carwash.example/_next/static/chunks/stale.js","script"),respondWith});
+  await respondWith.mock.calls[0][0];
+  expect(cache.delete).toHaveBeenCalledTimes(1);
+  expect(fetching).toHaveBeenCalledTimes(1);
+  expect(caching).toHaveBeenCalledTimes(1);
+ });
+ it("returns network asset even when cache storage fails",async()=>{
+  const {listeners,caching,fetching}=boot();
+  caching.mockRejectedValueOnce(Error("quota exceeded"));
+  const respondWith=vi.fn();
+  listeners.get("fetch")?.({request:request("https://carwash.example/_next/static/chunks/fresh.js","script"),respondWith});
+  const asset=await respondWith.mock.calls[0][0];
+  expect(asset.ok).toBe(true);
+  expect(fetching).toHaveBeenCalledTimes(1);
+ });
 });
