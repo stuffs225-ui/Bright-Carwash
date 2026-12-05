@@ -5,7 +5,7 @@ import {runInNewContext} from "node:vm";
 const source=readFileSync(new URL("../public/sw.js",import.meta.url),"utf8");
 function boot(){
   const listeners=new Map<string,(event:any)=>void>();
-  const caching=vi.fn();
+  const caching=vi.fn(async()=>{});
   const mockResponse={ok:true,redirected:false,type:"basic",headers:new Headers({"content-type":"application/javascript"}),clone:()=>mockResponse};
   const fetching=vi.fn(async()=>mockResponse);
   const cache={match:vi.fn(async(_key?:unknown):Promise<unknown>=>null),put:caching,delete:vi.fn(async()=>true)};
