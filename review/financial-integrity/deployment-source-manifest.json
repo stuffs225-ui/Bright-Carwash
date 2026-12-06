@@ -1,0 +1,832 @@
+{
+  "deployment": "dpl_4aU4cLE3i2uMVMZWQ2zYqV5ZmSVf",
+  "base": "23f68286a8aea779d61c87635868214e11739798",
+  "sourceCount": 206,
+  "identifierCaution": "Vercel file IDs are not assumed to be Git blob or raw SHA-1 hashes; compare byte contents or independent digests to establish identity.",
+  "files": [
+    {
+      "path": "app/activate/page.tsx",
+      "deploymentFileId": "5d46a4ac01fa34ef487d815d0035f96c315df243"
+    },
+    {
+      "path": "app/admin/[token]/page.tsx",
+      "deploymentFileId": "d39fc6821bb980bfeafbc8da100a77d8ac3bb9ab"
+    },
+    {
+      "path": "app/api/auth/pin/change/route.ts",
+      "deploymentFileId": "8d0275eed2c3e30a0b55a790f9dbc90d24520ebc"
+    },
+    {
+      "path": "app/api/auth/pin/enroll/route.ts",
+      "deploymentFileId": "220ed0515a53164d371a9defdf8a82f4472eaa90"
+    },
+    {
+      "path": "app/api/auth/pin/route.ts",
+      "deploymentFileId": "b9e09e5105da8b992b48fb7f58e4725853f881ab"
+    },
+    {
+      "path": "app/api/auth/pin/status/route.ts",
+      "deploymentFileId": "754be83ef14b0cba222f12a266449969634fddba"
+    },
+    {
+      "path": "app/api/backup/route.ts",
+      "deploymentFileId": "a1d1d9b7e3fa0a3696e3e2b6d8ae060506f1bdbe"
+    },
+    {
+      "path": "app/api/backup/status/route.ts",
+      "deploymentFileId": "a70127575eed0800d318a9e2a3b1396b4f536489"
+    },
+    {
+      "path": "app/api/backup/verify/route.ts",
+      "deploymentFileId": "972b197fdb03470324774e6fef1f0c9c13afc0b4"
+    },
+    {
+      "path": "app/api/health/route.ts",
+      "deploymentFileId": "fae758965cb6773558346b29d926ee2be23b23ff"
+    },
+    {
+      "path": "app/api/inventory/route.ts",
+      "deploymentFileId": "095f148b753f59b23ec397df6de3ce9ed516f945"
+    },
+    {
+      "path": "app/api/manager-overview/route.ts",
+      "deploymentFileId": "58958da44e66cf2f74a22515ca557cf2d688d213"
+    },
+    {
+      "path": "app/api/owner/activate/route.ts",
+      "deploymentFileId": "60708c976b6b69ed63d58840bf91e6561077e887"
+    },
+    {
+      "path": "app/api/owner/invites/route.ts",
+      "deploymentFileId": "f1703deba6354ffea57a4ef9d84ea0bff0699f2e"
+    },
+    {
+      "path": "app/api/owner/logout/route.ts",
+      "deploymentFileId": "b97d2fcbf8ec44d518968f86abd24baebd7e0f11"
+    },
+    {
+      "path": "app/api/owner/session/route.ts",
+      "deploymentFileId": "d22f76ff1459c0d651589d66dd7f291df5644e4e"
+    },
+    {
+      "path": "app/api/pwa-icon/[size]/route.tsx",
+      "deploymentFileId": "b4bebfc4f44553153ed4a100cc9a914c5e5939ec"
+    },
+    {
+      "path": "app/api/users/route.ts",
+      "deploymentFileId": "ee7437eec6ef60cb6b67c9c3b42c87e5975bc6dc"
+    },
+    {
+      "path": "app/api/whatsapp/dispatch-ready/route.ts",
+      "deploymentFileId": "d4de6e662dd81fefad83e7ebc0193de6fcb17556"
+    },
+    {
+      "path": "app/api/whatsapp/webhook/route.ts",
+      "deploymentFileId": "633dd7f9f0fd878ef3646a64bded9f21020c59f0"
+    },
+    {
+      "path": "app/api/worker-links/active/route.ts",
+      "deploymentFileId": "298cbac39abfe99eab637d56d7df75d98904f81c"
+    },
+    {
+      "path": "app/api/worker-links/catalog/route.ts",
+      "deploymentFileId": "39f01ba6879ed02e8c65304052f7383af61c2042"
+    },
+    {
+      "path": "app/api/worker-links/day-report/route.ts",
+      "deploymentFileId": "118a7a1871db3e7b422f216583e7846db1408ace"
+    },
+    {
+      "path": "app/api/worker-links/payroll/route.ts",
+      "deploymentFileId": "5ebe7b1b54d9af5b469dca30e9c9c281d1fc31ac"
+    },
+    {
+      "path": "app/api/worker-links/photo/route.ts",
+      "deploymentFileId": "d1722652418b8ba3fd23740dbfb67bf185313648"
+    },
+    {
+      "path": "app/api/worker-links/record/route.ts",
+      "deploymentFileId": "911adb26f450d161be1e7cd9cae8e6abef394614"
+    },
+    {
+      "path": "app/api/worker-links/route.ts",
+      "deploymentFileId": "d38bf764622eadc7a4c1706598916bebb6992c77"
+    },
+    {
+      "path": "app/api/worker-links/summary/route.ts",
+      "deploymentFileId": "8466830253c1ecd2e5225a3c3d4ed124a6531575"
+    },
+    {
+      "path": "app/components/AccountSettings.tsx",
+      "deploymentFileId": "15a1e50be4e6f394b1566ed85471821e479da34e"
+    },
+    {
+      "path": "app/components/AccountingMonthsTab.tsx",
+      "deploymentFileId": "1d235f14ee78fd211d12ab491a949100b8f1df1e"
+    },
+    {
+      "path": "app/components/AlertsTab.tsx",
+      "deploymentFileId": "8d112ac49a6742f64134ca4fa1509513e387714e"
+    },
+    {
+      "path": "app/components/AnalysisTab.tsx",
+      "deploymentFileId": "191ca1ddaf4e54f2fa372c84fd8746c4192357cf"
+    },
+    {
+      "path": "app/components/ArabicDateField.tsx",
+      "deploymentFileId": "2d0b29fb78ad0947188761880d001e5be3a69989"
+    },
+    {
+      "path": "app/components/AuthGate.tsx",
+      "deploymentFileId": "6210c28b087389e90a4dd23659ebcff2613a72a7"
+    },
+    {
+      "path": "app/components/BreakEvenMeter.tsx",
+      "deploymentFileId": "fc513fda0ba04c42bd0ee0f253e4ec8ad4419cbe"
+    },
+    {
+      "path": "app/components/BulkCarRegistration.tsx",
+      "deploymentFileId": "45e1063f63401b3a1f38fa1ab2b7dc9454467a61"
+    },
+    {
+      "path": "app/components/CarEntryTab.tsx",
+      "deploymentFileId": "b6fb2e766e04e4940267f741f1c56441697fb9ee"
+    },
+    {
+      "path": "app/components/CarRegistrationScreen.tsx",
+      "deploymentFileId": "af6dd0098c7a7e0558f916043104ce647033dcc4"
+    },
+    {
+      "path": "app/components/CarwashPolicySettings.tsx",
+      "deploymentFileId": "ef75468496bb91f0de07752a191f1c21c67aeae6"
+    },
+    {
+      "path": "app/components/CollectionSummary.tsx",
+      "deploymentFileId": "caac8d26185ceaf9618e08e9048a43454900b5d4"
+    },
+    {
+      "path": "app/components/CrewBonusesTab.tsx",
+      "deploymentFileId": "190f6c8c8ac71ec81520c81a469a5efdc0f8d07b"
+    },
+    {
+      "path": "app/components/CrewPayroll.tsx",
+      "deploymentFileId": "cb5d5bb1b45b446e8ceedd9dfc0fc16bcf192f4f"
+    },
+    {
+      "path": "app/components/DaySettlementTab.tsx",
+      "deploymentFileId": "0203a5b65256d454e47b6af1b2d787f73d379345"
+    },
+    {
+      "path": "app/components/DemoCarwashApp.tsx",
+      "deploymentFileId": "fee98ee8c53321edc9f66d8fedca2acaa83ddc44"
+    },
+    {
+      "path": "app/components/DemoManagerDashboard.tsx",
+      "deploymentFileId": "42c814b5a7ebcad63b4b8ba684f25914acc47538"
+    },
+    {
+      "path": "app/components/DemoManagerOperations.tsx",
+      "deploymentFileId": "2a6406480424ccf0e7766545ac5f4712c0b46ad9"
+    },
+    {
+      "path": "app/components/EntryRow.tsx",
+      "deploymentFileId": "e88fc8a27ae760eec10eb621b79baa6c230c63a5"
+    },
+    {
+      "path": "app/components/ErrorBoundary.tsx",
+      "deploymentFileId": "ef16f8366ebd422f07db03f0ed78ba45f823c2a0"
+    },
+    {
+      "path": "app/components/ErrorMonitor.tsx",
+      "deploymentFileId": "cbc8ea9fcd8901d0c4746682a219849bbc005832"
+    },
+    {
+      "path": "app/components/ExpenseReviewPanel.tsx",
+      "deploymentFileId": "ce338ca89af941070beabf89493eea9f864b1931"
+    },
+    {
+      "path": "app/components/ExpensesHub.tsx",
+      "deploymentFileId": "b395642daa1d2b88b89362fc25baaf4370650dce"
+    },
+    {
+      "path": "app/components/ExpensesTab.tsx",
+      "deploymentFileId": "ca4807e6e0db050d2bc15a6a33da282a75019740"
+    },
+    {
+      "path": "app/components/ImportSheetSection.tsx",
+      "deploymentFileId": "f06fbabec0e2605a97ec8a10d10a97aed39345f3"
+    },
+    {
+      "path": "app/components/InstallAppButton.tsx",
+      "deploymentFileId": "5f197507556abe928338288a96e0cb5830af5084"
+    },
+    {
+      "path": "app/components/InventoryForecast.tsx",
+      "deploymentFileId": "b1a9ed82ab9bb18a6e24bff9ce7dba20ad2268b4"
+    },
+    {
+      "path": "app/components/InventoryRecipesSettings.tsx",
+      "deploymentFileId": "e024c12c7bbfa9b53aed381c39214bce5c07f8a0"
+    },
+    {
+      "path": "app/components/InventoryTab.tsx",
+      "deploymentFileId": "483407e4a2c2b3dce74486f98c20ae0a0ec9df46"
+    },
+    {
+      "path": "app/components/LangSwitch.tsx",
+      "deploymentFileId": "93144c07d9c89c71c4723720a4227630eba06517"
+    },
+    {
+      "path": "app/components/MetricCard.tsx",
+      "deploymentFileId": "42d8e5adf1dae98b1e504c09a66fcebd1ce14603"
+    },
+    {
+      "path": "app/components/Modal.tsx",
+      "deploymentFileId": "0cd26f17743fbb20ad3588dca182c1f3c1872f5c"
+    },
+    {
+      "path": "app/components/ModeSwitch.tsx",
+      "deploymentFileId": "c243451bb40fcc63844b0a663aa7405909615ae9"
+    },
+    {
+      "path": "app/components/MonthlyReview.tsx",
+      "deploymentFileId": "b88d62b680176452646579472e254115639ace22"
+    },
+    {
+      "path": "app/components/OfflineStatusBadge.tsx",
+      "deploymentFileId": "2ec789678e2616412c6e7a7c4794cc42d84f4a68"
+    },
+    {
+      "path": "app/components/OwnerPinPrompt.tsx",
+      "deploymentFileId": "814dec2522a790cfebbf757c8086327d5a9e99f5"
+    },
+    {
+      "path": "app/components/PresetGrid.tsx",
+      "deploymentFileId": "bb4f52ebc2437db339f31ac649cc710a38b909ac"
+    },
+    {
+      "path": "app/components/PriceHistorySuggestions.tsx",
+      "deploymentFileId": "dabd2373b2273b9afc83906794de11430d4441fe"
+    },
+    {
+      "path": "app/components/ReadyCarsPanel.tsx",
+      "deploymentFileId": "bed77efecc2b6bdf8ca513930c8433c78a70c51c"
+    },
+    {
+      "path": "app/components/ReconciliationTab.tsx",
+      "deploymentFileId": "e146c251c5ea494887a8f1c9c9ccbb645e2bc082"
+    },
+    {
+      "path": "app/components/ServiceWorkerRegister.tsx",
+      "deploymentFileId": "f9a2545a9d35ca5199b11b205b396a52af98ffe6"
+    },
+    {
+      "path": "app/components/SettingsHub.tsx",
+      "deploymentFileId": "544d8500c06f5e26e606a0e7e5b0def714d73082"
+    },
+    {
+      "path": "app/components/SettingsTab.tsx",
+      "deploymentFileId": "0a533f3ffbbc04dd9d545528b7e5731c329a55dc"
+    },
+    {
+      "path": "app/components/SettlementHub.tsx",
+      "deploymentFileId": "485ded0b9d1ed9bd38174d6880e1bba9e6c7859d"
+    },
+    {
+      "path": "app/components/ShiftCloseTab.tsx",
+      "deploymentFileId": "c98f688c7e2b0c5241a76c286d473b490a91f0e8"
+    },
+    {
+      "path": "app/components/UsersTab.tsx",
+      "deploymentFileId": "9a720a0877c63fb61a17712739e1592fe2c99a26"
+    },
+    {
+      "path": "app/components/WorkerDailySummary.tsx",
+      "deploymentFileId": "093a91e0d667af590f17a8ac36b6f8528753a1d1"
+    },
+    {
+      "path": "app/components/WorkerDayReport.tsx",
+      "deploymentFileId": "861cf887d3f5dee310edf4aa58c22479cc337a33"
+    },
+    {
+      "path": "app/components/WorkerDirectorySettings.tsx",
+      "deploymentFileId": "387dfcf7ed1864f83fc2b3dd4b190021e296e0e0"
+    },
+    {
+      "path": "app/components/WorkerRegisterTab.tsx",
+      "deploymentFileId": "0698b33714309670b5d867cc0caac562d1c3d0f5"
+    },
+    {
+      "path": "app/components/WorkersHub.tsx",
+      "deploymentFileId": "50c4652c1ac6ad830134d764fa77923353e07146"
+    },
+    {
+      "path": "app/components/WorkersTab.tsx",
+      "deploymentFileId": "171ac222989f15172ff6800d54279a073999e470"
+    },
+    {
+      "path": "app/globals.css",
+      "deploymentFileId": "13e6b7a7b732057e7969884b7c8164089d65432d"
+    },
+    {
+      "path": "app/layout.tsx",
+      "deploymentFileId": "af11cf4499f486abde514c63a124bb75c39aa4be"
+    },
+    {
+      "path": "app/manifest.ts",
+      "deploymentFileId": "2350b4fc3e5af87f0f4c1bf0e150cce2d015fa70"
+    },
+    {
+      "path": "app/page.tsx",
+      "deploymentFileId": "2d979c7ecdb219352cb41621f5a00ac6479f2ef8"
+    },
+    {
+      "path": "app/w/[token]/page.tsx",
+      "deploymentFileId": "9c983d1f4eea71e56d238a8b46a3496715edbb1a"
+    },
+    {
+      "path": "app/worker/page.tsx",
+      "deploymentFileId": "6042027cad44a9e6804b85608e0f99516e13685f"
+    },
+    {
+      "path": "lib/backupConcurrency.test.ts",
+      "deploymentFileId": "57c5c2e7f9f91d22d65a5ebcfd180fe6ba0efc4a"
+    },
+    {
+      "path": "lib/backupConcurrency.ts",
+      "deploymentFileId": "e0dc4dedeac7e49f8f4d0eddb6d86be7d52a1fc6"
+    },
+    {
+      "path": "lib/backupCrypto.test.ts",
+      "deploymentFileId": "6a37c60c4d8bf7dec529b266494f7c54df9b795c"
+    },
+    {
+      "path": "lib/backupCrypto.ts",
+      "deploymentFileId": "9e415448e424e854ee25ff4f3b8abdbcd2875690"
+    },
+    {
+      "path": "lib/breakeven.test.ts",
+      "deploymentFileId": "c6a894fafd53e6ff1c0bd4847fb1e3a75268b963"
+    },
+    {
+      "path": "lib/breakeven.ts",
+      "deploymentFileId": "37d299b4a24c0d8836ddcc96306c045b879bbb35"
+    },
+    {
+      "path": "lib/business.test.ts",
+      "deploymentFileId": "5c12b4fc53d60d1cd4a43a5ad722486c3de99092"
+    },
+    {
+      "path": "lib/business.ts",
+      "deploymentFileId": "53641840d5efba636aad686c376aa8084341d95a"
+    },
+    {
+      "path": "lib/carwashActiveActor.ts",
+      "deploymentFileId": "a522957e211e09d8b06d38b8c68adfca0e4d619e"
+    },
+    {
+      "path": "lib/carwashBackupBudget.test.ts",
+      "deploymentFileId": "0b6441a49c64c8bd47f48ba253cf307fa0694f48"
+    },
+    {
+      "path": "lib/carwashBackupBudget.ts",
+      "deploymentFileId": "52abcba882adebd34f9584958c438f57c980d196"
+    },
+    {
+      "path": "lib/carwashBackupCatalog.test.ts",
+      "deploymentFileId": "f38c1d138e7ee1d152a2cc10f87f1b6f7b402f09"
+    },
+    {
+      "path": "lib/carwashBackupCatalog.ts",
+      "deploymentFileId": "73489311b8b20dd44ea62456bc106c894cae41ba"
+    },
+    {
+      "path": "lib/carwashBackupHealth.test.ts",
+      "deploymentFileId": "5a933674c8f187798c4513b2178bfea191c0162f"
+    },
+    {
+      "path": "lib/carwashBackupHealth.ts",
+      "deploymentFileId": "a8549ceb900f2bea275dc69515e5818b0e822349"
+    },
+    {
+      "path": "lib/carwashCalendarDay.test.ts",
+      "deploymentFileId": "dba5150707cf164e661e2ad87a7e26af1170bf38"
+    },
+    {
+      "path": "lib/carwashCalendarDay.ts",
+      "deploymentFileId": "f465f38a3a30add1eb52d2c0c11b7d1302a3f0c0"
+    },
+    {
+      "path": "lib/carwashCapability.ts",
+      "deploymentFileId": "2d8d584e30863d518442143925d11419b33912f8"
+    },
+    {
+      "path": "lib/carwashCloseReadiness.test.ts",
+      "deploymentFileId": "d4dfb018e938ca01835d2499c02ec9dea857cf1e"
+    },
+    {
+      "path": "lib/carwashCloseReadiness.ts",
+      "deploymentFileId": "e3bd13e3f1b8b96ffe9a1757c37b1839ea4054fd"
+    },
+    {
+      "path": "lib/carwashCompensation.test.ts",
+      "deploymentFileId": "ae7bab356403c45c8b6d6511d92f046b09ad5743"
+    },
+    {
+      "path": "lib/carwashCompensation.ts",
+      "deploymentFileId": "4ff59da3d75f0f1d353a7b2bd9913aa07f924b93"
+    },
+    {
+      "path": "lib/carwashDayReadGuard.test.ts",
+      "deploymentFileId": "802525e587d92e7968b9e88d1fbdea2c03afe711"
+    },
+    {
+      "path": "lib/carwashDayReadGuard.ts",
+      "deploymentFileId": "d0bc3dd4b309cf2cba2ecde48daf5c406e509b7a"
+    },
+    {
+      "path": "lib/carwashMemberPermissions.test.ts",
+      "deploymentFileId": "762fde165390631ac4294cd168f4c746ddd865fa"
+    },
+    {
+      "path": "lib/carwashMemberPermissions.ts",
+      "deploymentFileId": "ecbd046ad2ea4b543aafff378c0c72ce742f4603"
+    },
+    {
+      "path": "lib/carwashPendingVariances.test.ts",
+      "deploymentFileId": "f48c6d196ebd7ce8996cdb0b11f0bfe137504193"
+    },
+    {
+      "path": "lib/carwashPendingVariances.ts",
+      "deploymentFileId": "a258f5036e54b8148ee75f367cc4b194088a8e16"
+    },
+    {
+      "path": "lib/carwashPinPassword.ts",
+      "deploymentFileId": "d57fbc27e4780bf6b9561c2b8c0586d095d5da98"
+    },
+    {
+      "path": "lib/carwashPinRules.test.ts",
+      "deploymentFileId": "6ccb25fc75014594400430ccdc4154a69e9598ef"
+    },
+    {
+      "path": "lib/carwashPinRules.ts",
+      "deploymentFileId": "cb122a78a958d9a8c53d485d715353f401fe2c9c"
+    },
+    {
+      "path": "lib/carwashQuickService.test.ts",
+      "deploymentFileId": "20519e8789e7b37e8caec6063f348048be18d8da"
+    },
+    {
+      "path": "lib/carwashQuickService.ts",
+      "deploymentFileId": "d678710c9b900868810413c4d510e528e67c1462"
+    },
+    {
+      "path": "lib/carwashRecoveryLink.test.ts",
+      "deploymentFileId": "9575677797ea842b35d973a8630db3b6d331a25d"
+    },
+    {
+      "path": "lib/carwashRecoveryLink.ts",
+      "deploymentFileId": "df97a22881b1eb76d37ede0ae207b8cef93e50b2"
+    },
+    {
+      "path": "lib/carwashSettingsNavigation.ts",
+      "deploymentFileId": "fb32e5c16002accba7c5cca68cad35110c154bd9"
+    },
+    {
+      "path": "lib/carwashTodayOperations.test.ts",
+      "deploymentFileId": "4629828fcf33aace90f13f845aaad86d1eb7ee31"
+    },
+    {
+      "path": "lib/carwashTodayOperations.ts",
+      "deploymentFileId": "f62ceba753badc7621e661fe75f8a889fe0d9ed3"
+    },
+    {
+      "path": "lib/chartRegistry.ts",
+      "deploymentFileId": "79153db274d16da7d5d2f53824fe317bca568afc"
+    },
+    {
+      "path": "lib/daySettlementNavigation.test.ts",
+      "deploymentFileId": "1a304393c75dc5de1569dc55c501214911e7ec88"
+    },
+    {
+      "path": "lib/daySettlementNavigation.ts",
+      "deploymentFileId": "9c0b81b1bce4f2ab2aa1b7c88de133031631a7d3"
+    },
+    {
+      "path": "lib/demoManagerData.ts",
+      "deploymentFileId": "5686360f6a044e9b4bb352dd9818c6db833d428f"
+    },
+    {
+      "path": "lib/diagnostics.test.ts",
+      "deploymentFileId": "f969fe37899d0e57bcd5f567f4446b9b5cd867bb"
+    },
+    {
+      "path": "lib/diagnostics.ts",
+      "deploymentFileId": "6f22c62528b73e33a55a5210bb632c4981d04b00"
+    },
+    {
+      "path": "lib/errorLog.ts",
+      "deploymentFileId": "466729e87e8dc48f764a68153b3cf0119568000d"
+    },
+    {
+      "path": "lib/errors.ts",
+      "deploymentFileId": "68a98ace4441d77eccbe45d593a7413dd8251ddc"
+    },
+    {
+      "path": "lib/expenseCategories.test.ts",
+      "deploymentFileId": "7d1a6ac6a1596c0f58104548bc7e5fa054bfd68c"
+    },
+    {
+      "path": "lib/expenseCategories.ts",
+      "deploymentFileId": "8661a9330f9e0451cfb88446f133925bf64f298a"
+    },
+    {
+      "path": "lib/expenseDates.test.ts",
+      "deploymentFileId": "9e347e3133dfaff5cf953d8409dc9d1a162b40c4"
+    },
+    {
+      "path": "lib/expenseDates.ts",
+      "deploymentFileId": "55a6f1dce9a27417215adf27b81bbf748f7456c2"
+    },
+    {
+      "path": "lib/exportReport.ts",
+      "deploymentFileId": "b434dd4116847f13e6fcf20523510c70277fb12c"
+    },
+    {
+      "path": "lib/fetchAll.ts",
+      "deploymentFileId": "6fea035c0e5ad2246f70ac6a1e499265a58f97c3"
+    },
+    {
+      "path": "lib/financialPresentation.test.ts",
+      "deploymentFileId": "724b59b11d6986b96246298de373ffd9d256c235"
+    },
+    {
+      "path": "lib/financialPresentation.ts",
+      "deploymentFileId": "ce2622bc92a6402870f3fa06808246ac3f4d6a38"
+    },
+    {
+      "path": "lib/financialRiyadhDates.test.ts",
+      "deploymentFileId": "a5ce570fe19061adfc8364ea565d5189cddeca2b"
+    },
+    {
+      "path": "lib/i18n.ts",
+      "deploymentFileId": "27f121333c53efc4650b0a72b0cb0f7ab7ac2b56"
+    },
+    {
+      "path": "lib/importDelta.test.ts",
+      "deploymentFileId": "822326d29aa3276e4d8cda5cc3b8880832142ea6"
+    },
+    {
+      "path": "lib/importDelta.ts",
+      "deploymentFileId": "edb0c35be34203df5abb3f12b93df35c301e409d"
+    },
+    {
+      "path": "lib/importSheet.test.ts",
+      "deploymentFileId": "abbcb705e3964ec35a43450673c2a7281a0537ac"
+    },
+    {
+      "path": "lib/importSheet.ts",
+      "deploymentFileId": "49e7e9ac8f800a45dc388d03877cd76e2fd02427"
+    },
+    {
+      "path": "lib/lookups.ts",
+      "deploymentFileId": "70658f3a4b915b178b89b365f86b5397745b49b2"
+    },
+    {
+      "path": "lib/materialPurchaseInsights.test.ts",
+      "deploymentFileId": "7e3f39ce1effe8d87455221c199af9fa72c27e8c"
+    },
+    {
+      "path": "lib/materialPurchaseInsights.ts",
+      "deploymentFileId": "55998d0f528c2dfddfe3b073abc5e9024c622318"
+    },
+    {
+      "path": "lib/nativeSyncCore.test.ts",
+      "deploymentFileId": "7410781dbc6cc0568b229e13885ddf12b0491385"
+    },
+    {
+      "path": "lib/nativeSyncCore.ts",
+      "deploymentFileId": "e6236f2282c9c280e8e4eef0dec5828b880f993f"
+    },
+    {
+      "path": "lib/offlineQueue.ts",
+      "deploymentFileId": "490b2b53b9cf80fd4de40ef652213de8d205b616"
+    },
+    {
+      "path": "lib/offlineSync.ts",
+      "deploymentFileId": "bfa3c56d16d694fd2d78b4da8d3daf961c0baefe"
+    },
+    {
+      "path": "lib/operationalShift.test.ts",
+      "deploymentFileId": "4d11bcabcfc61164e23b3114cf052ee4271ac768"
+    },
+    {
+      "path": "lib/ownerLinkVault.test.ts",
+      "deploymentFileId": "24c73e675d1841be13398e2966d2949868216491"
+    },
+    {
+      "path": "lib/ownerLinkVault.ts",
+      "deploymentFileId": "27f51c019c64507f6a329d2acb0901ea609830a2"
+    },
+    {
+      "path": "lib/phone.test.ts",
+      "deploymentFileId": "c90421846388fa6e90bef91ef813bd5135777a4e"
+    },
+    {
+      "path": "lib/phone.ts",
+      "deploymentFileId": "285a5987e9660d5d4497d48cf55212621ef98cb6"
+    },
+    {
+      "path": "lib/presets.ts",
+      "deploymentFileId": "aa8a765a682242db7f65d5c9679bbe2fc7aa7cf9"
+    },
+    {
+      "path": "lib/priceGovernance.test.ts",
+      "deploymentFileId": "e9d68936df2ce911533b07d9f949bacba172d417"
+    },
+    {
+      "path": "lib/priceGovernance.ts",
+      "deploymentFileId": "020953d3a235eb117639aa72421bf561bad9849f"
+    },
+    {
+      "path": "lib/readyNoticeParams.test.ts",
+      "deploymentFileId": "74dab1c1008e9a737889dc7fb3e0f66ebaf1d2e2"
+    },
+    {
+      "path": "lib/readyNoticeParams.ts",
+      "deploymentFileId": "c5603baf8df9e2d03fbc3b58f1d5b6855038d7dd"
+    },
+    {
+      "path": "lib/serverUncachedFetch.test.ts",
+      "deploymentFileId": "84f90d716eca34983dd65d2cccd075311f86ad3e"
+    },
+    {
+      "path": "lib/serverUncachedFetch.ts",
+      "deploymentFileId": "42b521041f476f1ffde02d501587762a20643d62"
+    },
+    {
+      "path": "lib/serviceWorkerSecurity.test.ts",
+      "deploymentFileId": "69e3c28d9276b6db0325370e52155e57b7a48ba4"
+    },
+    {
+      "path": "lib/settings.ts",
+      "deploymentFileId": "32f81a1c43123d90cab49503e8b6d26dcd9a899e"
+    },
+    {
+      "path": "lib/shiftReconciliation.test.ts",
+      "deploymentFileId": "5d44f08c14e716f9b170f145e52838167c11db7a"
+    },
+    {
+      "path": "lib/shiftReconciliation.ts",
+      "deploymentFileId": "cdc05670b60bf31f2d615d0cbdf2fdbec971a674"
+    },
+    {
+      "path": "lib/supabaseAdmin.ts",
+      "deploymentFileId": "41a0164a0361ba2298ff05056e249490cb972b33"
+    },
+    {
+      "path": "lib/supabaseClient.ts",
+      "deploymentFileId": "4a96a5532607aaf550b53a2a0f635e837ce86b06"
+    },
+    {
+      "path": "lib/theme.ts",
+      "deploymentFileId": "8d0a975b3561f2dca89ce6c5173378cac9561a22"
+    },
+    {
+      "path": "lib/toast.ts",
+      "deploymentFileId": "02ffc95db25146214e1a2f775df9d084071cf0bb"
+    },
+    {
+      "path": "lib/types.ts",
+      "deploymentFileId": "c5584f84bbf25da376e38461968267577afd8bf1"
+    },
+    {
+      "path": "lib/whatsappDispatchClient.ts",
+      "deploymentFileId": "ffe75b3779be1f313944a68aa8df48e84e794bab"
+    },
+    {
+      "path": "lib/workerI18n.ts",
+      "deploymentFileId": "372144977f09c1a3e63aee769ebaadc90bdd66a8"
+    },
+    {
+      "path": "lib/workerLinkVault.test.ts",
+      "deploymentFileId": "9fcbe4d18800aca2394cf2621f0db014d34c06c1"
+    },
+    {
+      "path": "lib/workerLinkVault.ts",
+      "deploymentFileId": "38b566285d84ff002f330c84ae7a41f3c5ee1cd0"
+    },
+    {
+      "path": "lib/workerOfflineQueue.ts",
+      "deploymentFileId": "f3c38c8498823ae843433beecd5e0f82f06bcf0d"
+    },
+    {
+      "path": "lib/workerProfileRules.test.ts",
+      "deploymentFileId": "5d6eb7acbc6741c8661acd8d414db88f45f7ef33"
+    },
+    {
+      "path": "lib/workerProfileRules.ts",
+      "deploymentFileId": "d701028458dc9cabafd3775208b4d6b9e6dff094"
+    },
+    {
+      "path": "lib/workerShiftSummary.test.ts",
+      "deploymentFileId": "b4ff76457bd0951dbbce7cd7ab90f6d77d96c8e3"
+    },
+    {
+      "path": "lib/workerShiftSummary.ts",
+      "deploymentFileId": "84fef794ee0e6f1d7cc9a53564514a60452cb301"
+    },
+    {
+      "path": "lib/workerSubmissionClock.test.ts",
+      "deploymentFileId": "0bdf5c1b30c0898b6e87bbd10a0b08aa3f4716c1"
+    },
+    {
+      "path": "lib/workerSubmissionClock.ts",
+      "deploymentFileId": "8e964ec3f3611dbb36bb8a743e1fac013f6c4f36"
+    },
+    {
+      "path": "lib/workers.test.ts",
+      "deploymentFileId": "d0da1c76054de3b8631d5db399f64fc0b018d558"
+    },
+    {
+      "path": "lib/workers.ts",
+      "deploymentFileId": "c1e9219310eb4324bd0ec26a3abf2cc7eb92c3b5"
+    },
+    {
+      "path": "next-env.d.ts",
+      "deploymentFileId": "68380a26d094bb3b37470b0182d9ff4015b14854"
+    },
+    {
+      "path": "next.config.mjs",
+      "deploymentFileId": "d242b535f61738790c7f8ca71ab7e6f31f8e66ca"
+    },
+    {
+      "path": "package-lock.json",
+      "deploymentFileId": "b0db9e2389087600a4cbf37798c347a1249156a1"
+    },
+    {
+      "path": "package.json",
+      "deploymentFileId": "eec52a61d1cfce1ca0983dfb7e434d14dfe9a2c7"
+    },
+    {
+      "path": "postcss.config.js",
+      "deploymentFileId": "81781ed39dc8e6d6521ae1d63a67e46894acc2eb"
+    },
+    {
+      "path": "public/locales/ar.json",
+      "deploymentFileId": "36fef4575450953519ec562601020eea7220e8af"
+    },
+    {
+      "path": "public/locales/en.json",
+      "deploymentFileId": "e0791eb187d4da9c68f5eb85c5e17f113009c1db"
+    },
+    {
+      "path": "public/locales/ha-NG.json",
+      "deploymentFileId": "970bc1dc124f08ab036c47d1fd7300f15d9c41a6"
+    },
+    {
+      "path": "public/offline-manager.html",
+      "deploymentFileId": "43fe003768e4c7588097f16d6554ca6256449968"
+    },
+    {
+      "path": "public/offline-worker.html",
+      "deploymentFileId": "f53d11bcb8adfaa12bef954defacadc77b92d44b"
+    },
+    {
+      "path": "public/offline.html",
+      "deploymentFileId": "04a832205f0d3d0f88eb4377379d3466db4063a3"
+    },
+    {
+      "path": "public/sw.js",
+      "deploymentFileId": "94c79f24d88cb174c41ce8bef3277b2a94dd87ef"
+    },
+    {
+      "path": "public/worker-offline.js",
+      "deploymentFileId": "2fcc99e7be8e0eac02215fa6d4ca7f33c3dfc224"
+    },
+    {
+      "path": "scripts/migrate-safe.mjs",
+      "deploymentFileId": "246410d250073fe0a012e747991462469126bae4"
+    },
+    {
+      "path": "scripts/verify-carwash-backup.mjs",
+      "deploymentFileId": "d3f467905f4c9354564805435d674073c3e71089"
+    },
+    {
+      "path": "tailwind.config.ts",
+      "deploymentFileId": "b8f06c465837f29f0c5b16753eb031d8d924d8ca"
+    },
+    {
+      "path": "tsconfig.json",
+      "deploymentFileId": "631afeed6913a728b936d1b8a726184aebe9836d"
+    },
+    {
+      "path": "vercel.json",
+      "deploymentFileId": "c39327fb8b6335ecc1e1b4cc9fcb5cdfc49772b4"
+    },
+    {
+      "path": "vitest.config.ts",
+      "deploymentFileId": "ae01abf5dd9db9fb57e831e0345664c1294843d0"
+    }
+  ]
+}

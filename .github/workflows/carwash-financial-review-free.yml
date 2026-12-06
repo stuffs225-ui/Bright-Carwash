@@ -1,0 +1,71 @@
+name: Carwash financial review - free synthetic checks
+on:
+  push:
+    branches: [chatgpt/financial-integrity-review-20261206]
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node review/financial-integrity/source-identifier-audit.mjs
+      - run: node --test review/financial-integrity/financial-integrity.node-check.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npx --no-install tsc --noEmit
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder-no-real-credentials
+      - run: npx --no-install playwright install --with-deps chromium webkit
+      - name: Synthetic mobile browser checks, never production
+        run: |
+          set -euo pipefail
+          npm run start >/tmp/carwash-next.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          for i in $(seq 1 45); do curl -fsS http://localhost:3000 >/dev/null && break; sleep 1; done
+          BROWSER=chromium node qa/mobile-acceptance.cjs
+          BROWSER=webkit node qa/mobile-acceptance.cjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder-no-real-credentials
+  synthetic-postgres:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: carwash-ci-only
+          POSTGRES_DB: carwash_synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d carwash_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Synthetic migrated database tests only
+        run: |
+          set -euo pipefail
+          docker run --rm --network host -e PGPASSWORD=carwash-ci-only -v "$PWD:/src:ro" -w /src postgres:16 bash -ceu '
+            export PGHOST=127.0.0.1 PGUSER=postgres PGDATABASE=carwash_synthetic
+            psql -v ON_ERROR_STOP=1 -f qa/supabase_postgres_test_bootstrap.sql
+            for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+            psql -v ON_ERROR_STOP=1 -f qa/carwash_manager_direct_close_e2e.sql
+            psql -v ON_ERROR_STOP=1 -f qa/carwash_crew_payout_e2e.sql
+            psql -v ON_ERROR_STOP=1 -f qa/carwash_backup_restore_rehearsal.sql
+          '
