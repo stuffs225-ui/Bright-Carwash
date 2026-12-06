@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
  // verifies that untouched devices start in Hausa and remembers last choice.
  await context.addInitScript(()=>localStorage.setItem('bright_carwash_worker_lang_v1','ar'));
  const page=await context.newPage();
- const recorded=new Map();let writes=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
+ const recorded=new Map();let writes=0;let deliveryWrites=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
  const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
  const car={id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:25,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
  await page.route('**/api/worker-links/**',async route=>{
@@ -28,7 +28,9 @@ const assert=require('node:assert/strict');
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
     cash:25*recorded.size,card:0,crew:10*recorded.size,cars:recorded.size,truncated:false};
    if(body.op==='share_opened')car.status='ready';
-   if(body.op==='delivered')car.status='delivered';
+   if(body.op==='delivered'){deliveryWrites++;car.status='delivered';}
+    // Reproduce slow refresh after delivery acknowledgement.
+    if(body.op==='list'&&car.status==='delivered')await new Promise(resolve=>setTimeout(resolve,500));
    if(body.op!=='today_summary')
     json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:{ok:true};
   }
@@ -118,7 +120,10 @@ const assert=require('node:assert/strict');
  await page.getByText('تم توثيق التسليم.',{exact:true}).waitFor();
  assert.deepEqual(dialogs,[],'Delivery must not trigger a confirmation popup');
  assert.equal(await page.getByTestId('direct-ready-actions').count(),0);
- checks.push('Delivered directly from the ready list with no confirmation dialog');
+ await page.waitForTimeout(650);
+ assert.equal(await page.getByTestId('direct-ready-actions').count(),0,'Refresh must not restore delivery actions');
+ assert.equal(deliveryWrites,1,'Delivery must be acknowledged exactly once');
+ checks.push('Delivered directly; actions disappear on acknowledgement even with a slow refresh');
  console.log(JSON.stringify({browser:(process.env.BROWSER||'chromium')+' iPhone 13 emulation',checks,uniqueOperations:recorded.size,recordRequests:writes},null,2));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

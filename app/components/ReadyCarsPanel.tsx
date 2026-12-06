@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection,workerTime,type WorkerLocale} from "@/lib/workerI18n";
@@ -42,6 +42,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
  const [open,setOpen]=useState(false);
  const [cars,setCars]=useState<Car[]>([]);
+ const listVersion=useRef(0);
+ const deliveryInFlight=useRef(false);
  const [readyMessage,setReadyMessage]=useState("");
  const [busy,setBusy]=useState("");
  const [error,setError]=useState("");
@@ -87,13 +89,15 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
   return()=>window.clearInterval(timer);
  },[loadSummary,refreshKey]);
  const load=useCallback(async()=>{
+  const version=++listVersion.current;
   try{
    const data=await call("list");
+   if(version!==listVersion.current)return;
    setCars(data.cars||[]);
    setReadyMessage(data.readyMessage||"سيارتك جاهزة للاستلام من مغسلة سيارتك اللامعة.");
    setTruncated(!!data.truncated);
    setError("");
-  }catch(e){setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}
+  }catch(e){if(version===listVersion.current)setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}
  },[call]);
  useEffect(()=>{
   if(!open)return;
@@ -103,14 +107,18 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0}:{
  },[open,load,refreshKey]);
 
  async function deliver(car:Car){
-  if(busy||car.status==="delivered")return;
+  if(busy||deliveryInFlight.current||car.status==="delivered")return;
+  deliveryInFlight.current=true;
   setBusy(car.id);setError("");setNotice("");
   try{
    await call("delivered",car.id);
+   // Invalidate older list responses and render acknowledged status with notice.
+   ++listVersion.current;
+   setCars(previous=>previous.map(item=>item.id===car.id?{...item,status:"delivered"}:item));
    setNotice(workerText("ar","ready.savedDelivered"));
    await load();void loadSummary();
   }catch(e){setError(e instanceof Error?e.message:"فشل تحديث حالة السيارة");}
-  finally{setBusy("");}
+  finally{deliveryInFlight.current=false;setBusy("");}
  }
  async function upload(car:Car,original:File){
   if(busy)return;
