@@ -32,5 +32,7 @@ grant usage on schema storage to authenticated,anon;
 grant select,insert,update on storage.objects to authenticated;
 grant usage on schema public to authenticated,anon;
 alter default privileges in schema public grant select,insert,update,delete on tables to authenticated;
+-- Mirror existing Supabase service_role table grants in this disposable fixture only.
+alter default privileges in schema public grant select,insert,update,delete on tables to service_role;
 alter default privileges in schema public grant usage,select on sequences to authenticated;
 create publication supabase_realtime;

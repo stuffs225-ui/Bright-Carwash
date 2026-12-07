@@ -1,0 +1,18 @@
+import {readFileSync} from "node:fs";
+import {describe,it,expect} from "vitest";
+import {riyadhDayKey} from "./carwashCalendarDay";
+const sql=readFileSync(new URL("../review/financial-integrity/archived-vehicle.candidate.sql",import.meta.url),"utf8");
+describe("archived vehicle release contract",()=>{
+ it("assigns 23:59 in Riyadh and does not use actual payment count as a sales amount",()=>{
+  expect(riyadhDayKey("2026-12-06T20:59:00Z")).toBe("2026-12-06");
+  expect(sql).toContain("interval '23 hours 59 minutes'");
+  expect(sql).toContain("cash_difference=actual_cash-v_cash");
+  expect(sql).not.toMatch(/set\s+actual_cash\s*=/);
+ });
+ it("keeps the approval, blocks unauthenticated direct inserts, and deduplicates",()=>{
+  expect(sql).toContain("v_day.status<>'approved'");
+  expect(sql).toContain("a.tx=txid_current()");
+  expect(sql).toContain("v_old.client_mutation_id is distinct from v_key");
+  expect(sql).not.toContain("update public.carwash_days set");
+ });
+});

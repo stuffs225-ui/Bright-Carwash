@@ -10,6 +10,8 @@ import {dayIsFinished,riyadhDayKey,calendarDayTotals} from "@/lib/carwashCalenda
 import {Modal} from "./Modal";
 import {arabicDate} from "./ArabicDateField";
 import {MetricCard} from "./MetricCard";
+import {ArchivedVehicleDialog} from "./ArchivedVehicleDialog";
+import {crewProvisionForRegisteredCar} from "@/lib/carwashCompensation";
 import type {Entry} from "@/lib/types";
 
 type WorkerReport={business_date:string;actual_cash:number;actual_card:number;terminal_total:number;report_object_path:string;imageUrl:string;submitted_at:string};
@@ -55,6 +57,8 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  const selectedDateRef=useRef("");
  const [loadingDays,setLoadingDays]=useState(true);
  const [rows,setRows]=useState<Entry[]>([]);
+ const [lateDay,setLateDay]=useState<string|null>(null);
+ const [lateNotice,setLateNotice]=useState("");
  const [devices,setDevices]=useState<Device[]>([]);
  const [settlement,setSettlement]=useState<Settlement|null>(null);
  const [pendingDeliveries,setPendingDeliveries]=useState<number|null>(null);
@@ -82,7 +86,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  const attentionDays=useMemo(()=>settlementAttentionDays(days),[days]);
  const archiveMonths=useMemo(()=>settlementArchiveMonths(days),[days]);
  const archivedCount=days.length-attentionDays.length;
- const totals=useMemo(()=>calendarDayTotals(rows),[rows]);
+ const totals=useMemo(()=>{const t=calendarDayTotals(rows);return selected>="2026-12-03"?{...t,collectiveTens:rows.reduce((n,e)=>n+crewProvisionForRegisteredCar(e),0)}:t;},[rows,selected]);
  const expectedCash=toMoney(totals.cash);
  const cashDiff=cashActual.trim()?toMoney(Number(cashActual)-expectedCash):null;
  const cardDiff=posActual.trim()?toMoney(Number(posActual)-totals.card):null;
@@ -210,7 +214,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   setDayDataReady(false);
   setRows([]);setDevices([]);
   setSettlement(null);setPendingDeliveries(null);
-  setSelected(date);setWorkerReport(null);setManagerProof(null);
+  setSelected(date);setWorkerReport(null);setManagerProof(null);setLateNotice("");
   setCashActual("");setPosActual("");setReason("");setError("");setDetail(null);
  }
  useEffect(()=>{
@@ -356,6 +360,8 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   {current&&<div ref={detailsRef} id="settlement-selected-day" className="space-y-4 scroll-mt-20" data-testid="settlement-selected-details">
    <section className="card">
     <h3 className="section-title">حسابات {selected}</h3>
+    {current.status==="approved"&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay(selected);}}>+ إضافة سيارة لهذا اليوم</button>}
+    {lateNotice&&<p role="status" className="txt-cash text-sm">{lateNotice}</p>}
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
      <MetricCard tone="blue" label="السيارات" value={totals.cars} onClick={()=>setFilter("all")} />
      <div className={cashMismatch?"rounded-xl border-2 p-1":""}
@@ -509,7 +515,8 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
     </div>
    </details>
   </section>
-  {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
+  {lateDay&&<ArchivedVehicleDialog day={lateDay} onClose={()=>setLateDay(null)} onSaved={()=>{setLateDay(null);setLateNotice("تمت إضافة السيارة إلى اليوم المحدد. راجع فرق الموازنة إن وجد.");void reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
+ {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
   {filter&&<Modal title="تفاصيل القيود اليومية" onClose={()=>setFilter(null)}>
    {filtered.map(e=><button type="button" key={e.id} className="w-full text-start border-b py-2" onClick={()=>{setFilter(null);setDetail(e);}}>
     {e.car_type} · {e.service_type} · كاش {formatCurrency(e.cash_paid)} · شبكة {formatCurrency(e.card_paid)} · عشرات 10 ر.س

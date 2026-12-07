@@ -1,0 +1,179 @@
+-- Candidate only. Apply on isolated restored production schema before any deployment.
+-- The two trigger functions below are derived from the inspected production definitions.
+-- Do not apply to the older November migration baseline.
+begin;
+do $check$
+begin
+ if position('Carwash day % is already under review or approved' in pg_get_functiondef('private.attach_carwash_business_date()'::regprocedure))=0
+ or position('status<>''open''' in pg_get_functiondef('private.sync_daily_crew_expense(date)'::regprocedure))=0
+ or to_regprocedure('private.carwash_vehicle_crew_wage(numeric)') is null then
+  raise exception 'Unexpected production schema: review source before applying';
+ end if;
+end $check$;
+create table private.carwash_late_entry_permit(
+ entry_id uuid primary key, business_date date not null, actor uuid not null, tx bigint not null
+);
+revoke all on private.carwash_late_entry_permit from public, anon, authenticated, service_role;
+CREATE OR REPLACE FUNCTION private.attach_carwash_business_date()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_date date;v_status text;v_now_date date;v_role text;
+begin
+ if new.legacy_ref is not null then return new;end if;
+ v_role:=private.current_app_role();
+ if v_role not in('owner','manager','worker') then
+  raise exception 'Carwash membership required';end if;
+ v_date:=(new.occurred_at at time zone 'Asia/Riyadh')::date;
+ v_now_date:=(now() at time zone 'Asia/Riyadh')::date;
+ if v_role='worker' and (v_date>v_now_date or v_date<v_now_date-14) then
+  raise exception 'Worker cannot register car with impossible date';end if;
+ if new.business_date is not null and new.business_date<>v_date
+ then raise exception 'Business date does not match occurred_at in Riyadh';end if;
+ new.business_date:=v_date;
+ insert into public.carwash_days(business_date)
+ values(v_date) on conflict(business_date) do nothing;
+ select status into v_status from public.carwash_days
+ where business_date=v_date for share;
+ if v_status<>'open' then
+  if not (v_status='approved' and v_role in ('owner','manager') and exists(
+   select 1 from private.carwash_late_entry_permit a
+   where a.entry_id=new.id and a.business_date=v_date and a.actor=auth.uid()
+    and a.tx=txid_current() and new.created_by=a.actor
+  )) then
+   raise exception 'Carwash day % is already under review or approved',v_date;
+  end if;
+ end if;
+ if v_role='worker' then
+  if new.device_id is null then
+   raise exception 'Register staff device online before recording a vehicle';end if;
+  if not exists(
+   select 1 from public.carwash_registered_devices d
+   where d.device_id=new.device_id and d.account_id=(select auth.uid())
+     and d.active=true
+  ) then raise exception 'Unrecognized staff device';end if;
+  -- In case the day was created when the device was previously offline.
+  insert into public.carwash_day_devices(business_date,device_id,account_id)
+  values(v_date,new.device_id,(select auth.uid()))
+  on conflict do nothing;
+  if not exists(
+   select 1 from public.carwash_day_devices d
+    where d.business_date=v_date and d.device_id=new.device_id
+    and d.account_id=(select auth.uid()) and d.sealed_at is null
+  ) then raise exception 'Staff device sealed for this business day';end if;
+  update public.carwash_day_devices set last_seen_at=now()
+   where business_date=v_date and device_id=new.device_id;
+ end if;
+ return new;
+end
+$function$;
+CREATE OR REPLACE FUNCTION private.sync_daily_crew_expense(p_day date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_total numeric; v_manager uuid; v_existing uuid;
+begin
+ if p_day is null or p_day < date '2026-12-03' then return; end if;
+ -- The day row serializes concurrent registrations and final approval.
+ perform 1 from public.carwash_days where business_date=p_day for update;
+ if not found then return; end if;
+ if exists(select 1 from public.carwash_days where business_date=p_day and status<>'open')
+ and not exists(select 1 from private.carwash_late_entry_permit a
+  where a.business_date=p_day and a.actor=auth.uid() and a.tx=txid_current()) then return;end if;
+ select coalesce(sum(private.carwash_vehicle_crew_wage(gross)),0) into v_total from public.entries
+  where business_date=p_day and deleted_at is null
+    ;
+ select id into v_existing from public.expenses where crew_business_date=p_day;
+ if v_total=0 then
+  if v_existing is not null then update public.expenses set deleted_at=now() where id=v_existing;end if;
+  return;
+ end if;
+ select user_id into v_manager from public.app_members where active and role='manager' limit 1;
+ if v_manager is null then raise exception 'Manager required for collective accrual';end if;
+ insert into public.expenses(expense_type,amount,notes,occurred_at,created_by,
+  recognition_kind,payment_source,crew_business_date,client_mutation_id)
+ values('أجور العمال',v_total,'أجور فريق الغسيل ليوم '||p_day::text||' (5 ريالات للسيارة بقيمة 15، و10 ريالات للبقية)',
+  (p_day::timestamp+interval '12 hours') at time zone 'Asia/Riyadh',v_manager,
+  'salary_accrual',null,p_day,'crew-day:'||p_day::text)
+ on conflict (crew_business_date) where crew_business_date is not null
+ do update set amount=excluded.amount,notes=excluded.notes,deleted_at=null;
+end $function$;
+create or replace function private.add_carwash_archived_vehicle(
+ p_id uuid,p_day date,p_preset uuid,p_cash numeric,p_card numeric,p_reason text
+) returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare
+ v_actor uuid:=auth.uid(); v_day public.carwash_days%rowtype; v_preset public.entry_presets%rowtype;
+ v_old public.entries%rowtype; v_notes text; v_key text; v_cash numeric;v_card numeric;
+ v_count integer; v_crew numeric; v_settlement boolean;
+begin
+ if v_actor is null or not exists(select 1 from public.app_members where user_id=v_actor and active and role in ('owner','manager')) then
+  raise exception 'صلاحية المدير مطلوبة';
+ end if;
+ if p_id is null or p_preset is null or p_day is null or p_day >= (now() at time zone 'Asia/Riyadh')::date
+ or p_cash is null or p_card is null or p_cash<0 or p_card<0 or p_cash>5000 or p_card>5000
+ or round(p_cash,2)<>p_cash or round(p_card,2)<>p_card or p_cash+p_card<=0 or p_cash+p_card>5000
+ or length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
+  raise exception 'راجع التاريخ والمبالغ وسبب الإضافة';
+ end if;
+ v_notes:='إضافة متأخرة — '||trim(p_reason);
+ v_key:='late-car:'||p_id::text||':'||p_preset::text;
+ perform pg_advisory_xact_lock(hashtextextended(p_id::text,0));
+ select * into v_old from public.entries where id=p_id;
+ if found then
+  if v_old.client_mutation_id is distinct from v_key or v_old.created_by is distinct from v_actor
+   or v_old.business_date is distinct from p_day or v_old.cash_paid is distinct from p_cash
+   or v_old.card_paid is distinct from p_card or v_old.notes is distinct from v_notes or v_old.deleted_at is not null then
+   raise exception 'معرف الطلب مستخدم ببيانات مختلفة';
+  end if;
+  return jsonb_build_object('ok',true,'id',p_id,'replayed',true);
+ end if;
+ select * into v_day from public.carwash_days where business_date=p_day for update;
+ if not found or v_day.status<>'approved' then raise exception 'اختر يومًا معتمدًا من الأرشيف';end if;
+ if exists(select 1 from public.accounting_months where period=to_char(p_day,'YYYY-MM') and status='approved') then
+  raise exception 'الشهر المالي معتمد؛ يجب إعادة فتح الشهر بالإجراء المالي المعتمد أولًا';
+ end if;
+ select * into v_preset from public.entry_presets where id=p_preset and active for share;
+ if not found then raise exception 'الخدمة غير متاحة';end if;
+ if exists(select 1 from public.settings where key='inventory_auto_materials_enabled' and value='true'::jsonb)
+ and exists(select 1 from public.carwash_inventory_recipes where active and car_type=v_preset.car_type and service_type=v_preset.service_type) then
+  raise exception 'تحتاج الإضافة التاريخية مراجعة حركة المواد قبل تسجيلها';
+ end if;
+ insert into private.carwash_late_entry_permit values(p_id,p_day,v_actor,txid_current());
+ insert into public.entries(id,car_type,service_type,cash_paid,card_paid,notes,occurred_at,business_date,created_by,client_mutation_id)
+ values(p_id,v_preset.car_type,v_preset.service_type,p_cash,p_card,v_notes,
+  (p_day::timestamp+interval '23 hours 59 minutes') at time zone 'Asia/Riyadh',p_day,v_actor,v_key);
+ -- Archived work is classified as completed; actual event time is now, not a claimed historic delivery time.
+ insert into public.carwash_entry_readiness(entry_id,status,last_actor,changed_by,updated_at)
+ values(p_id,'delivered','manager',v_actor,now());
+ insert into public.carwash_readiness_events(entry_id,event_type,actor_type,actor_user,meta)
+ values(p_id,'delivered','manager',v_actor,jsonb_build_object('source','archived_vehicle_registration','business_date',p_day,'actual_delivery_time_unknown',true));
+ select count(*),coalesce(sum(cash_paid),0),coalesce(sum(card_paid),0),
+ coalesce(sum(case when p_day>=date '2026-12-03' then private.carwash_vehicle_crew_wage(gross)
+  when car_type in ('سيارة صغيرة','سيارة كبيرة','شاحنة') then 10 else 0 end),0)
+ into v_count,v_cash,v_card,v_crew from public.entries where business_date=p_day and deleted_at is null;
+ -- Reconcile recorded sales, never invent counted cash/card or a historical settlement.
+ -- Existing audit trigger retains the original settlement before this authorized amendment.
+ update public.carwash_day_settlements set
+  cars=v_count,recorded_cash=v_cash,recorded_card=v_card,expected_cash=v_cash,collective_tens=v_crew,
+  cash_difference=actual_cash-v_cash,card_difference=terminal_card-v_card,
+  difference_reason=concat_ws(E'\n',nullif(difference_reason,''),'إضافة سيارة بعد الاعتماد: '||trim(p_reason)),
+  variance_approved_by=null,variance_approved_at=null
+ where business_date=p_day;
+ v_settlement:=found;
+ delete from private.carwash_late_entry_permit where entry_id=p_id and tx=txid_current();
+ return jsonb_build_object('ok',true,'id',p_id,'replayed',false,'settlement_exists',v_settlement,'cars',v_count,'cash',v_cash,'card',v_card);
+end $fn$;
+revoke all on function private.add_carwash_archived_vehicle(uuid,date,uuid,numeric,numeric,text) from public,anon,authenticated,service_role;
+grant execute on function private.add_carwash_archived_vehicle(uuid,date,uuid,numeric,numeric,text) to authenticated;
+-- Public invoker wrapper exposes only the guarded private function.
+create or replace function public.carwash_add_archived_vehicle(p_id uuid,p_day date,p_preset uuid,p_cash numeric,p_card numeric,p_reason text)
+returns jsonb language sql security invoker set search_path='' as $wrap$
+ select private.add_carwash_archived_vehicle(p_id,p_day,p_preset,p_cash,p_card,p_reason);
+$wrap$;
+revoke all on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text) from public,anon,authenticated,service_role;
+grant execute on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text) to authenticated;
+commit;
