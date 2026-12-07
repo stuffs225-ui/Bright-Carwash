@@ -29,20 +29,17 @@ export function dayCloseChecks(p:DayCloseInput):DayCloseCheck[]{
   {id:"finished",label:"انتهاء اليوم بتوقيت الرياض",
    state:p.dayFinished?"passed":"blocked",
    message:p.dayFinished?"انتهى اليوم":"لا يُقفل يوم الرياض قبل منتصف الليل"},
-  {id:"delivered",label:"تسليم جميع السيارات",
-   state:!p.dataLoaded||p.undelivered===null?"checking":
-    p.undelivered===0?"passed":"blocked",
-   message:!p.dataLoaded||p.undelivered===null?"جارٍ فحص التسليم":
-    p.undelivered===0?"جميع السيارات مسلّمة":p.undelivered+" سيارة لم تُسلّم"},
+  {id:"delivered",label:"تسجيل التسليم عند الاعتماد",state:"passed",
+   message:p.undelivered===0?"جميع السيارات مسلّمة":"تُسجّل السيارات المتبقية مسلّمة عند الاعتماد"},
   {id:"devices",label:"مزامنة وإغلاق جميع الأجهزة المسجلة",
    state:!p.dataLoaded?"checking":p.unsealedDevices===0?"passed":"blocked",
    message:!p.dataLoaded?"جارٍ فحص الأجهزة":
     p.unsealedDevices===0?
      p.registeredDevices===0?"لا توجد أجهزة مسجلة لهذا اليوم":"تم إغلاق الأجهزة المسجلة":
      p.unsealedDevices+" جهاز لم يؤكد الإغلاق"},
-  {id:"cash",label:"تأكيد الكاش الفعلي",
+  {id:"cash",label:"تأكيد تحصيل السيارات نقدًا",
    state:validCash?"passed":"blocked",
-   message:validCash?"تم تسجيل قيمة الكاش":"أدخل قيمة الكاش الفعلي الصحيحة"},
+   message:validCash?"تم إدخال التحصيل النقدي":"أدخل تحصيل السيارات نقدًا فعليًا"},
   {id:"network",label:"تأكيد إجمالي الشبكة",
    state:validNetwork?"passed":"blocked",
    message:validNetwork?"تم تسجيل إجمالي الشبكة":"أدخل إجمالي جهاز الشبكة"},

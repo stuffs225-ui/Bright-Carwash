@@ -1,4 +1,5 @@
 /** Carwash day = 00:00:00..23:59:59 Asia/Riyadh; never device timezone. */
+export const CREW_PAYROLL_START="2026-12-03";
 const TZ="Asia/Riyadh";
 export function riyadhDayKey(value:Date|string):string{
  const date=typeof value==="string"?new Date(value):value;
@@ -22,9 +23,17 @@ export function visibleWorkerCalendarEntries(entries:CalendarEntry[],days:Calend
  return entries.filter(e=>unapproved.has(e.business_date||riyadhDayKey(e.occurred_at)));
 }
 export function crewBonusEligible(carType:string|undefined){return carType==="سيارة صغيرة"||carType==="سيارة كبيرة"||carType==="شاحنة";}
+export function vehicleCrewWage(cash:number,card:number){
+ return Math.round(Number(cash)*100)+Math.round(Number(card)*100)===1500?5:10;
+}
+export function registeredCrewWage(entry:Pick<CalendarEntry,"business_date"|"cash_paid"|"card_paid">){
+ return entry.business_date&&entry.business_date>=CREW_PAYROLL_START
+  ?vehicleCrewWage(entry.cash_paid,entry.card_paid):0;
+}
 export function calendarDayTotals(entries:CalendarEntry[]){
  const sum=(key:"cash_paid"|"card_paid")=>Math.round(entries.reduce(
   (a,e)=>a+Math.round(Number(e[key]||0)*100),0))/100;
  return {cars:entries.length,cash:sum("cash_paid"),card:sum("card_paid"),
-  collectiveTens:entries.filter(e=>crewBonusEligible(e.car_type)).length*10,pending:entries.filter(e=>e.pending).length};
+  collectiveTens:entries.filter(e=>(e.business_date||riyadhDayKey(e.occurred_at))>=CREW_PAYROLL_START)
+   .reduce((total,e)=>total+vehicleCrewWage(e.cash_paid,e.card_paid),0),pending:entries.filter(e=>e.pending).length};
 }

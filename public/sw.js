@@ -4,20 +4,8 @@
  * are NEVER cached. Main / navigation is network-first, offline fallback ONLY.
  */
 const ASSETS_CACHE="carwash-static-v6";
-const OFFLINE_CACHE="carwash-offline-shell-v7";
+const OFFLINE_CACHE="carwash-offline-shell-v6";
 const FALLBACK="/offline.html";
-
-// Never treat an HTML error/login response as an executable chunk. Keep the
-// previous hashed asset cache across this upgrade; do not clear offline queues.
-function isUsableAsset(response,destination){
-  if(!response||!response.ok||response.redirected||response.type==="opaque")return false;
-  const mime=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-  if(destination==="script")return /^(application|text)\/(javascript|ecmascript|x-javascript)$/.test(mime);
-  if(destination==="style")return mime==="text/css";
-  if(destination==="image")return mime.startsWith("image/");
-  if(destination==="font")return mime.startsWith("font/")||["application/font-woff","application/font-woff2","application/vnd.ms-fontobject","application/octet-stream"].includes(mime);
-  return false;
-}
 
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(OFFLINE_CACHE)
@@ -26,7 +14,7 @@ self.addEventListener("install",event=>{
 });
 self.addEventListener("activate",event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(
-    keys.filter(key=>(key.startsWith("carwash-static-")||key.startsWith("carwash-offline-shell-"))&&key!==ASSETS_CACHE&&key!==OFFLINE_CACHE)
+    keys.filter(key=>key!==ASSETS_CACHE&&key!==OFFLINE_CACHE)
       .map(key=>caches.delete(key))
   )).then(()=>self.clients.claim()));
 });
@@ -74,10 +62,9 @@ self.addEventListener("fetch",event=>{
       request.headers.has("cookie"))return;
   event.respondWith(caches.open(ASSETS_CACHE).then(async cache=>{
     const existing=await cache.match(request);
-    if(isUsableAsset(existing,request.destination))return existing;
-    if(existing)await cache.delete(request).catch(()=>{});
+    if(existing)return existing;
     const response=await fetch(request);
-    if(isUsableAsset(response,request.destination))await cache.put(request,response.clone()).catch(()=>{});
+    if(response.ok)await cache.put(request,response.clone());
     return response;
   }));
 });

@@ -1,7 +1,6 @@
 "use client";
 import {useState,useRef} from "react";
 import {supabase} from "@/lib/supabaseClient";
-import {hasValidActuals} from "@/lib/carwashActualMoney";
 import {workerText,workerMessage,type WorkerLocale} from "@/lib/workerI18n";
 type Props={date:string;token?:string;manager?:boolean;locale?:WorkerLocale;queued:number;onSent:()=>void};
 async function compress(file:File):Promise<Blob>{
@@ -19,17 +18,14 @@ async function compress(file:File):Promise<Blob>{
   return blob;
  }finally{URL.revokeObjectURL(url);}
 }
-export function WorkerDayReport(props:Props){
- return <WorkerDayReportForm key={props.date} {...props}/>;
-}
-function WorkerDayReportForm({date,token,manager=false,locale="ar",queued,onSent}:Props){
+export function WorkerDayReport({date,token,manager=false,locale="ar",queued,onSent}:Props){
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
  const [cash,setCash]=useState(""),[card,setCard]=useState(""),[terminal,setTerminal]=useState("");
  const [photo,setPhoto]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const locked=useRef(false);
  async function submit(e:React.FormEvent){
   e.preventDefault();if(locked.current||queued>0||!photo)return;
-  if(!hasValidActuals([cash,card,terminal])){
+  if([cash,card,terminal].some(v=>!v.trim()||!Number.isFinite(Number(v))||Number(v)<0)){
    setError("أدخل المبالغ الثلاثة.");return;
   }
   locked.current=true;setBusy(true);setError("");

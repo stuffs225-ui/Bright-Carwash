@@ -13,8 +13,9 @@ describe("smart daily close checklist",()=>{
  it("keeps the day locked while any known device is unsealed",()=>{
   expect(canCloseDay({...ready,unsealedDevices:1})).toBe(false);
  });
- it("keeps the day locked for undelivered cars or unknown verification",()=>{
-  expect(canCloseDay({...ready,undelivered:1})).toBe(false);
+ it("allows automatic delivery but still requires loaded device data",()=>{
+  expect(canCloseDay({...ready,undelivered:1})).toBe(true);
+  expect(canCloseDay({...ready,undelivered:null})).toBe(true);
   expect(dayCloseChecks({...ready,dataLoaded:false,undelivered:null})
    .some(x=>x.state==="checking")).toBe(true);
  });

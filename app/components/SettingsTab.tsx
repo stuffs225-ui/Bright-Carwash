@@ -8,32 +8,20 @@ import { createPreset, deletePreset, loadAllPresets, updatePreset } from "@/lib/
 import { supabase } from "@/lib/supabaseClient";
 import { addLookup, loadLookup, renameLookup, setLookupActive, type LookupRow, type LookupTable } from "@/lib/lookups";
 import type { EntryPreset } from "@/lib/types";
-import { applyTheme, getTheme, setTheme, type ThemeChoice } from "@/lib/theme";
 import {CarwashPolicySettings} from "./CarwashPolicySettings";
 import {PriceHistorySuggestions} from "./PriceHistorySuggestions";
 import {Modal} from "./Modal";
 
-type Category = "operations" | "access" | "appearance" | "data" | "backup";
-
-const CATEGORIES: { value: Category; label: string; icon: string }[] = [
-  { value: "operations", label: "التشغيل اليومي", icon: "📊" },
-  { value: "access", label: "الوصول", icon: "🔐" },
-  { value: "appearance", label: "المظهر", icon: "🎨" },
-  { value: "data", label: "البيانات", icon: "🗂️" },
-  { value: "backup", label: "النسخ الاحتياطي", icon: "🔒" },
-];
-
 export function SettingsTab({section="general"}:{section?:"general"|"services"|"backup"}) {
-  const category:Category=section==="services"?"data":section==="backup"?"backup":"operations";
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [saving, setSaving] = useState(false);
 
-  const [threshold, setThreshold] = useState("");
-  const [rate, setRate] = useState("");
   const [dailyTarget, setDailyTarget] = useState("");
   const [backupStatus,setBackupStatus]=useState<{lastSavedAt:string|null;lastSentAt:string|null;lastVerifiedAt?:string|null;lastFailedAt?:string|null;lastVerifiedMatchesChecksum?:boolean;latestArchive:string|null;archivedFilesShown:number;offsiteConfigured:boolean;checksumAvailable:boolean;encryptionConfigured:boolean;coverageVerified:boolean;coverageKnown:boolean;coveredTableCount:number;expectedTableCount:number;missingTables:string[];backupHealth:string;backupAgeHours:number|null}|null>(null);
   const [backupError,setBackupError]=useState("");
   const [backupVerifying,setBackupVerifying]=useState(false);
+  const [backupCreating,setBackupCreating]=useState(false);
+  const [backupRefresh,setBackupRefresh]=useState(0);
   const [backupVerifyResult,setBackupVerifyResult]=useState<{
    ok:boolean;verifiedAt:string;validatedTableCount:number;
    validatedArchivedRows:{cars:number;expenses:number};
@@ -41,20 +29,16 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
   }|null>(null);
 
   const [presets, setPresets] = useState<EntryPreset[]>([]);
-  const [theme, setThemeState] = useState<ThemeChoice>("auto");
 
   const hydrate = useCallback((s: AppSettings) => {
     setSettings(s);
-    setThreshold(String(s.shift_car_threshold));
-    setRate(String(s.worker_bonus_rate));
     setDailyTarget(String(s.daily_expense_target));
   }, []);
 
   useEffect(() => {
-    loadSettings().then(hydrate);
-    loadAllPresets().then(setPresets).catch(e=>showToast("تعذر قراءة الأسعار: "+e.message,"error"));
-    setThemeState(getTheme());
-  }, [hydrate]);
+    if(section==="general")void loadSettings().then(hydrate);
+    if(section==="services")void loadAllPresets().then(setPresets).catch(e=>showToast("تعذر قراءة الأسعار: "+e.message,"error"));
+  }, [hydrate,section]);
 
   async function save(patch: Partial<AppSettings>) {
     setSaving(true);
@@ -68,6 +52,21 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
     showToast("تم الحفظ.");
   }
 
+  async function createDailyBackup(){
+    if(backupCreating)return;
+    setBackupCreating(true);setBackupError("");
+    try{
+      const {data:{session}}=await supabase.auth.getSession();
+      if(!session)throw Error("جلسة المدير غير متاحة");
+      const response=await fetch("/api/backup",{
+        method:"POST",headers:{authorization:"Bearer "+session.access_token},cache:"no-store"
+      });
+      if(!response.ok)throw Error("تعذر إكمال نسخ اليوم أو فحصه.");
+      setBackupVerifyResult(null);
+      showToast("تم حفظ نسخة اليوم والتحقق من قراءتها.");
+    }catch(e){setBackupError(e instanceof Error?e.message:"تعذر تشغيل النسخ.");}
+    finally{setBackupRefresh(v=>v+1);setBackupCreating(false);}
+  }
   async function verifyBackup(){
     setBackupVerifying(true);setBackupError("");
     try{
@@ -83,14 +82,8 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
     }catch(e){setBackupError(e instanceof Error?e.message:"فشل فحص النسخة المشفرة");}
     finally{setBackupVerifying(false);}
   }
-  function chooseTheme(choice: ThemeChoice) {
-    setThemeState(choice);
-    setTheme(choice);
-    applyTheme(choice);
-  }
-
   useEffect(()=>{
-    if(category!=="backup")return;
+    if(section!=="backup")return;
     let mounted=true;
     async function loadBackup(){
       try{
@@ -101,20 +94,20 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
         });
         const json=await response.json().catch(()=>({}));
         if(!response.ok)throw Error(json.error||"تعذر قراءة حالة النسخ");
-        if(mounted){setBackupStatus(json);setBackupError("");}
+        if(mounted)setBackupStatus(json);
       }catch(e){
         if(mounted)setBackupError(e instanceof Error?e.message:"تعذر تحميل حالة النسخ");
       }
     }
     void loadBackup();
     return()=>{mounted=false;};
-  },[category]);
+  },[section,backupRefresh]);
 
   return (
     <div className="space-y-6">
       {section === "general" && (
         <div className="space-y-6">
-          <Section title="مخصص العمال الجماعي" hint="10 ريالات إجمالًا لفريق العمال عن كل سيارة صغيرة أو كبيرة أو شاحنة مؤهلة، وليس لكل عامل على حدة.">
+          <Section title="مخصص العمال الجماعي" hint="٥ ريالات للفريق للسيارة بقيمة ١٥ ريالًا، و١٠ ريالات لبقية السيارات.">
             <p className="txt-muted text-sm">مكافأة ريالين عن السيارات التي تتجاوز 15 سيارة مجمّدة مؤقتًا، ولن تُحتسب أو تُدفع آليًا. يمكن للمدير إضافة مكافأة منفصلة للوردية من سجل المكافآت.</p>
           </Section>
 
@@ -127,42 +120,22 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
         </div>
       )}
 
-      {section === "general" && (
-        <div className="space-y-6">
-          <Section title="المظهر">
-            <div className="flex flex-wrap gap-2">
-              {(["auto", "light", "dark"] as ThemeChoice[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={theme === c ? "btn-primary" : "btn-secondary"}
-                  onClick={() => chooseTheme(c)}
-                >
-                  {c === "auto" ? "تلقائي" : c === "light" ? "فاتح" : "داكن"}
-                </button>
-              ))}
-            </div>
-          </Section>
-        </div>
-      )}
-
-      {section === "general" && <CarwashPolicySettings/>}
+      {section === "general" && <><CarwashPolicySettings/><LookupSection table="expense_types" title="أنواع المصروفات" /></>}
 
       {section === "services" && (
         <div className="space-y-6">
-          <PriceHistorySuggestions/>
           <PresetsSection presets={presets} onChanged={() => loadAllPresets().then(setPresets).catch(e=>showToast(e.message,"error"))} />
+          <PriceHistorySuggestions/>
           <CarwashAddonsSettings />
           <LookupSection table="car_types" title="أنواع السيارات" />
           <LookupSection table="service_types" title="أنواع الخدمات" />
-          <LookupSection table="expense_types" title="أنواع المصروفات" />
         </div>
       )}
 
       {section === "backup" && (
         <div className="space-y-4">
           <Section title="حالة النسخ المشفر — تلقائي يوميًا">
-            <p className="txt-muted text-sm">النسخ المشفر مجدول يوميًا الساعة 06:00 صباحًا بتوقيت الرياض. تعرض الحالة الفعلية آخر عملية ناجحة؛ إعداد الجدولة لا يثبت اكتمالها أو إمكانية الاستعادة.</p>
+            <p className="txt-muted text-sm">النسخ التلقائي يوميًا الساعة ٦ صباحًا بتوقيت الرياض.</p>
             {backupError&&<p role="alert" className="txt-warning text-sm">{backupError}</p>}
             {!backupStatus&&!backupError&&<p className="txt-muted">جارٍ جلب آخر حالة...</p>}
             {backupStatus&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
@@ -206,7 +179,11 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
             </p>}
             <div className="mt-4 space-y-2">
               <button type="button" className="btn-primary w-full"
-               disabled={backupVerifying} onClick={()=>void verifyBackup()}>
+               disabled={backupCreating||backupVerifying} onClick={()=>void createDailyBackup()}>
+               {backupCreating?"جارٍ نسخ البيانات وفحصها…":"تشغيل نسخة اليوم"}
+              </button>
+              <button type="button" className="btn-secondary w-full"
+               disabled={backupVerifying||backupCreating} onClick={()=>void verifyBackup()}>
                {backupVerifying?"جارٍ فحص تشفير النسخة وعلاقاتها...":"فحص النسخة الحالية واستعداد الاستعادة"}
               </button>
               {backupVerifyResult?.ok&&<div className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>

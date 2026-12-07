@@ -1,6 +1,7 @@
 import {NextResponse} from "next/server";
 import {Resend} from "resend";
 import {createHash} from "node:crypto";
+import {managerAccess,requestIsSameOrigin} from "@/lib/carwashCapability";
 import {createAdminClient} from "@/lib/supabaseAdmin";
 import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
 import {encryptBackup,decryptBackup,parseBackupKey} from "@/lib/backupCrypto";
@@ -63,17 +64,17 @@ async function readAll(admin:ReturnType<typeof createAdminClient>,table:CarwashB
   const {data,error}=await query;
   if(error)throw Error("Unable to read backup table "+table);
   const page=(data||[]) as Record<string,unknown>[];
-  if(page.length){
-   const last=page[page.length-1][key];
-   if(typeof last!=="string"&&typeof last!=="number")
-    throw Error("Missing backup primary key "+table+"."+key);
-   if(cursor!==null&&String(last)===String(cursor))
-    throw Error("Backup pagination did not advance "+table);
-   cursor=last;
-   rows.push(...page);
-  }
+  rows.push(...page);
   if(rows.length>1000000)throw Error("Backup record limit exceeded");
+  // A singleton (including the payroll table with a boolean primary key)
+  // ends here. A cursor is needed only to retrieve a further page.
   if(page.length<pageSize)break;
+  const last=page[page.length-1][key];
+  if(typeof last!=="string"&&typeof last!=="number")
+   throw Error("Missing pageable backup key "+table+"."+key);
+  if(cursor!==null&&String(last)===String(cursor))
+   throw Error("Backup pagination did not advance "+table);
+  cursor=last;
  }
  return rows;
 }
@@ -160,11 +161,22 @@ async function cleanExpiredReadyPhotos(admin:ReturnType<typeof createAdminClient
  return {removed,failed,status:failed?"partial":"ok",retentionDays:days};
 }
 
-export async function GET(request:Request){
+function cronAuthorized(request:Request){
  const secret=process.env.CRON_SECRET;
- if(!secret||secret.length<16||request.headers.get("authorization")!=="Bearer "+secret)
-  return fail(401,"Unauthorized");
- const startedAt=Date.now();
+ return !!secret&&secret.length>=16&&request.headers.get("authorization")==="Bearer "+secret;
+}
+export async function GET(request:Request){
+ if(!cronAuthorized(request))return fail(401,"Unauthorized");
+ return runBackup(false);
+}
+export async function POST(request:Request){
+ if(!requestIsSameOrigin(request))return fail(403,"الطلب غير مسموح");
+ try{
+  if(!cronAuthorized(request)&&!await managerAccess(request))return fail(403,"صلاحية المدير مطلوبة");
+ }catch{return fail(503,"تعذر التحقق من صلاحية النسخ");}
+ return runBackup(true);
+}
+async function runBackup(manual:boolean){ const startedAt=Date.now();
  try{
   assertDedicatedCarwashDatabase();
   const key=parseBackupKey(process.env.CARWASH_BACKUP_KEY_BASE64||"");
@@ -283,7 +295,7 @@ export async function GET(request:Request){
   ],{onConflict:"key"});
   if(mediaStatus.error)return await backupErrorStatus(503,"Unable to record media backup integrity status");
   let offsiteDelivered=false;
-  if(offsiteConfigured&&backupMediaBudgetRemaining(startedAt,Date.now(),52000)>4000){
+  if(!manual&&offsiteConfigured&&backupMediaBudgetRemaining(startedAt,Date.now(),52000)>4000){
    const emailResult=await new Resend(resendKey!).emails.send({
     from,to:email,subject:"Bright Carwash encrypted daily backup — "+archivedAt.slice(0,10),
     html:"<p>Encrypted daily carwash archive attached. The AES-256-GCM key is kept separately on the server.</p>",
@@ -297,7 +309,7 @@ export async function GET(request:Request){
    }
   }
   // An archive must pass cryptographic verification before any image expires.
-  const retention=actualMediaComplete&&backupMediaBudgetRemaining(startedAt,Date.now(),53000)>6000
+  const retention=!manual&&actualMediaComplete&&backupMediaBudgetRemaining(startedAt,Date.now(),53000)>6000
    ?await cleanExpiredReadyPhotos(admin).catch(()=>({
      removed:0,failed:0,status:"cleanup_unavailable"
     }))

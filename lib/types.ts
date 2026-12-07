@@ -21,6 +21,7 @@ export type Entry = {
 };
 
 export type Expense = {
+  receipt_path?: string | null;
   recognition_kind?: string | null;
   id: string;
   crew_business_date?: string | null;

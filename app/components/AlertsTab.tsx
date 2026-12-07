@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {formatCurrency} from "@/lib/business";
+import {CollectionSummary} from "./CollectionSummary";
 import {supabase} from "@/lib/supabaseClient";
 type Alert={id:string;kind:string;label:string;href:string};
 export function AlertsTab({isOwner,summary}:{isOwner:boolean;summary?:{date:string;cars:number;cash:number;card:number;revenue:number;expenses:number;crew:number}}){
@@ -27,8 +28,13 @@ export function AlertsTab({isOwner,summary}:{isOwner:boolean;summary?:{date:stri
  return <section className="card space-y-3" dir="rtl">
   {summary&&<div className="space-y-3">
    <h2 className="section-title">التقرير اليومي — {summary.date}</h2>
-   <dl className="grid grid-cols-2 gap-3">
-    {[["عدد السيارات",String(summary.cars)],["الإيرادات",formatCurrency(summary.revenue)],["الكاش المحصل",formatCurrency(summary.cash)],["الشبكة المحصلة",formatCurrency(summary.card)],["المصروفات المسجلة",formatCurrency(summary.expenses)],["مستحقات العمال المسجلة",formatCurrency(summary.crew)],[summary.revenue-summary.expenses<0?"خسارة مسجلة":"ربح مسجل",formatCurrency(Math.abs(summary.revenue-summary.expenses))],["حالة الموازنة",error?"تعذر التحديث":todayStatus||"جارٍ التحميل..."]].map(([label,value])=><div key={label}><dt className="text-sm txt-muted">{label}</dt><dd className="font-bold">{value}</dd></div>)}
+   <CollectionSummary cars={summary.cars} cash={summary.cash} card={summary.card} crew={summary.crew}/>
+   <dl className="grid grid-cols-2 md:grid-cols-3 gap-3">
+    {[
+     ["المصروفات المسجلة",formatCurrency(summary.expenses)],
+     [summary.revenue-summary.expenses<0?"الخسارة حسب القيود":"الربح حسب القيود",formatCurrency(Math.abs(summary.revenue-summary.expenses))],
+     ["حالة اعتماد اليوم",error?"تعذر التحديث":todayStatus||"جارٍ التحميل..."]
+    ].map(([label,value])=><div key={label}><dt className="text-sm txt-muted">{label}</dt><dd className="font-bold">{value}</dd></div>)}
    </dl>
 
   </div>}

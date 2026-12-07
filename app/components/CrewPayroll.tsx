@@ -1,0 +1,159 @@
+"use client";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {supabase} from "@/lib/supabaseClient";
+import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
+
+type Statement={
+ startsOn:string; opening:number; earned:number; paid:number; balance:number;
+ days:{date:string;cars:number;earned:number;status:string}[];
+ payments:{id:string;date:string;cash:number;bank:number;at:string}[];
+};
+
+export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
+ token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;
+}){
+ const t=(key:Parameters<typeof workerText>[1])=>workerText(locale,key);
+ const [statement,setStatement]=useState<Statement|null>();
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false);
+ const [opening,setOpening]=useState("");
+ const [cash,setCash]=useState("");
+ const [bank,setBank]=useState("");
+ const [note,setNote]=useState("");
+ const [limit,setLimit]=useState(7);
+ const requestId=useRef<{id:string;payload:string}>();
+ const saving=useRef(false);
+ const refresh=useCallback(async()=>{
+  try{
+   const headers:Record<string,string>={"content-type":"application/json"};
+   if(manager){
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)throw Error();
+    headers.authorization="Bearer "+session.access_token;
+   }
+   const res=await fetch("/api/worker-links/payroll",{method:"POST",headers,
+    body:JSON.stringify(token?{token}:{}),cache:"no-store"});
+   if(!res.ok){
+    if(res.status===403)setStatement(undefined);
+    throw Error();
+   }
+   const result=await res.json();
+   setStatement(result.statement);
+   setError("");
+  }catch{setError(workerText(locale,"payroll.loadError"));}
+ },[token,manager,locale]);
+ useEffect(()=>{void refresh();},[refresh,refreshKey]);
+ useEffect(()=>{
+  const update=()=>{if(!document.hidden&&navigator.onLine)void refresh();};
+  const timer=window.setInterval(update,20000);
+  document.addEventListener("visibilitychange",update);
+  window.addEventListener("online",update);
+  return()=>{
+   clearInterval(timer);
+   document.removeEventListener("visibilitychange",update);
+   window.removeEventListener("online",update);
+  };
+ },[refresh]);
+ const lastPayout=statement?.payments[0]?.date||statement?.startsOn;
+ const suggested=lastPayout
+  ? new Date(Date.parse(lastPayout+"T00:00:00Z")+7*86400000).toISOString().slice(0,10)
+  : null;
+ const total=Math.round((Number(cash)+Number(bank))*100)/100;
+ async function save(){
+  if(saving.current)return;
+  saving.current=true;setBusy(true);setError("");setNotice("");
+  try{
+   if(!statement){
+    const {error:rpcError}=await supabase.rpc("carwash_setup_crew_payroll",{p_opening:Number(opening)});
+    if(rpcError)throw rpcError;
+    setNotice("تم بدء كشف أجور الفريق.");
+    window.dispatchEvent(new Event("carwash:data-changed"));
+   }else{
+    const inputs={p_cash:Number(cash),p_bank:Number(bank),p_note:note.trim()};
+    const payload=JSON.stringify(inputs);
+    if(!requestId.current||requestId.current.payload!==payload)
+     requestId.current={id:crypto.randomUUID(),payload};
+    const {error:rpcError}=await supabase.rpc("carwash_pay_crew_balance",{p_id:requestId.current.id,...inputs});
+    if(rpcError)throw rpcError;
+    requestId.current=undefined;setCash("");setBank("");setNote("");
+    setNotice("تم تسجيل الصرف.");
+    window.dispatchEvent(new Event("carwash:data-changed"));
+   }
+   await refresh();
+  }catch(e){
+   const message=(e as {message?:string})?.message||"";
+   setError(message.includes("must be open")?"يوم الصرف مقفل أو بانتظار الاعتماد.":
+    message.includes("exceeds crew balance")?"المبلغ يتجاوز الرصيد المتاح. حدّث الكشف وحاول مرة أخرى.":
+    "تعذر تأكيد العملية. راجع الكشف وأعد المحاولة بنفس المبلغ عند الحاجة.");
+  }finally{saving.current=false;setBusy(false);}
+ }
+ return <section className="card space-y-4" aria-labelledby="crew-payroll-title">
+  <div className="flex justify-between items-center gap-2">
+   <h2 id="crew-payroll-title" className="section-title mb-0">{t("payroll.title")}</h2>
+   <button type="button" className="btn-secondary" disabled={busy} onClick={()=>void refresh()}>{t("payroll.refresh")}</button>
+  </div>
+  {error&&<p className="txt-danger" role="alert">{error}</p>}
+  {notice&&<p role="status" className="txt-cash">{notice}</p>}
+  {statement===undefined&&!error&&<p role="status">{t("reg.loading")}</p>}
+  {statement===null&&<p className="txt-muted">{t("payroll.unconfigured")}</p>}
+  {manager&&statement===null&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
+   <p className="text-sm">أدخل الرصيد المستحق للفريق حتى نهاية أمس، بعد خصم كل ما تم صرفه. سيبدأ احتساب السيارات آليًا من اليوم.</p>
+   <label className="form-label">الرصيد الافتتاحي (ر.س)
+    <input required type="number" min="0" max="100000" step="0.01" inputMode="decimal"
+     value={opening} onChange={e=>setOpening(e.target.value)}/>
+   </label>
+   <button className="btn-primary" disabled={busy||opening===""}>اعتماد الرصيد وبدء الكشف</button>
+  </form>}
+  {statement&&<>
+   <p className="txt-muted text-sm">{t("payroll.since")} {workerDate(statement.startsOn,locale)} · {t("payroll.opening")} {workerMoney(statement.opening)}</p>
+   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {([["payroll.balance",statement.balance,"tone-blue"],["payroll.earned",statement.earned,"tone-green"],
+       ["payroll.paid",statement.paid,"tone-purple"]] as const).map(([key,value,tone])=>
+     <div key={key} className={"metric-card "+tone}><span className="metric-label">{t(key)}</span>
+      <strong className="metric-value" dir="ltr">{workerMoney(value)}</strong></div>)}
+   </div>
+   {manager&&statement.balance>0&&<form className="space-y-3 border rounded-xl p-3" onSubmit={e=>{e.preventDefault();void save();}}>
+    <div className="flex justify-between gap-2 items-center">
+     <h3 className="font-bold">صرف أجور الفريق</h3>
+     <button className="btn-secondary" type="button" disabled={busy} onClick={()=>{setCash(String(statement.balance));setBank("");}}>كامل الرصيد نقدًا</button>
+    </div>
+    {suggested&&<p className="txt-muted text-sm">موعد الصرف الأسبوعي المقترح {workerDate(suggested,locale)}. تقدر تصرف في أي يوم حساب مفتوح.</p>}
+    <div className="grid grid-cols-2 gap-2">
+     <label className="form-label">نقدًا<input type="number" min="0" step="0.01" inputMode="decimal" value={cash} onChange={e=>setCash(e.target.value)}/></label>
+     <label className="form-label">تحويل<input type="number" min="0" step="0.01" inputMode="decimal" value={bank} onChange={e=>setBank(e.target.value)}/></label>
+    </div>
+    <label className="form-label">مرجع الصرف (اختياري)<input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
+    <p className="text-sm">الرصيد بعد الصرف {workerMoney(Math.round((statement.balance-total)*100)/100)}</p>
+    <button className="btn-primary" disabled={busy||total<=0||total>statement.balance}>تسجيل صرف {workerMoney(total)}</button>
+   </form>}
+   <div className="grid gap-3 sm:grid-cols-2">
+    <section className="rounded-xl border p-3">
+     <h3 className="font-bold mb-2">{t("payroll.daily")}</h3>
+     {statement.days.length===0&&<p className="txt-muted text-sm">{t("payroll.empty")}</p>}
+     <ul className="divide-y">
+      {statement.days.slice(0,limit).map(day=><li key={day.date} className="py-2 flex justify-between gap-2 text-sm">
+       <span>{workerDate(day.date,locale)} <span className="block txt-muted">{workerText(locale,"days.carUnit",{n:day.cars})}
+        {day.status!=="approved"&&" · "+t("payroll.open")}</span></span>
+       <strong dir="ltr">{workerMoney(day.earned)}</strong>
+      </li>)}
+     </ul>
+    </section>
+    <section className="rounded-xl border p-3">
+     <h3 className="font-bold mb-2">{t("payroll.history")}</h3>
+     {statement.payments.length===0&&<p className="txt-muted text-sm">{t("payroll.empty")}</p>}
+     <ul className="divide-y">
+      {statement.payments.slice(0,limit).map(payment=><li key={payment.id} className="py-2 flex justify-between gap-2 text-sm">
+       <span>{workerDate(payment.date,locale)}
+        <span className="block txt-muted">{[payment.cash>0&&t("payroll.cash")+" "+workerMoney(payment.cash),
+         payment.bank>0&&t("payroll.bank")+" "+workerMoney(payment.bank)].filter(Boolean).join(" · ")}</span>
+       </span><strong dir="ltr">{workerMoney(payment.cash+payment.bank)}</strong>
+      </li>)}
+     </ul>
+    </section>
+   </div>
+   {Math.max(statement.days.length,statement.payments.length)>limit&&
+    <button type="button" className="btn-secondary" onClick={()=>setLimit(n=>n+14)}>{t("payroll.more")}</button>}
+  </>}
+ </section>;
+}
