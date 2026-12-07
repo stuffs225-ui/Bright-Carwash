@@ -55,18 +55,6 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  const selectedDateRef=useRef("");
  const [loadingDays,setLoadingDays]=useState(true);
  const [rows,setRows]=useState<Entry[]>([]);
- const [cashExpenseRows,setCashExpenseRows]=useState<{id:string;amount:number;expense_type:string;notes:string|null}[]>([]);
- const [cashPayoutRows,setCashPayoutRows]=useState<{id:string;amount:number;notes:string|null}[]>([]);
- const [crewPayout,setCrewPayout]=useState<{cash_paid:number;bank_paid:number;note:string}|null>(null);
- const [crewCash,setCrewCash]=useState("0");
- const [crewBank,setCrewBank]=useState("0");
- const [crewNote,setCrewNote]=useState("");
- const [crewSaving,setCrewSaving]=useState(false);
- const [movements,setMovements]=useState<{id:string;amount:number;direction:string;reason:string}[]>([]);
- const [movementAmount,setMovementAmount]=useState("");
- const [movementDirection,setMovementDirection]=useState<"in"|"out">("out");
- const [movementReason,setMovementReason]=useState("");
- const [movementBusy,setMovementBusy]=useState(false);
  const [devices,setDevices]=useState<Device[]>([]);
  const [settlement,setSettlement]=useState<Settlement|null>(null);
  const [pendingDeliveries,setPendingDeliveries]=useState<number|null>(null);
@@ -95,10 +83,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  const archiveMonths=useMemo(()=>settlementArchiveMonths(days),[days]);
  const archivedCount=days.length-attentionDays.length;
  const totals=useMemo(()=>calendarDayTotals(rows),[rows]);
- const cashExpenses=useMemo(()=>toMoney(cashExpenseRows.reduce((n,e)=>n+Number(e.amount),0)),[cashExpenseRows]);
- const cashWorkerPayouts=useMemo(()=>toMoney(cashPayoutRows.reduce((n,e)=>n+Number(e.amount),0)),[cashPayoutRows]);
- const movementNet=useMemo(()=>toMoney(movements.reduce((n,e)=>n+(e.direction==="in"?1:-1)*Number(e.amount),0)),[movements]);
- const expectedCash=toMoney(totals.cash-cashExpenses-cashWorkerPayouts-Number(crewPayout?.cash_paid||0)+movementNet);
+ const expectedCash=toMoney(totals.cash);
  const cashDiff=cashActual.trim()?toMoney(Number(cashActual)-expectedCash):null;
  const cardDiff=posActual.trim()?toMoney(Number(posActual)-totals.card):null;
  const workerCardDiff=reportForDay?toMoney(Number(reportForDay.actual_card)-totals.card):null;
@@ -168,9 +153,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   const version=++dayReadVersion.current;
   const stillSelected=()=>isCurrentDayRead(requestedDay,version,selectedDateRef.current,dayReadVersion.current);
   try{
-   const start=new Date(selected+"T00:00:00+03:00").toISOString();
-   const end=new Date(new Date(selected+"T00:00:00+03:00").getTime()+86400000).toISOString();
-   const [loaded,deviceList,proof,expenses,payouts,cashMoves,crewPayment]=await Promise.all([
+   const [loaded,deviceList,proof]=await Promise.all([
     fetchAllRows<Entry>((from,to)=>supabase.from("entries").select("*")
      .eq("business_date",selected).is("deleted_at",null)
      .order("occurred_at",{ascending:false}).range(from,to)),
@@ -178,27 +161,10 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
      .eq("business_date",selected),
     supabase.from("carwash_day_settlements").select("*")
      .eq("business_date",selected).maybeSingle(),
-    supabase.from("expenses").select("id,expense_type,amount,notes")
-     .is("deleted_at",null).eq("payment_source","cash")
-     .gte("occurred_at",start).lt("occurred_at",end),
-    supabase.from("worker_ledger").select("id,amount,notes")
-     .is("deleted_at",null).eq("kind","payment").eq("payment_source","cash")
-     .is("expense_id",null).gte("occurred_at",start).lt("occurred_at",end),
-    supabase.from("carwash_cash_movements").select("id,amount,direction,reason")
-     .is("deleted_at",null).eq("business_date",selected),
-    supabase.from("carwash_crew_payouts").select("cash_paid,bank_paid,note")
-     .eq("business_date",selected).maybeSingle(),
    ]);
    if(!stillSelected())return;
-   if(deviceList.error||proof.error||expenses.error||payouts.error||cashMoves.error||crewPayment.error)
-    throw deviceList.error||proof.error||expenses.error||payouts.error||cashMoves.error||crewPayment.error;
+   if(deviceList.error||proof.error)throw deviceList.error||proof.error;
    setRows(loaded);setDevices((deviceList.data||[]) as Device[]);
-   setCashExpenseRows((expenses.data||[]) as typeof cashExpenseRows);
-   setCashPayoutRows((payouts.data||[]) as typeof cashPayoutRows);
-   const crew=(crewPayment.data as {cash_paid:number;bank_paid:number;note:string}|null);
-   setCrewPayout(crew||null);
-   setCrewCash(String(crew?.cash_paid||0));setCrewBank(String(crew?.bank_paid||0));setCrewNote(crew?.note||"");
-   setMovements((cashMoves.data||[]) as typeof movements);
    setSettlement((proof.data as Settlement)||null);
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw Error("جلسة المدير غير متاحة");
@@ -242,8 +208,8 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   scrollToDayRef.current=true;
   selectedDateRef.current=date;dayReadVersion.current++;
   setDayDataReady(false);
-  setRows([]);setDevices([]);setCrewPayout(null);setMovements([]);
-  setSettlement(null);setPendingDeliveries(null);setCashExpenseRows([]);setCashPayoutRows([]);
+  setRows([]);setDevices([]);
+  setSettlement(null);setPendingDeliveries(null);
   setSelected(date);setWorkerReport(null);setManagerProof(null);
   setCashActual("");setPosActual("");setReason("");setError("");setDetail(null);
  }
@@ -264,26 +230,6 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  },[reloadDays]);
  useEffect(()=>{void reloadDay();const timer=setInterval(()=>void reloadDay(),12000);return()=>clearInterval(timer)},[reloadDay]);
 
- async function addCashMovement(e:React.FormEvent){
-  e.preventDefault();
-  const value=Number(movementAmount);
-  if(!selected||current?.status!=="open"||
-    !Number.isFinite(value)||value<=0||toMoney(value)!==value||
-    movementReason.trim().length<5){
-   setError("راجع مبلغ الحركة وسببها (5 أحرف على الأقل).");return;
-  }
-  setMovementBusy(true);setError("");
-  const {data:{user}}=await supabase.auth.getUser();
-  if(!user){setMovementBusy(false);setError("جلسة المدير غير متاحة");return;}
-  const {error}=await supabase.from("carwash_cash_movements").insert({
-   business_date:selected,direction:movementDirection,amount:value,
-   reason:movementReason.trim(),created_by:user.id
-  });
-  setMovementBusy(false);
-  if(error){setError("لم تحفظ حركة الكاش: "+error.message);return;}
-  setMovementAmount("");setMovementReason("");
-  await reloadDay();
- }
 
  async function saveReportCorrection(){
   if(busy)return;
@@ -298,24 +244,6 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
    correctionPending.current=null;setReportCorrection(false);setCorrectionReason("");
   }catch(e){setError(e instanceof Error?e.message:"تعذر التصحيح");}
   finally{setBusy(false);}
- }
- async function saveCrewPayout(){
-  if(!selected||current?.status!=="open"||crewSaving||busy)return;
-  const c=Number(crewCash),b=Number(crewBank);
-  if(!crewCash.trim()||!crewBank.trim()||!Number.isFinite(c)||!Number.isFinite(b)||
-   c<0||b<0||toMoney(c)!==c||toMoney(b)!==b||toMoney(c+b)>totals.collectiveTens){
-   setError("راجع ما استلمه الفريق؛ لا يجوز تجاوز مخصص العشرات لهذا اليوم.");return;
-  }
-  setCrewSaving(true);setError("");
-  try{
-   const {data,error}=await supabase.rpc("carwash_record_crew_payout",{
-    p_date:selected,p_cash:c,p_bank:b,p_note:crewNote.trim()
-   });
-   if(error)throw Error(error.message);
-   if(!data?.ok)throw Error("لم يتم تأكيد صرف الفريق");
-   await reloadDay();
-  }catch(e){setError(e instanceof Error?e.message:"تعذر توثيق صرف الفريق");}
-  finally{setCrewSaving(false);}
  }
  async function closeDay(){
   if(!current||current.status!=="open"||!dayIsFinished(selected,now)||busy)return;
@@ -442,30 +370,11 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
      </div>
      <MetricCard tone="emerald" label="مخصص الفريق الجماعي" value={formatCurrency(totals.collectiveTens)} onClick={()=>setFilter("crew")} />
     </div>
-    {selected>="2026-11-14"&&<div className="mt-3 rounded-xl border p-3 space-y-2" style={{borderColor:"var(--border)"}}>
-     <div className="flex justify-between gap-2 items-center">
-      <strong>عشرات الفريق — {formatCurrency(totals.collectiveTens)}</strong>
-      <span className="txt-muted text-xs">مصروف محتسب مرة واحدة</span>
-     </div>
-     {current.status==="open"?<>
-      <div className="grid grid-cols-2 gap-2">
-       <label className="form-label">استلموا من كاش المغسلة
-        <input type="number" inputMode="decimal" min="0" step=".01" value={crewCash} onChange={e=>setCrewCash(e.target.value)}/></label>
-       <label className="form-label">استلموا من البطاقة / البنك
-        <input type="number" inputMode="decimal" min="0" step=".01" value={crewBank} onChange={e=>setCrewBank(e.target.value)}/></label>
-      </div>
-      <label className="form-label">ملاحظة المدير (اختيارية)
-       <input maxLength={500} value={crewNote} onChange={e=>setCrewNote(e.target.value)}
-        placeholder="مثال: سحب من البنك وتسليمه للفريق"/></label>
-      <p className="txt-muted text-sm">المتبقي للفريق: {formatCurrency(Math.max(0,totals.collectiveTens-Number(crewCash||0)-Number(crewBank||0)))}</p>
-      <button type="button" className="btn-secondary w-full" disabled={crewSaving||busy} onClick={()=>void saveCrewPayout()}>
-       {crewSaving?"جارٍ الحفظ":"توثيق ما استلمه العمال"}
-      </button>
-     </>:<p className="text-sm">
-      المدفوع من الكاش: {formatCurrency(Number(crewPayout?.cash_paid||0))} · من البطاقة: {formatCurrency(Number(crewPayout?.bank_paid||0))}
-      {crewPayout?.note?" · "+crewPayout.note:""}</p>}
-    </div>}
-    <details className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
+     {selected>="2026-11-14"&&<div className="mt-3 rounded-xl border p-3 space-y-2" style={{borderColor:"var(--border)"}}>
+      <strong>صرف مستحقات الفريق</strong>
+      <p className="txt-muted text-sm">سجّل الدفعات من صفحة العمال. والمصروفات من صفحة المصروفات، دون تأثير على مطابقة تحصيل السيارات.</p>
+     </div>}
+    <details ref={varianceReviewRef} className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
      <summary className="cursor-pointer font-semibold">العمليات ({rows.length})</summary>
      <div className="mt-3 space-y-2">{rows.map(e=>
       <button type="button" key={e.id} className="w-full flex justify-between text-start items-center border-b py-3 link-inline" onClick={()=>setDetail(e)}>
@@ -529,7 +438,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
          varianceReviewRef.current.open=true;
          varianceReviewRef.current.scrollIntoView({behavior:"smooth",block:"start"});
         }
-       }}>مراجعة العمليات التي قد تفسر الفرق</button>
+       }}>مراجعة عمليات السيارات التي قد تفسر الفرق</button>
       <label className="form-label">سبب فرق الموازنة
        <textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)}/>
       </label></>}
@@ -540,7 +449,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
        onChange={e=>setManagerProof(e.currentTarget.files?.[0]||null)}/>
      </label>
      <button type="button" className="btn-primary w-full py-3"
-      disabled={busy||crewSaving||reportCorrection||!readyToClose} onClick={()=>void closeDay()}>
+      disabled={busy||reportCorrection||!readyToClose} onClick={()=>void closeDay()}>
       {busy?"جارٍ الاعتماد":"اعتماد وإقفال اليوم"}
      </button>
      {reportForDay&&<details className="border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
@@ -569,63 +478,6 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
      {current.status==="awaiting_owner"&&canApproveVariance&&
       <button className="btn-primary w-full" type="button" disabled={busy} onClick={()=>void managerApproveDifference()}>اعتماد فرق اليوم كمدير</button>}
     </section>}
-   <details ref={varianceReviewRef} className="card space-y-3 scroll-mt-20" data-testid="cash-variance-review">
-    <summary className="cursor-pointer font-bold">مراجعة الفروقات وحركة الصندوق والمصروفات</summary>
-    <p className="text-xs txt-muted mt-2">
-     هذه عمليات للمراجعة وليست إثباتًا لسبب الفرق. الكاش المتوقع =
-     كاش السيارات − المصروفات النقدية − دفعات العمال النقدية − العشرات المصروفة من الكاش + صافي حركات الصندوق.
-    </p>
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-     <MetricCard tone="green" label="الكاش المحصل" value={formatCurrency(totals.cash)} onClick={()=>setFilter("cash")}/>
-     <MetricCard tone="red" label="مصروفات مدفوعة كاش" value={formatCurrency(cashExpenses)}/>
-     <MetricCard tone="amber" label="دفعات عمال من الكاش" value={formatCurrency(cashWorkerPayouts)}/>
-     <div className={cashMismatch?"rounded-xl border-2 p-1":""}
-      style={cashMismatch?{borderColor:"#d92d20",background:"var(--tone-red-bg)"}:undefined}>
-      <MetricCard tone={cashMismatch?"red":"blue"} label={cashMismatch?"⚠️ الكاش المتوقع":"الكاش المتوقع في الصندوق"}
-       value={formatCurrency(expectedCash)}/>
-     </div>
-    </div>
-    <div className="space-y-2">
-     {cashExpenseRows.map(e=><p key={e.id} className="border-b py-2 text-sm">{e.expense_type} · {e.notes||"—"} — <strong>{formatCurrency(e.amount)}</strong></p>)}
-     {cashPayoutRows.map(e=><p key={e.id} className="border-b py-2 text-sm">دفعة عامل · {e.notes||"—"} — <strong>{formatCurrency(e.amount)}</strong></p>)}
-     {movements.map(e=><p key={e.id} className="border-b py-2 text-sm">{e.direction==="in"?"كاش وارد":"كاش خارج"} · {e.reason} — <strong>{formatCurrency(e.amount)}</strong></p>)}
-    </div>
-    {current.status==="open"&&<form className="grid grid-cols-1 sm:grid-cols-2 gap-3" onSubmit={e=>void addCashMovement(e)}>
-     <label className="form-label">نوع حركة الصندوق
-      <select value={movementDirection} onChange={e=>setMovementDirection(e.target.value as "in"|"out")}>
-       <option value="in">كاش وارد إلى الصندوق</option>
-       <option value="out">سحب / إيداع خارج الصندوق</option>
-      </select>
-     </label>
-     <label className="form-label">مبلغ الحركة (ر.س)
-      <input type="number" min=".01" step=".01" inputMode="decimal"
-       value={movementAmount} onChange={e=>setMovementAmount(e.target.value)} required/>
-     </label>
-     <label className="form-label sm:col-span-2">سبب حركة الكاش
-      <input value={movementReason} maxLength={250} onChange={e=>setMovementReason(e.target.value)}
-       placeholder="مثل إيداع كاش في البنك" required/>
-     </label>
-     <button className="btn-secondary sm:col-span-2" disabled={movementBusy||busy}
-      type="submit">{movementBusy?"جارٍ الحفظ":"تسجيل حركة كاش منفصلة"}</button>
-    </form>}
-   </details>
-   <details className="card">
-    <summary className="cursor-pointer font-bold">أجهزة اليوم المسجلة ({devices.length}) · {incomplete.length} غير مغلق</summary>
-    <p className="text-xs txt-muted mt-2">يشمل العرض الأجهزة المسجلة فقط. لا يمكن التحقق من جهاز لم يُسجَّل وهو غير متصل.</p>
-    {!dayDataReady?<p className="txt-muted text-sm">جارٍ التحقق من الأجهزة...</p>:
-     devices.length===0?<p className="txt-muted text-sm">لم تُسجل أجهزة لهذا اليوم.</p>:devices.map(d=>
-     <div key={d.device_id} className="border-b flex justify-between py-2 gap-2">
-      <div className="min-w-0">
-       <span className="block text-sm">جهاز {d.device_id.slice(0,8)}</span>
-       <span className="txt-muted text-xs">
-        آخر اتصال: {d.last_seen_at?new Date(d.last_seen_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh"}):"غير متوفر"}
-       </span>
-      </div>
-      <strong className={d.sealed_at?"txt-cash text-sm":"txt-warning text-sm"}>
-       {d.sealed_at?"مغلق ومؤكد":"بانتظار المزامنة"}
-      </strong>
-     </div>)}
-   </details>
   </div>}
   <section className="card" data-testid="settlement-archive">
    <details>
