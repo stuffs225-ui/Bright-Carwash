@@ -102,25 +102,64 @@ begin
  on conflict (crew_business_date) where crew_business_date is not null
  do update set amount=excluded.amount,notes=excluded.notes,deleted_at=null;
 end $function$;
+-- Read-only impact; the exact reviewed values must still match under transaction locks.
+create or replace function private.carwash_archived_vehicle_impact(p_day date,p_cash numeric,p_card numeric)
+returns jsonb language plpgsql security definer set search_path='' as $impact$
+declare
+ v_period text:=to_char(p_day,'YYYY-MM'); v_month public.accounting_months%rowtype;
+ v_settlement public.carwash_day_settlements%rowtype; v_day public.carwash_days%rowtype;
+ v_count integer; v_cash numeric; v_card numeric; v_crew numeric;
+begin
+ if auth.uid() is null or not exists(select 1 from public.app_members
+ where user_id=auth.uid() and active and role in ('owner','manager')) then raise exception 'صلاحية المدير مطلوبة';end if;
+ if p_day is null or p_day >= (now() at time zone 'Asia/Riyadh')::date
+ or p_cash is null or p_card is null or p_cash<0 or p_card<0
+ or round(p_cash,2)<>p_cash or round(p_card,2)<>p_card
+ or p_cash+p_card<=0 or p_cash+p_card>5000 then raise exception 'راجع التاريخ والمبالغ';end if;
+ select * into v_day from public.carwash_days where business_date=p_day;
+ if not found or v_day.status<>'approved' then raise exception 'اليوم غير معتمد';end if;
+ select * into v_month from public.accounting_months where period=v_period;
+ select * into v_settlement from public.carwash_day_settlements where business_date=p_day;
+ select count(*),coalesce(sum(cash_paid),0),coalesce(sum(card_paid),0)
+ into v_count,v_cash,v_card from public.entries where business_date=p_day and deleted_at is null;
+ v_crew:=case when exists(select 1 from public.carwash_crew_payroll where p_day>=starts_on)
+ then private.carwash_vehicle_crew_wage(p_cash+p_card) else 0 end;
+ return jsonb_build_object('day',p_day,'period',v_period,'month_status',coalesce(v_month.status,'open'),
+ 'month_version',coalesce(v_month.version,0),'cars',v_count,'cash',v_cash,'card',v_card,
+ 'add_cash',p_cash,'add_card',p_card,'crew_delta',v_crew,'settlement_exists',v_settlement.id is not null,
+ 'actual_cash',v_settlement.actual_cash,'terminal_card',v_settlement.terminal_card,
+ 'cash_difference_after',case when v_settlement.id is not null then v_settlement.actual_cash-v_cash-p_cash end,
+ 'card_difference_after',case when v_settlement.id is not null then v_settlement.terminal_card-v_card-p_card end);
+end $impact$;
+revoke all on function private.carwash_archived_vehicle_impact(date,numeric,numeric) from public,anon,authenticated,service_role;
+grant execute on function private.carwash_archived_vehicle_impact(date,numeric,numeric) to authenticated;
+create or replace function public.carwash_archived_vehicle_impact(p_day date,p_cash numeric,p_card numeric)
+returns jsonb language sql security invoker set search_path='' as $wrap$
+ select private.carwash_archived_vehicle_impact(p_day,p_cash,p_card);
+$wrap$;
+revoke all on function public.carwash_archived_vehicle_impact(date,numeric,numeric) from public,anon,authenticated,service_role;
+grant execute on function public.carwash_archived_vehicle_impact(date,numeric,numeric) to authenticated;
 create or replace function private.add_carwash_archived_vehicle(
- p_id uuid,p_day date,p_preset uuid,p_cash numeric,p_card numeric,p_reason text
+ p_id uuid,p_day date,p_preset uuid,p_cash numeric,p_card numeric,p_reason text,p_confirmed_impact jsonb
 ) returns jsonb language plpgsql security definer set search_path='' as $fn$
 declare
  v_actor uuid:=auth.uid(); v_day public.carwash_days%rowtype; v_preset public.entry_presets%rowtype;
  v_old public.entries%rowtype; v_notes text; v_key text; v_cash numeric;v_card numeric;
  v_count integer; v_crew numeric; v_settlement boolean;
+ v_period text:=to_char(p_day,'YYYY-MM'); v_month public.accounting_months%rowtype;
+ v_impact jsonb; v_crew_before numeric; v_crew_after numeric; v_delta numeric; v_reapproved boolean:=false;
 begin
  if v_actor is null or not exists(select 1 from public.app_members where user_id=v_actor and active and role in ('owner','manager')) then
   raise exception 'صلاحية المدير مطلوبة';
  end if;
- if p_id is null or p_preset is null or p_day is null or p_day >= (now() at time zone 'Asia/Riyadh')::date
+ if p_confirmed_impact is null or jsonb_typeof(p_confirmed_impact)<>'object' or p_id is null or p_preset is null or p_day is null or p_day >= (now() at time zone 'Asia/Riyadh')::date
  or p_cash is null or p_card is null or p_cash<0 or p_card<0 or p_cash>5000 or p_card>5000
  or round(p_cash,2)<>p_cash or round(p_card,2)<>p_card or p_cash+p_card<=0 or p_cash+p_card>5000
  or length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 then
   raise exception 'راجع التاريخ والمبالغ وسبب الإضافة';
  end if;
  v_notes:='إضافة متأخرة — '||trim(p_reason);
- v_key:='late-car:'||p_id::text||':'||p_preset::text;
+ v_key:='late-car:'||p_id::text||':'||p_preset::text||':'||md5(p_confirmed_impact::text);
  perform pg_advisory_xact_lock(hashtextextended(p_id::text,0));
  select * into v_old from public.entries where id=p_id;
  if found then
@@ -129,12 +168,25 @@ begin
    or v_old.card_paid is distinct from p_card or v_old.notes is distinct from v_notes or v_old.deleted_at is not null then
    raise exception 'معرف الطلب مستخدم ببيانات مختلفة';
   end if;
-  return jsonb_build_object('ok',true,'id',p_id,'replayed',true);
+  select * into v_month from public.accounting_months where period=v_period;
+  return jsonb_build_object('ok',true,'id',p_id,'replayed',true,'day',p_day,'period',v_period,
+  'month_reapproved',p_confirmed_impact->>'month_status'='approved','month_version',coalesce(v_month.version,0),
+  'crew_delta',(p_confirmed_impact->>'crew_delta')::numeric,'settlement_exists',p_confirmed_impact->'settlement_exists');
  end if;
  select * into v_day from public.carwash_days where business_date=p_day for update;
  if not found or v_day.status<>'approved' then raise exception 'اختر يومًا معتمدًا من الأرشيف';end if;
- if exists(select 1 from public.accounting_months where period=to_char(p_day,'YYYY-MM') and status='approved') then
-  raise exception 'الشهر المالي معتمد؛ يجب إعادة فتح الشهر بالإجراء المالي المعتمد أولًا';
+ -- Serialize with monthly close, including months that do not yet have a row.
+ insert into public.accounting_months(period) values(v_period) on conflict(period) do nothing;
+ select * into v_month from public.accounting_months where period=v_period for update;
+ v_impact:=private.carwash_archived_vehicle_impact(p_day,p_cash,p_card);
+ if v_impact is distinct from p_confirmed_impact then
+  raise exception 'تغيرت الأرقام أو حالة الشهر؛ راجع الأثر ووافق من جديد';
+ end if;
+ v_delta:=(v_impact->>'crew_delta')::numeric;
+ select coalesce(sum(amount),0) into v_crew_before from public.expenses where crew_business_date=p_day and deleted_at is null;
+ if v_month.status='approved' then
+  perform public.reopen_carwash_month(v_period,'إضافة سيارة بعد الاعتماد: '||trim(p_reason));
+  v_reapproved:=true;
  end if;
  select * into v_preset from public.entry_presets where id=p_preset and active for share;
  if not found then raise exception 'الخدمة غير متاحة';end if;
@@ -164,16 +216,27 @@ begin
   variance_approved_by=null,variance_approved_at=null
  where business_date=p_day;
  v_settlement:=found;
+ select coalesce(sum(amount),0) into v_crew_after from public.expenses where crew_business_date=p_day and deleted_at is null;
+ if v_crew_after-v_crew_before<>v_delta then
+  raise exception 'لم تتطابق زيادة استحقاق الفريق؛ لم تحفظ العملية';
+ end if;
+ if v_reapproved then
+  select * into v_month from public.approve_carwash_month(v_period);
+  if v_month.status<>'approved' or v_month.version<>(v_impact->>'month_version')::integer+1
+  or not exists(select 1 from public.accounting_month_report_versions where month_id=v_month.id and version=v_month.version) then
+   raise exception 'لم يتأكد تحديث التقرير الشهري';
+  end if;
+ end if;
  delete from private.carwash_late_entry_permit where entry_id=p_id and tx=txid_current();
- return jsonb_build_object('ok',true,'id',p_id,'replayed',false,'settlement_exists',v_settlement,'cars',v_count,'cash',v_cash,'card',v_card);
+ return jsonb_build_object('ok',true,'id',p_id,'replayed',false,'day',p_day,'period',v_period,'month_reapproved',v_reapproved,'month_version',v_month.version,'crew_delta',v_delta,'settlement_exists',v_settlement,'cars',v_count,'cash',v_cash,'card',v_card);
 end $fn$;
-revoke all on function private.add_carwash_archived_vehicle(uuid,date,uuid,numeric,numeric,text) from public,anon,authenticated,service_role;
-grant execute on function private.add_carwash_archived_vehicle(uuid,date,uuid,numeric,numeric,text) to authenticated;
+revoke all on function private.add_carwash_archived_vehicle(uuid,date,uuid,numeric,numeric,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function private.add_carwash_archived_vehicle(uuid,date,uuid,numeric,numeric,text,jsonb) to authenticated;
 -- Public invoker wrapper exposes only the guarded private function.
-create or replace function public.carwash_add_archived_vehicle(p_id uuid,p_day date,p_preset uuid,p_cash numeric,p_card numeric,p_reason text)
+create or replace function public.carwash_add_archived_vehicle(p_id uuid,p_day date,p_preset uuid,p_cash numeric,p_card numeric,p_reason text,p_confirmed_impact jsonb)
 returns jsonb language sql security invoker set search_path='' as $wrap$
- select private.add_carwash_archived_vehicle(p_id,p_day,p_preset,p_cash,p_card,p_reason);
+ select private.add_carwash_archived_vehicle(p_id,p_day,p_preset,p_cash,p_card,p_reason,p_confirmed_impact);
 $wrap$;
-revoke all on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text) from public,anon,authenticated,service_role;
-grant execute on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text) to authenticated;
+revoke all on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text,jsonb) to authenticated;
 commit;

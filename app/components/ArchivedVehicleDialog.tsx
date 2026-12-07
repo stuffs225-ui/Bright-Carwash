@@ -4,8 +4,10 @@ import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
 import {Modal} from "./Modal";
 type Preset={id:string;car_type:string;service_type:string;amount:number};
-type Payload={p_id:string;p_day:string;p_preset:string;p_cash:number;p_card:number;p_reason:string};
-export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:()=>void;onSaved:()=>void}){
+type Impact={day:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;add_cash:number;add_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
+export type ArchivedVehicleReceipt={ok:true;day:string;period:string;month_reapproved:boolean;month_version:number;crew_delta:number;settlement_exists:boolean};
+type Payload={p_id:string;p_day:string;p_preset:string;p_cash:number;p_card:number;p_reason:string;p_confirmed_impact:Impact};
+export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:()=>void;onSaved:(receipt:ArchivedVehicleReceipt)=>Promise<void>|void}){
  const [presets,setPresets]=useState<Preset[]>([]);
  const [preset,setPreset]=useState("");
  const [cash,setCash]=useState("");
@@ -16,6 +18,8 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
  const pending=useRef<Payload|null>(null);
  const inflight=useRef(false);
  const [uncertain,setUncertain]=useState(false);
+ const [impact,setImpact]=useState<Impact|null>(null);
+ const [phase,setPhase]=useState<"review"|"commit">("review");
  useEffect(()=>{let live=true;void (async()=>{
   const {data,error}=await supabase.from("entry_presets").select("id,car_type,service_type,amount").eq("active",true).order("sort_order");
   if(!live)return;
@@ -30,16 +34,27 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
    setError("اختر الخدمة وأدخل الكاش والشبكة وسبب الإضافة.");return;
   }
   if(!navigator.onLine){setError("اتصل بالإنترنت لحفظ إضافة اليوم المعتمد.");return;}
-  const payload=pending.current||{p_id:crypto.randomUUID(),p_day:day,p_preset:preset,p_cash:a,p_card:b,p_reason:reason.trim()};
-  pending.current=payload;inflight.current=true;setBusy(true);setError("");
+  if(!pending.current&&!impact){
+   inflight.current=true;setBusy(true);setPhase("review");setError("");
+   try{
+    const {data,error}=await supabase.rpc("carwash_archived_vehicle_impact",{p_day:day,p_cash:a,p_card:b});
+    if(error||!data||data.day!==day)throw Error(error?.message||"تعذر التحقق من أثر الإضافة");
+    setImpact(data as Impact);
+   }catch(e){setError(e instanceof Error?e.message:"تعذر التحقق من الأثر");}
+   finally{inflight.current=false;setBusy(false);}
+   return;
+  }
+  if(!pending.current&&!impact)return;
+  const payload=pending.current||{p_id:crypto.randomUUID(),p_day:day,p_preset:preset,p_cash:a,p_card:b,p_reason:reason.trim(),p_confirmed_impact:impact!};
+  pending.current=payload;inflight.current=true;setBusy(true);setPhase("commit");setError("");
   try{
    const {data,error,status}=await supabase.rpc("carwash_add_archived_vehicle",payload);
    if(error){
-    if(status>=400&&status<500){pending.current=null;setUncertain(false);}
+    if(status>=400&&status<500){pending.current=null;setUncertain(false);setImpact(null);}
     throw Error(error.message);
    }
    if(!data?.ok)throw Error("لم يتأكد الحفظ؛ أعد المحاولة بنفس الطلب.");
-   pending.current=null;setUncertain(false);onSaved();
+   pending.current=null;setUncertain(false);await onSaved(data as ArchivedVehicleReceipt);
   }catch(e){setUncertain(!!pending.current);setError(e instanceof Error?e.message:"تعذر الحفظ؛ أعد المحاولة بنفس الطلب.");}
   finally{inflight.current=false;setBusy(false);}
  }
@@ -47,20 +62,34 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
   <form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
    <p className="txt-muted text-sm">التاريخ {day} — 11:59 مساءً بتوقيت الرياض. يُحفظ وقت التسجيل الحقيقي في سجل التدقيق.</p>
    <label className="form-label">نوع السيارة والخدمة
-    <select disabled={busy||uncertain} value={preset} onChange={e=>{
+    <select disabled={busy||uncertain||!!impact} value={preset} onChange={e=>{
      setPreset(e.target.value);const p=presets.find(x=>x.id===e.target.value);
      setCash(p?String(p.amount):"");setCard(p?"0":"");
     }} required><option value="">اختر الخدمة</option>{presets.map(p=><option value={p.id} key={p.id}>{p.car_type} — {p.service_type} — {formatCurrency(p.amount)}</option>)}</select>
    </label>
    <div className="grid grid-cols-2 gap-2">
-    <label className="form-label">نقد<input type="number" inputMode="decimal" min="0" step=".01" required disabled={busy||uncertain} value={cash} onChange={e=>setCash(e.target.value)}/></label>
-    <label className="form-label">شبكة<input type="number" inputMode="decimal" min="0" step=".01" required disabled={busy||uncertain} value={card} onChange={e=>setCard(e.target.value)}/></label>
+    <label className="form-label">نقد<input type="number" inputMode="decimal" min="0" step=".01" required disabled={busy||uncertain||!!impact} value={cash} onChange={e=>setCash(e.target.value)}/></label>
+    <label className="form-label">شبكة<input type="number" inputMode="decimal" min="0" step=".01" required disabled={busy||uncertain||!!impact} value={card} onChange={e=>setCard(e.target.value)}/></label>
    </div>
    <p>إجمالي السيارة: <strong>{formatCurrency(Number(cash||0)+Number(card||0))}</strong></p>
-   <label className="form-label">سبب الإضافة المتأخرة<textarea required minLength={5} maxLength={500} disabled={busy||uncertain} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-   <p className="txt-muted text-xs">سيُحدّث تحصيل اليوم دون تعديل النقد المعدود أو تقرير الشبكة السابق. الشهر المالي المعتمد يتطلب إعادة فتحه بالإجراء المالي المخصص.</p>
+   <label className="form-label">سبب الإضافة المتأخرة<textarea required minLength={5} maxLength={500} disabled={busy||uncertain||!!impact} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+   {impact&&<section className="rounded-xl border p-3 space-y-2" style={{borderColor:"#c27c14"}} role="alert" data-testid="archived-vehicle-impact">
+    <strong className="txt-warning">⚠️ تعديل مالي استثنائي بعد الاعتماد</strong>
+    <p className="text-sm">هذه العملية تؤثر على السجلات المعتمدة؛ استخدمها فقط عند نسيان تسجيل سيارة ولا تكررها دون ضرورة.</p>
+    <p>اليوم المعتمد: <strong>{impact.day}</strong></p>
+    <p>الشهر: <strong>{impact.period}</strong> — {impact.month_status==="approved"?"معتمد؛ سيعاد تحديثه واعتماده بإصدار جديد":impact.month_status==="reopened"?"معاد فتحه؛ ستحدث أرقامه دون اعتماده تلقائيًا":"غير معتمد؛ ستحدث أرقامه فقط"}</p>
+    <p>عدد السيارات: {impact.cars} ← {impact.cars+1}</p>
+    <p>زيادة التحصيل: {formatCurrency(impact.add_cash+impact.add_card)} (نقد {formatCurrency(impact.add_cash)}، شبكة {formatCurrency(impact.add_card)})</p>
+    <p>زيادة رصيد استحقاق الفريق: <strong>{formatCurrency(impact.crew_delta)}</strong> — لا تسجل دفعة صرف جديدة.</p>
+    {impact.settlement_exists?<p className="text-xs">الفرق بعد الإضافة: نقد {formatCurrency(impact.cash_difference_after??0)}، شبكة {formatCurrency(impact.card_difference_after??0)}. لا تتغير مبالغ العد السابقة.</p>:<p className="text-xs">لا توجد مطابقة فعلية محفوظة لهذا اليوم؛ لن يُنشأ تقرير عد افتراضي.</p>}
+    {!busy&&!uncertain&&<button type="button" className="btn-secondary w-full" onClick={()=>{setImpact(null);setError("");}}>رجوع لتعديل البيانات</button>}
+   </section>}
+   {busy&&<div role="status" aria-live="polite" className="rounded-xl border p-3 text-center" data-testid="archived-vehicle-loading">
+    <span className="inline-block animate-spin rounded-full border-2 border-current border-t-transparent h-5 w-5" aria-hidden="true"/>
+    <p>{phase==="review"?"جارٍ التحقق من اليومية والشهر ومستحقات الفريق…":"جارٍ حفظ السيارة وتحديث اليومية والشهر ورصيد الفريق… لا تغلق الصفحة حتى تظهر النتيجة."}</p>
+   </div>}
    {error&&<p className="txt-danger text-sm" role="alert">{error}</p>}
-   <button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ الحفظ":uncertain?"إعادة محاولة نفس الطلب":"إضافة السيارة"}</button>
+   <button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الطلب":impact?"أوافق — تحديث اليومية والشهر":"مراجعة أثر الإضافة"}</button>
   </form>
  </Modal>;
 }

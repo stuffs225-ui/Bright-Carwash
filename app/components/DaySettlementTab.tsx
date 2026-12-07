@@ -515,7 +515,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
     </div>
    </details>
   </section>
-  {lateDay&&<ArchivedVehicleDialog day={lateDay} onClose={()=>setLateDay(null)} onSaved={()=>{setLateDay(null);setLateNotice("تمت إضافة السيارة إلى اليوم المحدد. راجع فرق الموازنة إن وجد.");void reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
+  {lateDay&&<ArchivedVehicleDialog day={lateDay} onClose={()=>setLateDay(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateDay(null);setLateNotice("تم حفظ السيارة وتحديث اليومية المعتمدة "+receipt.day+"، "+(receipt.month_reapproved?"وتحديث وإعادة اعتماد شهر "+receipt.period+" (إصدار "+receipt.month_version+")":"وتحديث أرقام شهر "+receipt.period+" دون تغيير حالة اعتماده")+"، وزيادة رصيد الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
  {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
   {filter&&<Modal title="تفاصيل القيود اليومية" onClose={()=>setFilter(null)}>
    {filtered.map(e=><button type="button" key={e.id} className="w-full text-start border-b py-2" onClick={()=>{setFilter(null);setDetail(e);}}>

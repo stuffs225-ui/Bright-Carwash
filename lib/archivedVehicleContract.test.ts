@@ -14,5 +14,9 @@ describe("archived vehicle release contract",()=>{
   expect(sql).toContain("a.tx=txid_current()");
   expect(sql).toContain("v_old.client_mutation_id is distinct from v_key");
   expect(sql).not.toContain("update public.carwash_days set");
+  expect(sql).toContain("v_impact is distinct from p_confirmed_impact");
+  expect(sql).toContain("perform public.reopen_carwash_month");
+  expect(sql).toContain("from public.approve_carwash_month");
+  expect(sql).toContain("v_crew_after-v_crew_before<>v_delta");
  });
 });
