@@ -69,4 +69,7 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f qa/carwash_backup_restore_rehearsal.sql
             psql -v ON_ERROR_STOP=1 -f qa/carwash_financial_review_fixture.sql
             psql -v ON_ERROR_STOP=1 -f qa/carwash_crew_payout_e2e.sql
+            psql -v ON_ERROR_STOP=1 -f qa/archived_vehicle_production_function_fixture.sql
+            psql -v ON_ERROR_STOP=1 -f review/financial-integrity/archived-vehicle.candidate.sql
+            psql -v ON_ERROR_STOP=1 -f qa/carwash_archived_vehicle_e2e.sql
           '
