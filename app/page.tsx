@@ -1,16 +1,18 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {startTransition,useCallback,useEffect,useState} from "react";
+import dynamic from "next/dynamic";
 import {AuthGate,type AppIdentity} from "./components/AuthGate";
-import {CarRegistrationScreen} from "./components/CarRegistrationScreen";
-import {AnalysisTab} from "./components/AnalysisTab";
-import {ExpensesHub} from "./components/ExpensesHub";
-import {WorkersHub} from "./components/WorkersHub";
-import {SettlementHub} from "./components/SettlementHub";
-import {SettingsHub} from "./components/SettingsHub";
-import {OfflineStatusBadge} from "./components/OfflineStatusBadge";
-import {ServiceWorkerRegister} from "./components/ServiceWorkerRegister";
-import {ErrorMonitor} from "./components/ErrorMonitor";
 import {ErrorBoundary} from "./components/ErrorBoundary";
+const SectionLoading=()=> <section role="status" className="card py-8 text-center text-sm txt-muted">جارٍ فتح الصفحة...</section>;
+const CarRegistrationScreen=dynamic(()=>import("./components/CarRegistrationScreen").then(m=>m.CarRegistrationScreen),{ssr:false,loading:SectionLoading});
+const AnalysisTab=dynamic(()=>import("./components/AnalysisTab").then(m=>m.AnalysisTab),{ssr:false,loading:SectionLoading});
+const ExpensesHub=dynamic(()=>import("./components/ExpensesHub").then(m=>m.ExpensesHub),{ssr:false,loading:SectionLoading});
+const WorkersHub=dynamic(()=>import("./components/WorkersHub").then(m=>m.WorkersHub),{ssr:false,loading:SectionLoading});
+const SettlementHub=dynamic(()=>import("./components/SettlementHub").then(m=>m.SettlementHub),{ssr:false,loading:SectionLoading});
+const SettingsHub=dynamic(()=>import("./components/SettingsHub").then(m=>m.SettingsHub),{ssr:false,loading:SectionLoading});
+const OfflineStatusBadge=dynamic(()=>import("./components/OfflineStatusBadge").then(m=>m.OfflineStatusBadge),{ssr:false});
+const ServiceWorkerRegister=dynamic(()=>import("./components/ServiceWorkerRegister").then(m=>m.ServiceWorkerRegister),{ssr:false});
+const ErrorMonitor=dynamic(()=>import("./components/ErrorMonitor").then(m=>m.ErrorMonitor),{ssr:false});
 type Tab="car"|"dashboard"|"expenses"|"workers"|"settlement"|"settings";
 const pages:{key:Tab;label:string;icon:string}[]=[
  {key:"car",label:"تسجيل سيارة",icon:"🚗"},
@@ -21,41 +23,75 @@ const pages:{key:Tab;label:string;icon:string}[]=[
  {key:"settings",label:"الإعدادات",icon:"⚙️"}
 ];
 const STORE="bright_carwash_manager_last_tab_v3";
+const preloadOrder:Tab[]=["car","dashboard","expenses","workers","settlement","settings"];
 const valid=(v:string|null):v is Tab=>pages.some(x=>x.key===v);
 function CarwashApp({identity}:{identity:AppIdentity}){
  const [tab,setTab]=useState<Tab>("car");
  const [restored,setRestored]=useState(false);
+ const [registrationReady,setRegistrationReady]=useState(false);
+ const [mounted,setMounted]=useState<ReadonlySet<Tab>>(()=>new Set());
+ const mount=useCallback((next:Tab)=>{
+  setMounted(previous=>previous.has(next)?previous:new Set([...previous,next]));
+ },[]);
+ const enter=useCallback((next:Tab)=>{setTab(next);mount(next);},[mount]);
+ const onRegistrationReady=useCallback(()=>setRegistrationReady(true),[]);
  useEffect(()=>{
-  try{
-   const url=new URL(window.location.href);
-   const direct=url.searchParams.get("tab");
-   const saved=window.localStorage.getItem(STORE);
-   setTab(valid(direct)?direct:valid(saved)?saved:"car");
-  }catch{setTab("car");}
+  const direct=new URLSearchParams(window.location.search).get("tab");
+  let saved:string|null=null;
+  try{saved=localStorage.getItem(STORE);}catch{}
+  const initial=valid(direct)?direct:valid(saved)?saved:"car";
+  enter(initial);
   setRestored(true);
   function pop(){
    const direct=new URLSearchParams(window.location.search).get("tab");
-   if(valid(direct))setTab(direct);
-   else setTab("car");
+   enter(valid(direct)?direct:initial);
   }
   window.addEventListener("popstate",pop);
   return()=>window.removeEventListener("popstate",pop);
- },[]);
+ },[enter]);
+ useEffect(()=>{
+  if(!restored||(tab==="car"&&!registrationReady))return;
+  const next=preloadOrder.find(page=>!mounted.has(page));
+  if(!next)return;
+  let timer:number|undefined;
+  let idle:number|undefined;
+  const schedule=()=>{
+   if(document.hidden||!navigator.onLine||timer!==undefined||idle!==undefined)return;
+   timer=window.setTimeout(()=>{
+    timer=undefined;
+    const warm=()=>{
+     idle=undefined;
+     if(!document.hidden&&navigator.onLine)startTransition(()=>mount(next));
+    };
+    if(typeof window.requestIdleCallback==="function")idle=window.requestIdleCallback(warm,{timeout:900});
+    else warm();
+   },350);
+  };
+  schedule();
+  window.addEventListener("online",schedule);
+  document.addEventListener("visibilitychange",schedule);
+  return()=>{
+   if(timer!==undefined)window.clearTimeout(timer);
+   if(idle!==undefined)window.cancelIdleCallback(idle);
+   window.removeEventListener("online",schedule);
+   document.removeEventListener("visibilitychange",schedule);
+  };
+ },[mounted,mount,registrationReady,restored,tab]);
  const navigate=useCallback((next:Tab)=>{
-  setTab(next);
-  try{
-   localStorage.setItem(STORE,next);
-   const url=new URL(window.location.href);
-   url.searchParams.set("tab",next);
-   window.history.pushState({tab:next},"",url.pathname+url.search+url.hash);
-  }catch{/* Navigation remains usable if storage is blocked. */}
- },[]);
+  if(next===tab)return;
+  enter(next);
+  try{localStorage.setItem(STORE,next);}catch{}
+  const url=new URL(window.location.href);
+  url.searchParams.set("tab",next);
+  for(const key of ["section","day","worker","quickAdd"])url.searchParams.delete(key);
+  window.history.pushState({tab:next},"",url.pathname+url.search+url.hash);
+ },[enter,tab]);
  return <ErrorBoundary>
   <ErrorMonitor/>
   <div className="app-shell" dir="rtl">
    <header className="app-header carwash-compact-header">
     <h1 className="text-2xl sm:text-3xl font-extrabold">مغسلة سيارتك اللامعة</h1>
-    <p className="text-sm opacity-90 mt-1">إدارة المغسلة</p>
+
    </header>
    <nav className="carwash-main-tabs" aria-label="الصفحات الرئيسية">
     {pages.map(p=><button type="button" key={p.key}
@@ -66,12 +102,13 @@ function CarwashApp({identity}:{identity:AppIdentity}){
     </button>)}
    </nav>
    <main className="content-section-wrapper">
-    {restored&&tab==="car"&&<CarRegistrationScreen manager managerUserId={identity.userId}/>}
-    {restored&&<div hidden={tab!=="dashboard"}><AnalysisTab/></div>}
-    {restored&&tab==="expenses"&&<ExpensesHub/>}
-    {restored&&tab==="workers"&&<WorkersHub/>}
-    {restored&&tab==="settlement"&&<SettlementHub/>}
-    {restored&&tab==="settings"&&<SettingsHub/>}
+    {mounted.has("car")&&<div hidden={tab!=="car"}><CarRegistrationScreen manager managerUserId={identity.userId}
+     active={tab==="car"} onReady={onRegistrationReady}/></div>}
+    {mounted.has("dashboard")&&<div hidden={tab!=="dashboard"}><AnalysisTab/></div>}
+    {mounted.has("expenses")&&<div hidden={tab!=="expenses"}><ExpensesHub/></div>}
+    {mounted.has("workers")&&<div hidden={tab!=="workers"}><WorkersHub/></div>}
+    {mounted.has("settlement")&&<div hidden={tab!=="settlement"}><SettlementHub active={tab==="settlement"}/></div>}
+    {mounted.has("settings")&&<div hidden={tab!=="settings"}><SettingsHub identity={identity}/></div>}
    </main>
    <div id="toast-container"/>
    <OfflineStatusBadge/>
@@ -80,5 +117,5 @@ function CarwashApp({identity}:{identity:AppIdentity}){
  </ErrorBoundary>;
 }
 export default function Home(){
- return <AuthGate>{identity=><CarwashApp identity={identity}/>}</AuthGate>;
+ return <AuthGate>{identity=><CarwashApp key={identity.userId} identity={identity}/>}</AuthGate>;
 }

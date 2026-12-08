@@ -10,7 +10,7 @@ import { fetchAllRows } from "@/lib/fetchAll";
 import { describeError } from "@/lib/errors";
 import { formatCurrency, toDateKey } from "@/lib/business";
 import { showToast } from "@/lib/toast";
-import { entryKey, expenseKey, parseSheet, type ParsedImport } from "@/lib/importSheet";
+import { entryKey, parseSheet, subtractExistingExpenses, type ParsedImport } from "@/lib/importSheet";
 import { MetricCard } from "./MetricCard";
 
 type Preview = {
@@ -25,7 +25,10 @@ const TABLE_PREVIEW_LIMIT = 150;
 async function insertInBatches(table: "entries" | "expenses", rows: Record<string, unknown>[]) {
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
     const batch = rows.slice(i, i + BATCH_SIZE);
-    const { error } = await supabase.from(table).insert(batch);
+    const request = supabase.from(table);
+    const { error } = await (table === "expenses"
+      ? request.upsert(batch, { onConflict: "legacy_ref", ignoreDuplicates: true })
+      : request.insert(batch));
     if (error) throw error;
   }
 }
@@ -54,21 +57,23 @@ export function ImportSheetSection() {
 
       // نجيب كل السجلات الموجودة فعلاً (أعمدة المطابقة فقط) لتحديد الجديد
       const [existingEntries, existingExpenses] = await Promise.all([
-        fetchAllRows<{ occurred_at: string; car_type: string; service_type: string; cash_paid: number; card_paid: number }>(
+        fetchAllRows<Parameters<typeof entryKey>[0]>(
           (from, to) =>
             supabase
               .from("entries")
-              .select("occurred_at, car_type, service_type, cash_paid, card_paid")
+              .select("occurred_at, car_type, service_type, cash_paid, card_paid, legacy_import_flag, legacy_reported_total")
               .is("deleted_at", null)
+              .order("id")
               .range(from, to)
         ),
-        fetchAllRows<{ occurred_at: string; expense_type: string; amount: number }>((from, to) =>
-          supabase.from("expenses").select("occurred_at, expense_type, amount").is("deleted_at", null).range(from, to)
+        fetchAllRows<{ occurred_at: string; expense_type: string; amount: number; legacy_ref: string | null }>((from, to) =>
+          supabase.from("expenses").select("occurred_at, expense_type, amount, legacy_ref").is("deleted_at", null)
+            .order("id").range(from, to)
         ),
       ]);
 
       const newEntries = subtractExisting(parsed.entries, existingEntries, entryKey, entryKey);
-      const newExpenses = subtractExisting(parsed.expenses, existingExpenses, expenseKey, expenseKey);
+      const newExpenses = subtractExistingExpenses(parsed.expenses, existingExpenses);
 
       setPreview({ parsed, newEntries, newExpenses });
     } catch (err) {
@@ -124,8 +129,8 @@ export function ImportSheetSection() {
       <h2 className="section-title mb-1">استيراد من ملف إكسل (Google Sheets)</h2>
       <p className="txt-muted text-sm mb-4">
         ارفع نفس ملف إكسل بتنسيق Main_Data + Expenses (نفس ملف الترحيل الأصلي). يُضاف فقط ما هو
-        غير موجود بالنظام حالياً — مطابقة حسب التاريخ والوقت ونوع السيارة/الخدمة والمبلغ — بدون أي
-        تعديل أو حذف لسجل موجود.
+        غير موجود بالنظام حالياً. تُطابق السيارات حسب التاريخ والوقت ونوع السيارة والخدمة والمبلغ،
+        وتُطابق المصروفات حسب رقم المصروف عند توفره.
       </p>
 
       <input

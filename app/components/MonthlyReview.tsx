@@ -59,7 +59,7 @@ function originsFor(row:Row,metric:MetricKey):Origin[]{
    key==="provision"?10:key==="cars"?1:cardTotal(e),
   label:e.car_type+" — "+e.service_type,source:e
  }));
- const expenses=(row.expenses.filter(e=>metric!=="salary"||canonicalExpenseType(e.expense_type,e.notes)==="رواتب"))
+ const expenses=(row.expenses.filter(e=>metric!=="salary"||e.recognition_kind==="salary_accrual"||canonicalExpenseType(e.expense_type,e.notes)==="رواتب"))
   .map(e=>({kind:"expense" as const,id:e.id,amount:expenseAmount(e),
    label:canonicalExpenseType(e.expense_type,e.notes),source:e}));
  const bonus=row.bonuses.map(e=>({kind:"bonus" as const,id:e.id,

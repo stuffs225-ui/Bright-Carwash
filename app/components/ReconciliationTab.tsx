@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { displaySar } from "@/lib/financialPresentation";
+import { fetchAllRows } from "@/lib/fetchAll";
 import { supabase } from "@/lib/supabaseClient";
 
 type HistoricalMismatch={id:string;legacy_ref:string|null;occurred_at:string;legacy_reported_total:number|null;cash_paid:number;card_paid:number};
@@ -17,30 +19,42 @@ type Issue = {
 const NAMES:Record<string,string> = {
   total_mismatch:"فرق بين الإجمالي المدخل والكاش/البطاقة",
   not_importable:"بيانات غير صالحة للترحيل التلقائي",
+  expense_category_unclear:"وصف المصروف يحتاج مراجعة التصنيف",
+  missing_payment_split:"عملية غسيل دون تفاصيل التحصيل",
+  partial_day_settlement:"موازنة يوم تاريخية تغطي جزءًا من العمليات",
 };
 
 export function ReconciliationTab() {
   const [issues,setIssues]=useState<Issue[]>([]);
   const [mismatches,setMismatches]=useState<HistoricalMismatch[]>([]);
+  const [historicalWages,setHistoricalWages]=useState({count:0,total:0});
   const [notes,setNotes]=useState<Record<number,string>>({});
   const [pending,setPending]=useState(false);
   const [error,setError]=useState("");
   const [success,setSuccess]=useState("");
 
   const refresh=useCallback(async()=>{
-    const [oldIssues,oldMismatches]=await Promise.all([
-      supabase.from("legacy_import_issues")
-       .select("id,source_sheet,source_row,issue_code,details,status,resolution_note,created_at")
-       .order("source_sheet").order("source_row"),
-      supabase.from("entries")
-       .select("id,legacy_ref,occurred_at,legacy_reported_total,cash_paid,card_paid")
-       .eq("legacy_amount_mismatch",true).is("deleted_at",null)
-       .order("occurred_at",{ascending:false}).limit(1000)
-    ]);
-    if(oldIssues.error||oldMismatches.error){setError("تعذر تحميل فروقات الأرشيف؛ حاول مجددًا.");return;}
-    setIssues((oldIssues.data||[]) as Issue[]);
-    setMismatches((oldMismatches.data||[]) as HistoricalMismatch[]);
-    setError("");
+    try {
+      const [oldIssues,oldMismatches,wages]=await Promise.all([
+        supabase.from("legacy_import_issues")
+         .select("id,source_sheet,source_row,issue_code,details,status,resolution_note,created_at")
+         .order("source_sheet").order("source_row"),
+        supabase.from("entries")
+         .select("id,legacy_ref,occurred_at,legacy_reported_total,cash_paid,card_paid")
+         .eq("legacy_amount_mismatch",true).is("deleted_at",null)
+         .order("occurred_at",{ascending:false}).limit(1000),
+        fetchAllRows<{amount:number}>((from,to)=>supabase.from("expenses").select("amount")
+         .eq("expense_type","راتب").like("legacy_ref","Expenses:%")
+         .is("deleted_at",null).order("id").range(from,to))
+      ]);
+      if(oldIssues.error||oldMismatches.error){setError("تعذر تحميل فروقات الأرشيف؛ حاول مجددًا.");return;}
+      setIssues((oldIssues.data||[]) as Issue[]);
+      setMismatches((oldMismatches.data||[]) as HistoricalMismatch[]);
+      setHistoricalWages({count:wages.length,total:wages.reduce((sum,row)=>sum+Number(row.amount),0)});
+      setError("");
+    } catch {
+      setError("تعذر تحميل فروقات الأرشيف؛ حاول مجددًا.");
+    }
   },[]);
   useEffect(()=>{void refresh();},[refresh]);
 
@@ -70,7 +84,7 @@ export function ReconciliationTab() {
     </section>
     <section className="card space-y-2">
       <h3 className="section-title mb-1">توزيع الرواتب القديمة</h3>
-      <p className="txt-muted text-sm">كشف المراجعة وجد 388 مصروف راتب تاريخيًا بقيمة 69,429 ر.س، دون سجلات عمال مرتبطة أو دفتر مستحقات. تبقى مصنفة كرواتب للمغسلة، ولا تُنسب تلقائيًا لأي عامل حتى تتوفر بيانات صاحب كل مبلغ. مخصص الفريق اليومي (10 ر.س لكل سيارة) حساب تشغيلي مستقل وليس صرفًا لهذه الرواتب القديمة.</p>
+      <p className="txt-muted text-sm">{historicalWages.count} قيد راتب من الأرشيف بقيمة {displaySar(historicalWages.total)}. تبقى القيود مسجلة باسم المغسلة إلى أن تتوفر بيانات ربطها بالعامل.</p>
     </section>
     <section className="card space-y-3">
       <h3 className="section-title">أرشيف الفروق الموثقة ({mismatches.length})</h3>
