@@ -1,75 +1,162 @@
-import { NextResponse } from "next/server";
-import { Resend } from "resend";
-import { createAdminClient } from "@/lib/supabaseAdmin";
+import {NextResponse} from "next/server";
+import {Resend} from "resend";
+import {createHash} from "node:crypto";
+import {createAdminClient} from "@/lib/supabaseAdmin";
+import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
+import {encryptBackup,decryptBackup,parseBackupKey} from "@/lib/backupCrypto";
 
-const TABLES = ["entries", "expenses", "car_types", "service_types", "expense_types", "settings", "workers", "worker_ledger", "entry_presets", "app_members", "audit_events"] as const;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+export const maxDuration=60;
+const NO_STORE={"Cache-Control":"no-store, private"};
+// Explicit allowlist: business records, supporting ledgers, audit history, and link metadata.
+// No Supabase Auth passwords or service-role credentials are exported.
+const TABLES=[
+ "car_types","service_types","expense_types","settings","entries","expenses",
+ "audit_log","error_log","entry_presets","workers","worker_ledger","app_members",
+ "audit_events","legacy_source_rows","legacy_import_issues","ready_sms_outbox",
+ "crew_shift_bonuses","accounting_months","accounting_month_report_versions",
+ "carwash_shifts","carwash_shift_devices","carwash_shift_settlements","carwash_addons",
+ "carwash_days","carwash_registered_devices","carwash_day_devices",
+ "carwash_day_settlements","carwash_import_batches","carwash_pin_rate_limits",
+ "carwash_manager_pin_verifiers","carwash_worker_links",
+ "carwash_worker_link_submissions","carwash_owner_activation_links",
+ "carwash_owner_devices"
+] as const;
+const MAX_ARCHIVE_BYTES=42*1024*1024;
+const MAX_EVIDENCE_FILES=500;
+const fail=(code:number,error:string)=>NextResponse.json({ok:false,error},{status:code,headers:NO_STORE});
 
-export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+async function readAll(admin:ReturnType<typeof createAdminClient>,table:string){
+ const rows:unknown[]=[];
+ for(let from=0;;from+=500){
+  const {data,error}=await admin.from(table).select("*").range(from,from+499);
+  if(error)throw Error("Unable to read backup table "+table);
+  rows.push(...(data||[]));
+  if((data||[]).length<500)break;
+  if(rows.length>1000000)throw Error("Backup record limit exceeded");
+ }
+ return rows;
+}
+async function evidenceArchive(admin:ReturnType<typeof createAdminClient>){
+ const result:Array<{path:string;mime:string;body:string}>=[];
+ let bytes=0;
+ async function walk(prefix:string){
+  for(let offset=0;;offset+=100){
+   const {data,error}=await admin.storage.from("carwash-pos-evidence")
+    .list(prefix,{limit:100,offset});
+   if(error)throw Error("Unable to list POS evidence");
+   const batch=data||[];
+   for(const object of batch){
+    if(!object.id){await walk(prefix+object.name+"/");continue;}
+    const path=prefix+object.name;
+    const {data:download,error:downloadError}=await admin.storage
+     .from("carwash-pos-evidence").download(path);
+    if(downloadError||!download)throw Error("Unable to download POS evidence");
+    const buffer=Buffer.from(await download.arrayBuffer());
+    bytes+=buffer.length;
+    if(result.length>=MAX_EVIDENCE_FILES||bytes>MAX_ARCHIVE_BYTES)
+     throw Error("POS evidence archive limit exceeded");
+    result.push({path,mime:object.metadata?.mimetype||"application/octet-stream",
+     body:buffer.toString("base64")});
+   }
+   if(batch.length<100)break;
   }
-
-  const supabase = createAdminClient();
-
-  const { data: settingsRows } = await supabase.from("settings").select("key, value");
-  const settingsMap = Object.fromEntries((settingsRows || []).map((r) => [r.key, r.value]));
-  const backupEmail = String(settingsMap.backup_email || "").trim();
-  if (!backupEmail || !process.env.RESEND_API_KEY) {
-    return NextResponse.json({ ok: false, error: "Backup email / sending credentials not configured" }, { status: 503 });
-  }
-  const intervalDays = Number(settingsMap.backup_interval_days) || 10;
-  const lastSentAt = settingsMap.backup_last_sent_at ? new Date(String(settingsMap.backup_last_sent_at)) : null;
-
-  // ما نرسل إلا لما تمر المدة المحددة بالإعدادات — الـ cron نفسه يشتغل يومياً
-  // بس هذا يقرر فعلياً إذا حان وقت الإرسال أو لا.
-  if (lastSentAt && Date.now() - lastSentAt.getTime() < intervalDays * DAY_MS) {
-    const nextDue = new Date(lastSentAt.getTime() + intervalDays * DAY_MS);
-    return NextResponse.json({ ok: true, skipped: true, nextDue: nextDue.toISOString() });
-  }
-
-  const dump: Record<string, unknown> = {};
-  for (const table of TABLES) {
-    const allRows: unknown[] = [];
-    const PAGE = 500;
-    for (let offset = 0; ; offset += PAGE) {
-      const { data, error } = await supabase.from(table).select("*").range(offset, offset + PAGE - 1);
-      if (error) {
-        return NextResponse.json({ ok: false, error: `${table}: ${error.message}` }, { status: 500 });
-      }
-      allRows.push(...(data || []));
-      if (!data || data.length < PAGE) break;
-    }
-    dump[table] = allRows;
-  }
-
-  const json = JSON.stringify(dump, null, 2);
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const filename = `backup-${timestamp}.json`;
-
-  const { error: uploadError } = await supabase.storage.from("backups").upload(filename, json, { contentType: "application/json" });
-  if (uploadError) return NextResponse.json({ ok: false, error: "Backup storage failed" }, { status: 500 });
-
-  const rowCounts = Object.fromEntries(Object.entries(dump).map(([t, rows]) => [t, (rows as unknown[]).length]));
-
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const { error: emailError } = await resend.emails.send({
-    from: "نظام مغسلة سيارتك اللامعة <onboarding@resend.dev>",
-    to: backupEmail,
-    subject: `نسخة احتياطية - مغسلة سيارتك اللامعة - ${timestamp.slice(0, 10)}`,
-    html: `<div dir="rtl">
-      <p>نسخة احتياطية تلقائية مرفقة بهذا الإيميل.</p>
-      <ul>${Object.entries(rowCounts).map(([t, c]) => `<li>${t}: ${c} سجل</li>`).join("")}</ul>
-    </div>`,
-    attachments: [{ filename, content: Buffer.from(json).toString("base64") }],
+ }
+ await walk("");
+ return result;
+}
+export async function GET(request:Request){
+ const secret=process.env.CRON_SECRET;
+ if(!secret||secret.length<16||request.headers.get("authorization")!=="Bearer "+secret)
+  return fail(401,"Unauthorized");
+ try{
+  assertDedicatedCarwashDatabase();
+  const key=parseBackupKey(process.env.CARWASH_BACKUP_KEY_BASE64||"");
+  const email=(process.env.CARWASH_BACKUP_EMAIL||"").trim();
+  const from=(process.env.CARWASH_BACKUP_FROM_EMAIL||"").trim();
+  const resendKey=process.env.RESEND_API_KEY;
+  // A free private-storage archive must still work without an email service.
+  // External offsite delivery remains an optional later enhancement.
+  const offsiteConfigured=!!(email&&/^\S+@\S+\.\S+$/.test(email)&&from&&resendKey);
+  const admin=createAdminClient();
+  // Daily immutable filenames avoid duplicate archives and extra storage usage.
+  const tables:Record<string,unknown[]>={};
+  for(const table of TABLES)tables[table]=await readAll(admin,table);
+  const objects=await evidenceArchive(admin);
+  const rowCounts=Object.fromEntries(Object.entries(tables).map(([k,v])=>[k,v.length]));
+  const archivedAt=new Date().toISOString();
+  const payload={format:"bright-carwash-v2",version:1,archivedAt,
+   projectRef:process.env.CARWASH_DATABASE_PROJECT_REF,
+   rowCounts,tables,storage:{"carwash-pos-evidence":objects}};
+  const encrypted=encryptBackup(payload,key);
+  if(encrypted.byteLength>MAX_ARCHIVE_BYTES)return fail(413,"Encrypted backup exceeds storage size limit");
+  const filename="daily/"+archivedAt.slice(0,10)+".bcw2";
+  let archive=encrypted;
+  const upload=await admin.storage.from("backups").upload(filename,archive,{
+   contentType:"application/octet-stream",upsert:false
   });
-
-  if (emailError) {
-    return NextResponse.json({ ok: false, error: emailError.message }, { status: 500 });
+  if(upload.error){
+   if(!/already exists|duplicate|409/i.test(upload.error.message))
+    return fail(503,"Encrypted backup storage failed");
+   // A retry must deliver the SAME immutable encrypted archive, not a
+   // differently encrypted snapshot bearing the same daily filename.
+   const previousArchive=await admin.storage.from("backups").download(filename);
+   if(previousArchive.error||!previousArchive.data)
+    return fail(503,"Previously encrypted archive could not be verified");
+   archive=Buffer.from(await previousArchive.data.arrayBuffer());
+   const decoded=decryptBackup(archive,key) as {format?:string;projectRef?:string};
+   if(decoded.format!=="bright-carwash-v2"||
+      decoded.projectRef!==process.env.CARWASH_DATABASE_PROJECT_REF)
+    return fail(503,"Stored archive does not match this database");
   }
-
-  await supabase.from("settings").upsert({ key: "backup_last_sent_at", value: new Date().toISOString() });
-
-  return NextResponse.json({ ok: true, filename, rowCounts, sentTo: backupEmail });
+  const verify=await admin.storage.from("backups").download(filename);
+  if(verify.error||!verify.data)return fail(503,"Stored encrypted archive could not be read back");
+  const stored=Buffer.from(await verify.data.arrayBuffer());
+  const restored=decryptBackup(stored,key) as {
+   format?:string;version?:number;projectRef?:string;
+   tables?:Record<string,unknown[]>;rowCounts?:Record<string,number>;
+   storage?:Record<string,unknown[]>
+  };
+  if(restored.format!=="bright-carwash-v2"||restored.version!==1||
+     restored.projectRef!==process.env.CARWASH_DATABASE_PROJECT_REF||
+     !restored.tables||!restored.rowCounts||
+     !Object.keys(restored.rowCounts).every(table=>
+       Array.isArray(restored.tables?.[table])&&
+       restored.tables?.[table].length===restored.rowCounts?.[table]))
+   return fail(503,"Encrypted archive integrity verification failed");
+  const hash=createHash("sha256").update(stored).digest("hex");
+  const saved=await admin.from("settings").upsert({
+   key:"backup_last_saved_at",value:archivedAt
+  },{onConflict:"key"});
+  if(saved.error)return fail(503,"Archive saved but status update failed");
+  const checksum=await admin.from("settings").upsert({
+   key:"backup_last_sha256",value:hash
+  },{onConflict:"key"});
+  if(checksum.error)return fail(503,"Archive saved but checksum status update failed");
+  let offsiteDelivered=false;
+  if(offsiteConfigured){
+   const emailResult=await new Resend(resendKey!).emails.send({
+    from,to:email,subject:"Bright Carwash encrypted daily backup — "+archivedAt.slice(0,10),
+    html:"<p>Encrypted daily carwash archive attached. The AES-256-GCM key is kept separately on the server.</p>",
+    attachments:[{filename:archivedAt.slice(0,10)+".bcw2",content:stored.toString("base64")}]
+   });
+   offsiteDelivered=!emailResult.error;
+   if(offsiteDelivered){
+    await admin.from("settings").upsert({
+     key:"backup_last_sent_at",value:archivedAt
+    },{onConflict:"key"});
+   }
+  }
+  return NextResponse.json({ok:true,archivedAt,
+   rowCounts:restored.rowCounts,
+   evidenceFiles:restored.storage?.["carwash-pos-evidence"]?.length||0,
+   sha256:hash,storagePath:filename,archiveVerified:true,
+   offsiteDelivered,offsiteConfigured,
+   note:offsiteDelivered?"Encrypted offsite copy delivered":
+    "Encrypted private storage backup complete; external email delivery not configured or not delivered"
+  },{headers:NO_STORE});
+ }catch{
+  return fail(503,"Unable to produce verified encrypted backup");
+ }
 }
