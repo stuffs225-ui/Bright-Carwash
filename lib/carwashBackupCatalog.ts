@@ -6,7 +6,7 @@
 export const CARWASH_BACKUP_TABLES=[
  "accounting_month_report_versions","accounting_months","app_members",
  "audit_events","audit_log","car_types","carwash_addon_proposals",
- "carwash_addons","carwash_cash_movements","carwash_crew_payouts","carwash_crew_payroll","carwash_crew_payroll_payments",
+ "carwash_addons","carwash_cash_movements","carwash_crew_payouts","carwash_crew_payroll","carwash_crew_payroll_payments","carwash_crew_bonus_allocations",
  "carwash_day_devices","carwash_day_settlements","carwash_days",
  "carwash_expense_reviews",
  "carwash_entry_line_items","carwash_entry_readiness","carwash_import_batches",
@@ -30,6 +30,7 @@ export const REQUIRED_ARCHIVE_TABLES=[
 /** Exceptions to the usual public.id primary key; covers ALL public tables at baseline. */
 export const BACKUP_KEY_EXCEPTIONS:Partial<Record<CarwashBackupTable,readonly string[]>>={
  app_members:["user_id"],carwash_crew_payouts:["business_date"],
+ carwash_crew_bonus_allocations:["bonus_id","payout_id"],
  carwash_day_devices:["business_date","device_id"],
  carwash_day_settlements:["business_date"],carwash_days:["business_date"],
  carwash_entry_readiness:["entry_id"],
@@ -45,7 +46,7 @@ export function backupPrimaryKeys(table:CarwashBackupTable):readonly string[]{
 
 export const FINANCIAL_TABLES=[
  "entries","expenses","carwash_expense_reviews","carwash_days","carwash_day_settlements",
- "carwash_cash_movements","carwash_crew_payouts","carwash_crew_payroll","carwash_crew_payroll_payments",
+ "carwash_cash_movements","carwash_crew_payouts","carwash_crew_payroll","carwash_crew_payroll_payments","carwash_crew_bonus_allocations",
  "worker_ledger","carwash_inventory_items","carwash_inventory_movements",
  "accounting_months","accounting_month_report_versions",
  "carwash_report_corrections","audit_events"

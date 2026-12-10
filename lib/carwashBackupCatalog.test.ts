@@ -6,6 +6,7 @@ import {
 describe("carwash backup completeness",()=>{
  it("includes the new crew settlement and correction tables",()=>{
   expect(CARWASH_BACKUP_TABLES).toContain("carwash_crew_payouts");
+  expect(CARWASH_BACKUP_TABLES).toContain("carwash_crew_bonus_allocations");
   expect(CARWASH_BACKUP_TABLES).toContain("carwash_report_corrections");
   expect(FINANCIAL_TABLES.every(t=>CARWASH_BACKUP_TABLES.includes(t))).toBe(true);
   expect(new Set(CARWASH_BACKUP_TABLES).size).toBe(CARWASH_BACKUP_TABLES.length);

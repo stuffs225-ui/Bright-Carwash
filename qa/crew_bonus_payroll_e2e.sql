@@ -21,14 +21,14 @@ begin
  begin update public.crew_shift_bonuses set deleted_at=now() where id=b;
  exception when others then rejected:=true;end;
  if not rejected or (public.carwash_crew_statement()->>'balance')::numeric<>old then raise exception 'Paid bonus was cancellable';end if;
- if (select sum(amount) from private.crew_bonus_payout_allocations where bonus_id=b)<>40 then raise exception 'Bonus payout allocation missing';end if;
+ if (select sum(amount) from public.carwash_crew_bonus_allocations where bonus_id=b)<>40 then raise exception 'Bonus payout allocation missing';end if;
  insert into public.crew_shift_bonuses(shift_date,amount,reason,created_by) values(d,10,'Unpaid bonus test',m) returning id into unpaid;
  update public.crew_shift_bonuses set deleted_at=now() where id=unpaid;
  if (public.carwash_crew_statement()->>'balance')::numeric<>old then raise exception 'Unpaid bonus cancellation failed';end if;
  insert into public.crew_shift_bonuses(shift_date,amount,reason,created_by) values(d,20,'Partial bonus test',m) returning id into unpaid;
  insert into public.carwash_crew_payroll_payments(business_date,cash_paid,bank_paid) values(d,5,0);
  rejected:=false;begin update public.crew_shift_bonuses set deleted_at=now() where id=unpaid;exception when others then rejected:=true;end;
- if not rejected or (select sum(amount) from private.crew_bonus_payout_allocations where bonus_id=unpaid)<>5 then raise exception 'Partial bonus lock failed';end if;
+ if not rejected or (select sum(amount) from public.carwash_crew_bonus_allocations where bonus_id=unpaid)<>5 then raise exception 'Partial bonus lock failed';end if;
 end $test$;
 rollback;
 select 'CREW BONUS: SINGLE ACCRUAL, COMBINED PAYOUT, HISTORY, VOID PASSED' as result;

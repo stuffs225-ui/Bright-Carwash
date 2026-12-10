@@ -6,18 +6,20 @@ do $guard$ begin
   exists(select 1 from public.carwash_crew_payouts p where p.recorded_at>=b.created_at)
  )) then raise exception 'Review historical bonus payout allocation before enabling';end if;
 end $guard$;
-create table private.crew_bonus_payout_allocations(
+create table public.carwash_crew_bonus_allocations(
  bonus_id uuid not null references public.crew_shift_bonuses(id),
  payout_id uuid not null references public.carwash_crew_payroll_payments(id),
  amount numeric(12,2) not null check(amount>0),
  primary key(bonus_id,payout_id)
 );
-revoke all on private.crew_bonus_payout_allocations from public,anon,authenticated,service_role;
+alter table public.carwash_crew_bonus_allocations enable row level security;
+revoke all on public.carwash_crew_bonus_allocations from public,anon,authenticated,service_role;
+grant select on public.carwash_crew_bonus_allocations to service_role;
 create or replace function private.guard_paid_crew_bonus() returns trigger language plpgsql security definer set search_path='' as $fn$
 begin
  perform pg_advisory_xact_lock(41920261204);
  if TG_OP='DELETE' then raise exception 'استخدم الإلغاء الموثق للمكافأة غير المصروفة';end if;
- if exists(select 1 from private.crew_bonus_payout_allocations where bonus_id=old.id) and new is distinct from old then raise exception 'لا يمكن إلغاء أو تعديل مكافأة صُرف منها مبلغ';end if;
+ if exists(select 1 from public.carwash_crew_bonus_allocations where bonus_id=old.id) and new is distinct from old then raise exception 'لا يمكن إلغاء أو تعديل مكافأة صُرف منها مبلغ';end if;
  return new;
 end $fn$;
 create trigger crew_bonus_paid_guard before update or delete on public.crew_shift_bonuses for each row execute function private.guard_paid_crew_bonus();
@@ -25,7 +27,7 @@ create or replace function private.allocate_crew_bonus_payout() returns trigger 
 declare remaining numeric:=new.cash_paid+new.bank_paid; b record; allocated numeric;
 begin
  perform pg_advisory_xact_lock(41920261204);
- for b in select x.id,x.amount-coalesce((select sum(a.amount) from private.crew_bonus_payout_allocations a where a.bonus_id=x.id),0) as due
+ for b in select x.id,x.amount-coalesce((select sum(a.amount) from public.carwash_crew_bonus_allocations a where a.bonus_id=x.id),0) as due
  from public.crew_shift_bonuses x cross join public.carwash_crew_payroll c
  where x.deleted_at is null and x.shift_date>=c.starts_on and x.shift_date<=new.business_date and x.created_at<=new.recorded_at
  order by x.shift_date,x.created_at,x.id
@@ -33,7 +35,7 @@ begin
   exit when remaining<=0;
   allocated:=least(remaining,b.due);
   if allocated>0 then
-   insert into private.crew_bonus_payout_allocations(bonus_id,payout_id,amount) values(b.id,new.id,allocated);
+   insert into public.carwash_crew_bonus_allocations(bonus_id,payout_id,amount) values(b.id,new.id,allocated);
    remaining:=remaining-allocated;
   end if;
  end loop;
@@ -64,7 +66,7 @@ AS $function$
   group by e.business_date,d.status
  ), bonuses as (
   select b.id::text as id,b.shift_date as date,b.amount,b.reason,b.created_at as at,
-   coalesce((select sum(a.amount) from private.crew_bonus_payout_allocations a where a.bonus_id=b.id),0) as paid
+   coalesce((select sum(a.amount) from public.carwash_crew_bonus_allocations a where a.bonus_id=b.id),0) as paid
   from public.crew_shift_bonuses b,cfg
   where b.deleted_at is null and b.shift_date>=cfg.starts_on
    and b.shift_date<=(now() at time zone 'Asia/Riyadh')::date
