@@ -71,10 +71,10 @@ AS $function$
   where b.deleted_at is null and b.shift_date>=cfg.starts_on
    and b.shift_date<=(now() at time zone 'Asia/Riyadh')::date
  ), payments as (
-  select p.id::text,p.business_date as date,p.cash_paid as cash,p.bank_paid as bank,p.recorded_at as at,p.note
+  select p.id::text,p.business_date as date,p.cash_paid as cash,p.bank_paid as bank,p.recorded_at as at
   from public.carwash_crew_payroll_payments p,cfg where p.business_date>=cfg.starts_on and p.deleted_at is null
   union all
-  select 'legacy:'||p.business_date,p.business_date,p.cash_paid,p.bank_paid,p.recorded_at,p.note
+  select 'legacy:'||p.business_date,p.business_date,p.cash_paid,p.bank_paid,p.recorded_at
   from public.carwash_crew_payouts p,cfg
   where p.business_date>=cfg.starts_on and p.cash_paid+p.bank_paid>0
  ), totals as (
