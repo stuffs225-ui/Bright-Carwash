@@ -5,6 +5,7 @@ import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI
 
 type Statement={
  startsOn:string; opening:number; earned:number; paid:number; balance:number;
+ wages?:number; bonusTotal?:number; bonuses?:{id:string;date:string;amount:number;reason:string;at:string}[];
  days:{date:string;cars:number;earned:number;status:string}[];
  payments:{id:string;date:string;cash:number;bank:number;at:string}[];
 };
@@ -49,12 +50,15 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
   const timer=window.setInterval(update,20000);
   document.addEventListener("visibilitychange",update);
   window.addEventListener("online",update);
+  window.addEventListener("carwash:data-changed",update);
   return()=>{
    clearInterval(timer);
    document.removeEventListener("visibilitychange",update);
    window.removeEventListener("online",update);
+   window.removeEventListener("carwash:data-changed",update);
   };
  },[refresh]);
+ const bonusLabels=locale==="ar"?{wages:"أجور السيارات",bonus:"مكافآت الفريق",ledger:"سجل المكافآت ضمن المستحقات"}:locale==="en"?{wages:"Vehicle wages",bonus:"Team bonuses",ledger:"Bonus accrual history"}:{wages:"Kuɗin aikin mota",bonus:"Karin kuɗin ƙungiya",ledger:"Tarihin karin kuɗi"};
  const lastPayout=statement?.payments[0]?.date||statement?.startsOn;
  const suggested=lastPayout
   ? new Date(Date.parse(lastPayout+"T00:00:00Z")+7*86400000).toISOString().slice(0,10)
@@ -113,9 +117,13 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
      <div key={key} className={"metric-card "+tone}><span className="metric-label">{t(key)}</span>
       <strong className="metric-value" dir="ltr">{workerMoney(value)}</strong></div>)}
    </div>
+   <div className="grid grid-cols-2 gap-2 text-sm">
+    <div className="rounded-xl border p-3">{bonusLabels.wages}<strong className="block" dir="ltr">{workerMoney(statement.wages??statement.earned)}</strong></div>
+    <div className="rounded-xl border p-3">{bonusLabels.bonus}<strong className="block" dir="ltr">{workerMoney(statement.bonusTotal??0)}</strong></div>
+   </div>
    {manager&&statement.balance>0&&<form className="space-y-3 border rounded-xl p-3" onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="flex justify-between gap-2 items-center">
-     <h3 className="font-bold">صرف أجور الفريق</h3>
+     <h3 className="font-bold">صرف أجور الفريق والمكافآت</h3>
      <button className="btn-secondary" type="button" disabled={busy} onClick={()=>{setCash(String(statement.balance));setBank("");}}>كامل الرصيد نقدًا</button>
     </div>
     {suggested&&<p className="txt-muted text-sm">موعد الصرف الأسبوعي المقترح {workerDate(suggested,locale)}. تقدر تصرف في أي يوم حساب مفتوح.</p>}
@@ -152,7 +160,14 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
      </ul>
     </section>
    </div>
-   {Math.max(statement.days.length,statement.payments.length)>limit&&
+   {!!statement.bonuses?.length&&<section className="rounded-xl border p-3">
+    <h3 className="font-bold mb-2">{bonusLabels.ledger}</h3>
+    <ul className="divide-y">{statement.bonuses.slice(0,limit).map(b=><li key={b.id} className="py-2 flex justify-between gap-2 text-sm">
+     <span>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></span>
+     <strong dir="ltr">{workerMoney(b.amount)}</strong>
+    </li>)}</ul>
+   </section>}
+   {Math.max(statement.days.length,statement.payments.length,statement.bonuses?.length??0)>limit&&
     <button type="button" className="btn-secondary" onClick={()=>setLimit(n=>n+14)}>{t("payroll.more")}</button>}
   </>}
  </section>;
