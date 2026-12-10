@@ -7,7 +7,7 @@ type Preset={id:string;car_type:string;service_type:string;amount:number};
 type Impact={day:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;add_cash:number;add_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
 export type ArchivedVehicleReceipt={ok:true;day:string;period:string;month_reapproved:boolean;month_version:number;crew_delta:number;settlement_exists:boolean};
 type Payload={p_id:string;p_day:string;p_preset:string;p_cash:number;p_card:number;p_reason:string;p_confirmed_impact:Impact};
-export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:()=>void;onSaved:(receipt:ArchivedVehicleReceipt)=>Promise<void>|void}){
+export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:string;openDay?:boolean;onClose:()=>void;onSaved:(receipt:ArchivedVehicleReceipt)=>Promise<void>|void}){
  const [presets,setPresets]=useState<Preset[]>([]);
  const [preset,setPreset]=useState("");
  const [cash,setCash]=useState("");
@@ -16,6 +16,7 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const pending=useRef<Payload|null>(null);
+ const openPending=useRef<{mutationId:string;historicalDay:string;presetId:string;cash:number;card:number;discount:number;addons:string[];notes:string}|null>(null);
  const inflight=useRef(false);
  const [uncertain,setUncertain]=useState(false);
  const [impact,setImpact]=useState<Impact|null>(null);
@@ -26,14 +27,38 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
   if(error)setError("تعذر تحميل الخدمات: "+error.message);
   else setPresets(data||[]);
  })();return()=>{live=false;};},[]);
- function close(){if(!inflight.current&&!pending.current)onClose();}
+ function close(){if(!inflight.current&&!pending.current&&!openPending.current)onClose();}
  async function save(){
   if(inflight.current)return;
   const a=Number(cash),b=Number(card);
-  if(!pending.current&&(!preset||!cash.trim()||!card.trim()||!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0||Math.abs(Math.round(a*100)-a*100)>1e-7||Math.abs(Math.round(b*100)-b*100)>1e-7||a+b<=0||a+b>5000||reason.trim().length<5)){
+  if(!pending.current&&!openPending.current&&(!preset||!cash.trim()||!card.trim()||!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0||Math.abs(Math.round(a*100)-a*100)>1e-7||Math.abs(Math.round(b*100)-b*100)>1e-7||a+b<=0||a+b>5000||reason.trim().length<5)){
    setError("اختر الخدمة وأدخل الكاش والشبكة وسبب الإضافة.");return;
   }
-  if(!navigator.onLine){setError("اتصل بالإنترنت لحفظ إضافة اليوم المعتمد.");return;}
+  if(!navigator.onLine){setError("اتصل بالإنترنت لحفظ إضافة اليوم السابق.");return;}
+  if(openDay){
+   const selected=presets.find(p=>p.id===preset);
+   if(!openPending.current&&(!selected||Math.round((a+b)*100)!==Math.round(Number(selected.amount)*100))){
+    setError("مجموع الكاش والشبكة يجب أن يطابق سعر الخدمة.");return;
+   }
+   const payload=openPending.current??{mutationId:crypto.randomUUID(),historicalDay:day,presetId:preset,cash:a,card:b,discount:0,addons:[],notes:"إضافة متأخرة — "+reason.trim()};
+   if(payload.notes.length>500){setError("اختصر سبب الإضافة إلى 480 حرفًا.");return;}
+   openPending.current=payload;inflight.current=true;setBusy(true);setPhase("commit");setError("");
+   try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)throw Error("جلسة المدير غير متاحة");
+    const response=await fetch("/api/worker-links/record",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},credentials:"same-origin",cache:"no-store",body:JSON.stringify(payload)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok){
+     if(response.status>=400&&response.status<500&&response.status!==429){openPending.current=null;setUncertain(false);}
+     throw Error(result.error||"تعذر حفظ السيارة");
+    }
+    if(result.ok!==true||!result.id)throw Error("لم يتأكد الحفظ؛ أعد المحاولة بنفس الطلب.");
+    openPending.current=null;setUncertain(false);
+    await onSaved({ok:true,day,period:day.slice(0,7),month_reapproved:false,month_version:0,crew_delta:0,settlement_exists:false});
+   }catch(e){setUncertain(!!openPending.current);setError(e instanceof Error?e.message:"تعذر الحفظ؛ أعد المحاولة بنفس الطلب.");}
+   finally{inflight.current=false;setBusy(false);}
+   return;
+  }
   if(!pending.current&&!impact){
    inflight.current=true;setBusy(true);setPhase("review");setError("");
    try{
@@ -58,7 +83,7 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
   }catch(e){setUncertain(!!pending.current);setError(e instanceof Error?e.message:"تعذر الحفظ؛ أعد المحاولة بنفس الطلب.");}
   finally{inflight.current=false;setBusy(false);}
  }
- return <Modal title="إضافة سيارة ليوم معتمد" onClose={close}>
+ return <Modal title={openDay?"إضافة سيارة ليوم سابق غير معتمد":"إضافة سيارة ليوم معتمد"} onClose={close}>
   <form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
    <p className="txt-muted text-sm">التاريخ {day} — 11:59 مساءً بتوقيت الرياض. يُحفظ وقت التسجيل الحقيقي في سجل التدقيق.</p>
    <label className="form-label">نوع السيارة والخدمة
@@ -73,6 +98,7 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
    </div>
    <p>إجمالي السيارة: <strong>{formatCurrency(Number(cash||0)+Number(card||0))}</strong></p>
    <label className="form-label">سبب الإضافة المتأخرة<textarea required minLength={5} maxLength={500} disabled={busy||uncertain||!!impact} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+   {openDay&&<p className="txt-muted text-sm">تُضاف السيارة إلى اليوم المحدد فقط، وتُحتسب أجورها وفق قواعد اليوم. راجع الموازنة ثم اعتمدها بالطريقة المعتادة.</p>}
    {impact&&<section className="rounded-xl border p-3 space-y-2" style={{borderColor:"#c27c14"}} role="alert" data-testid="archived-vehicle-impact">
     <strong className="txt-warning">⚠️ تعديل مالي استثنائي بعد الاعتماد</strong>
     <p className="text-sm">هذه العملية تؤثر على السجلات المعتمدة؛ استخدمها فقط عند نسيان تسجيل سيارة ولا تكررها دون ضرورة.</p>
@@ -89,7 +115,7 @@ export function ArchivedVehicleDialog({day,onClose,onSaved}:{day:string;onClose:
     <p>{phase==="review"?"جارٍ التحقق من اليومية والشهر ومستحقات الفريق…":"جارٍ حفظ السيارة وتحديث اليومية والشهر ورصيد الفريق… لا تغلق الصفحة حتى تظهر النتيجة."}</p>
    </div>}
    {error&&<p className="txt-danger text-sm" role="alert">{error}</p>}
-   <button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الطلب":impact?"أوافق — تحديث اليومية والشهر":"مراجعة أثر الإضافة"}</button>
+   <button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الطلب":openDay?"إضافة السيارة":impact?"أوافق — تحديث اليومية والشهر":"مراجعة أثر الإضافة"}</button>
   </form>
  </Modal>;
 }

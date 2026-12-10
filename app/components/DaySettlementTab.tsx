@@ -344,7 +344,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   {current&&<div ref={detailsRef} id="settlement-selected-day" className="space-y-4 scroll-mt-20" data-testid="settlement-selected-details">
    <section className="card">
     <h3 className="section-title">حسابات {selected}</h3>
-     {current.status==="approved"&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay(selected);}}>+ إضافة سيارة لهذا اليوم</button>}
+     {current.status==="open"&&dayIsFinished(selected,now)&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay(selected);}}>+ إضافة سيارة لهذا اليوم</button>}
      {lateNotice&&<p role="status" className="txt-cash text-sm">{lateNotice}</p>}
     <CollectionSummary cars={totals.cars} cash={totals.cash} card={totals.card} crew={totals.collectiveTens}
      onCars={()=>setFilter("all")} onTotal={()=>setFilter("all")} onCash={()=>setFilter("cash")}
@@ -493,7 +493,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     </div>
    </details>
   </section>
-  {lateDay&&<ArchivedVehicleDialog day={lateDay} onClose={()=>setLateDay(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateDay(null);setLateNotice("تم حفظ السيارة وتحديث اليومية المعتمدة "+receipt.day+"، "+(receipt.month_reapproved?"وتحديث وإعادة اعتماد شهر "+receipt.period+" (إصدار "+receipt.month_version+")":"وتحديث أرقام شهر "+receipt.period+" دون تغيير حالة اعتماده")+"، وزيادة رصيد الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
+  {lateDay&&<ArchivedVehicleDialog day={lateDay} openDay onClose={()=>setLateDay(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateDay(null);setLateNotice("تم حفظ السيارة في يوم "+receipt.day+" الساعة 11:59 مساءً. اليوم باقٍ مفتوحًا للمراجعة والاعتماد.");}}/>}
   {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
   {filter&&<Modal title="تفاصيل القيود اليومية" onClose={()=>setFilter(null)}>
    {filtered.length===0&&<p className="txt-muted">لا توجد عمليات مطابقة لهذا العرض.</p>}

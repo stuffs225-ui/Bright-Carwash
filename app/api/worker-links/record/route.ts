@@ -2,6 +2,7 @@ import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {createAdminClient} from "@/lib/supabaseAdmin";
 import {submissionInServerRiyadhDay} from "@/lib/workerSubmissionClock";
+import {historicalOpenDayTimestamp} from "@/lib/historicalOpenDay";
 import {acceptsNewRegistrationDiscount} from "@/lib/priceGovernance";
 import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
 import {capabilityHash,validCapability,managerAccess,NO_STORE,requestIsSameOrigin} from "@/lib/carwashCapability";
@@ -48,6 +49,10 @@ export async function POST(request:Request){
   if(Number(request.headers.get("content-length")||"0")>8192)return reply(400,"طلب كبير جدًا");
   const body=await request.json().catch(()=>null);
   const viaWorker=validCapability(body?.token);
+  const historical=body?.historicalDay!==undefined;
+  if(historical&&viaWorker)return reply(403,"إضافة يوم سابق للمدير فقط");
+  const historicalAt=historical?historicalOpenDayTimestamp(body.historicalDay,new Date()):null;
+  if(historical&&!historicalAt)return reply(400,"اختر تاريخًا سابقًا صحيحًا");
   const isManual=body?.oneTime?.enabled===true;
   const manual=isManual?normalizeManual(body.oneTime):null;
   if(typeof body?.mutationId!=="string"||!uuid.test(body.mutationId)||
@@ -76,11 +81,21 @@ export async function POST(request:Request){
    // Always resolve a known idempotency key before checking new price or date.
    // A previous response can be lost across midnight while the write succeeded.
    const already=await access.admin.from("entries")
-    .select("id").eq("created_by",access.user.id)
+    .select("id,business_date,cash_paid,card_paid").eq("created_by",access.user.id)
     .eq("client_mutation_id",body.mutationId).maybeSingle();
    if(already.error)return reply(503,"تعذر فحص تكرار الطلب");
-   if(already.data?.id)return NextResponse.json({ok:true,id:already.data.id,duplicate:true},{headers:NO_STORE});
-   if(!submissionInServerRiyadhDay(body?.recordedAt,new Date()))
+   if(already.data?.id){
+    if(historical&&(already.data.business_date!==body.historicalDay||Number(already.data.cash_paid)!==cash||Number(already.data.card_paid)!==card))
+     return reply(409,"معرف العملية مستخدم ببيانات أخرى");
+    return NextResponse.json({ok:true,id:already.data.id,duplicate:true},{headers:NO_STORE});
+   }
+   if(historical){
+    const {data:day,error}=await access.admin.from("carwash_days").select("status").eq("business_date",body.historicalDay).maybeSingle();
+    if(error)return reply(503,"تعذر التحقق من اليوم");
+    if(day?.status!=="open")return reply(409,"اليوم ليس مفتوحًا؛ لا يمكن تعديله من هذا المسار");
+    if(notes.length<5)return reply(400,"اكتب سبب التسجيل المتأخر");
+   }
+   if(!historical&&!submissionInServerRiyadhDay(body?.recordedAt,new Date()))
     return reply(409,"التسجيل المحلي من يوم سابق؛ لم يُرحّل لليوم الجديد. اطلب من المدير مراجعته.");
    const {data:limits}=await access.admin.from("settings")
     .select("key,value").eq("key","worker_discount_max").maybeSingle();
@@ -119,7 +134,7 @@ export async function POST(request:Request){
     cash_paid:cash,card_paid:card,discount_amount:discount,
     addon_ids:addons,customer_phone:phone,
     whatsapp_consent:whatsappConsent,sms_consent:false,
-    notes:notes||null,occurred_at:new Date().toISOString(),
+    notes:notes||null,occurred_at:historicalAt??new Date().toISOString(),
     created_by:access.user.id,client_mutation_id:body.mutationId,
     one_time_service_name:manual?manual.service:null,
     one_time_base_price:manual?manual.price:null,
