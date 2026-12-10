@@ -11,6 +11,7 @@ begin
  if exists(select 1 from public.worker_ledger where worker_id=w.id) or exists(select 1 from public.expenses where salary_worker_id=w.id) then raise exception 'العامل مرتبط بسجل مالي؛ لا يمكن حذفه مع حفظ حساباته';end if;
  delete from public.workers where id=w.id and not active;
  if not found then raise exception 'لم يتأكد حذف العامل';end if;
+ insert into public.audit_events(table_name,row_id,action,actor_id,before_row,after_row) values('workers',w.id::text,'DELETE',auth.uid(),to_jsonb(w),null);
  return jsonb_build_object('ok',true);
 end $fn$;
 revoke all on function private.carwash_remove_archived_worker(uuid) from public,anon,authenticated,service_role;
