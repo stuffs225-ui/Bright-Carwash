@@ -143,16 +143,15 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   pending.current.add(car.id);setPendingCount(pending.current.size);
   revision.current++;
   setError("");setNotice("");
-  setCars(rows=>rows.map(row=>row.id===car.id?{...row,status:"delivered"}:row));
-  moveSummary(car,car.status,"delivered");
   try{
    const result=await call("delivered",car.id);
    if(result.ok!==true||result.status!=="delivered")throw Error("Delivery was not confirmed");
+   ++revision.current;
+   setCars(rows=>rows.map(row=>row.id===car.id?{...row,status:"delivered"}:row));
+   moveSummary(car,car.status,"delivered");
    setNotice(workerText("ar","ready.savedDelivered"));
    window.dispatchEvent(new Event("carwash:delivery-saved"));
   }catch{
-   setCars(rows=>rows.map(row=>row.id===car.id?car:row));
-   moveSummary(car,"delivered",car.status);
    setError(workerText("ar","ready.deliveryFailed"));
   }finally{
    pending.current.delete(car.id);setPendingCount(pending.current.size);
@@ -308,9 +307,9 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
      {car.status!=="delivered"&&<>
       <div className="grid grid-cols-2 gap-2" data-testid="direct-ready-actions">
        <button type="button" className="btn-primary py-3"
-        disabled={!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>
+        disabled={!!busy||pending.current.has(car.id)} onClick={()=>share(car)}>{tt("ready.share")}</button>
        <button type="button" className="btn-secondary py-3"
-        disabled={bulkBusy||busy===car.id} onClick={()=>void deliver(car)}>{tt("ready.markDelivered")}</button>
+        disabled={bulkBusy||busy===car.id||pending.current.has(car.id)} onClick={()=>void deliver(car)}>{tt("ready.markDelivered")}</button>
       </div>
       {preparedPhoto?.id===car.id?
        <button type="button" className="btn-secondary w-full" disabled={!!busy}

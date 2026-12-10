@@ -28,11 +28,11 @@ const assert=require('node:assert/strict');
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
     cash:25*recorded.size,card:0,crew:10*recorded.size,cars:recorded.size,truncated:false};
    if(body.op==='share_opened')car.status='ready';
-   if(body.op==='delivered'){deliveryWrites++;car.status='delivered';}
+   if(body.op==='delivered'){deliveryWrites++;await new Promise(resolve=>setTimeout(resolve,250));car.status='delivered';}
     // Reproduce slow refresh after delivery acknowledgement.
     if(body.op==='list'&&car.status==='delivered')await new Promise(resolve=>setTimeout(resolve,500));
    if(body.op!=='today_summary')
-    json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:{ok:true};
+    json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
   }
   await route.fulfill({json});
  });
@@ -41,11 +41,11 @@ const assert=require('node:assert/strict');
  await page.goto('http://localhost:3000/w/'+'a'.repeat(64));
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).waitFor();
  assert.equal(await page.getByTestId('service-choices').count(),0,'Service menu stays hidden before car type selection');
- await page.getByRole('button',{name:'شاحنة'}).click();
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'شاحنة',exact:true}).click();
  await page.getByTestId('service-choices').getByRole('button',{name:'غسيل كامل',exact:true}).click();
  assert.equal(await page.getByLabel(/السعر لهذه السيارة/).inputValue(),'');
  await page.getByLabel(/السعر لهذه السيارة/).fill('55');
- await page.getByRole('button',{name:'سيارة صغيرة'}).click();
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
  const dayDetails=page.getByTestId('worker-day').first();
  await dayDetails.waitFor({state:'attached'});
@@ -80,17 +80,20 @@ const assert=require('node:assert/strict');
  await page.getByLabel('المبلغ شبكة',{exact:true}).fill('15');
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,1);checks.push('Mixed payment saved once');
- await page.getByRole('button',{name:'سيارة صغيرة'}).click();
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  assert.equal(await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().getAttribute('aria-pressed'),'true',
   'Successful last service must preselect only for its own car size');
  checks.push('Recent successful service is preselected with current official price');
  await page.getByTestId('today-status-summary').waitFor();
- assert.equal(await page.getByTestId('today-status-summary').locator('button').count(),3,
-  'Current-day center must show three clickable car status counters');
+ const todayCenter=page.getByTestId('today-status-summary');
+ assert.equal(await todayCenter.locator('button').count(),3,
+  'Current-day center must show total cars and two clickable delivery statuses');
+ assert.equal(await todayCenter.getByTestId('collection-summary').count(),1,
+  'Combined collection totals must stay visible');
  checks.push('Current-day operations center renders tappable car statuses');
  await context.setOffline(true);
  await page.getByRole('button',{name:'كاش',exact:true}).click();
- await page.getByRole('button',{name:'سيارة صغيرة'}).click();
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByText('عمليات بانتظار المزامنة: 1',{exact:true}).waitFor();assert.equal(recorded.size,1);checks.push('Offline write stored without server revenue');
@@ -117,6 +120,8 @@ const assert=require('node:assert/strict');
  checks.push('Share directly opens selected customer WhatsApp with Arabic text and logs only attempt');
  const dialogs=[];page.on('dialog',d=>{dialogs.push(d.type());void d.dismiss()});
  await actions.getByRole('button',{name:'تم التسليم',exact:true}).click();
+ assert.equal(await actions.getByRole('button',{name:'تم التسليم',exact:true}).isDisabled(),true,
+  'Pending delivery must not be submitted again before acknowledgement');
  await page.getByText('تم توثيق التسليم.',{exact:true}).waitFor();
  assert.deepEqual(dialogs,[],'Delivery must not trigger a confirmation popup');
  assert.equal(await page.getByTestId('direct-ready-actions').count(),0);
