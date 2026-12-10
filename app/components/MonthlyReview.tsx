@@ -1,8 +1,9 @@
 "use client";
+import {CollectionSummary} from "./CollectionSummary";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {fetchAllRows} from "@/lib/fetchAll";
-import {riyadhDayKey,crewBonusEligible} from "@/lib/carwashCalendarDay";
+import {riyadhDayKey,registeredCrewWage} from "@/lib/carwashCalendarDay";
 import {arabicDate} from "./ArabicDateField";
 import {canonicalExpenseType} from "@/lib/expenseCategories";
 import {displaySar,operatingResult,OPERATING_RESULT_NOTE} from "@/lib/financialPresentation";
@@ -34,32 +35,32 @@ const time=(v:string)=>new Date(v).toLocaleString("ar-SA-u-ca-gregory-nu-latn",
  hour:"2-digit",minute:"2-digit"});
 const metricInfo:Record<MetricKey,{label:string;explain:string}>={
  cars:{label:"عدد السيارات",explain:"جميع السيارات التي لها عمليات أصلية في الفترة"},
- revenue:{label:"إيرادات الغسيل",explain:"إجمالي الكاش والشبكة المسجلين، ولا يشمل النقدية في الصندوق"},
- cash:{label:"الكاش المحصل",explain:"الجزء المسجل كاش في عمليات السيارات فقط"},
- card:{label:"الشبكة المحصلة",explain:"الجزء المسجل شبكة في عمليات السيارات، لا كشف البنك"},
+ revenue:{label:"إجمالي التحصيل",explain:"مجموع المحصّل نقدًا وعبر الشبكة في عمليات السيارات"},
+ cash:{label:"المحصّل نقدًا",explain:"المبالغ النقدية المسجلة في عمليات السيارات"},
+ card:{label:"المحصّل عبر الشبكة",explain:"مبالغ المحصّل عبر الشبكة في عمليات السيارات"},
  expenses:{label:"المصروفات المقيدة",explain:"جميع المصروفات المثبتة، بما فيها رواتب الاستحقاق الموثقة، دون إعادة احتساب الدفعات"},
  salary:{label:"الرواتب المقيدة",explain:"قيود المصروفات المصنفة رواتب، وليست الدفعات النقدية"},
  bonuses:{label:"مكافآت الفريق المسجلة",explain:"سجل المكافآت الجماعية؛ اعتماده أو دفعه لا يُستنتج من وجود السجل وحده"},
  discounts:{label:"الخصومات",explain:"مبالغ الخصم المسجلة لكل سيارة، لا تعد مصروفًا جديدًا"},
- provision:{label:"مخصص الفريق النظري",explain:"10 ريالات للفريق كاملًا لكل سيارة صغيرة أو كبيرة مؤهلة؛ ليس دفعة فعلية"},
- cash_diff:{label:"فرق الكاش",explain:"فرق الصندوق من الموازنات المسجلة؛ ليس خسارة تشغيلية تلقائيًا"},
+ provision:{label:"مستحقات الفريق",explain:"مستحقات الغسيل الجماعية منذ بدء النظام. 5 ر.س للسيارة بقيمة 15 ر.س و10 ر.س لبقية السيارات المسجلة ضمن أيام التشغيل"},
+ cash_diff:{label:"فرق النقد",explain:"فرق النقد وقت اعتماد كل موازنة بحسب أساس المطابقة الموضّح في تفاصيلها"},
  card_diff:{label:"فرق الشبكة",explain:"الفروق الموثقة بين الجهاز والعمليات المسجلة"},
  result:{label:"النتيجة المالية المقيدة",explain:"إيرادات السيارات − المصروفات المقيدة فقط؛ لا تشمل الالتزامات غير المثبتة"},
  wages_due:{label:"مستحقات العاملين في الدفتر",explain:"سجلات الاستحقاق في دفتر العمال؛ قد يكون مصروفها مثبتًا فلا يخصم ثانية"},
  wages_paid:{label:"دفعات العاملين",explain:"حركات الدفع من دفتر العامل؛ حركة نقدية وليست مصروفًا إضافيًا"},
 };
 function originsFor(row:Row,metric:MetricKey):Origin[]{
- const cars=row.cars.filter(e=>metric==="provision"?crewBonusEligible(e.car_type):
+ const cars=row.cars.filter(e=>metric==="provision"?registeredCrewWage(e)>0:
   metric==="cash"?carCash(e)>0:metric==="card"?carCard(e)>0:
   metric==="discounts"?Number(e.discount_amount)>0:true);
  const income=(key:MetricKey)=>cars.map(e=>({
   kind:"car" as const,id:e.id,
   amount:key==="cash"?carCash(e):key==="card"?carCard(e):
    key==="discounts"?Number(e.discount_amount):
-   key==="provision"?10:key==="cars"?1:cardTotal(e),
+   key==="provision"?registeredCrewWage(e):key==="cars"?1:cardTotal(e),
   label:e.car_type+" — "+e.service_type,source:e
  }));
- const expenses=(row.expenses.filter(e=>metric!=="salary"||canonicalExpenseType(e.expense_type,e.notes)==="رواتب"))
+ const expenses=(row.expenses.filter(e=>metric!=="salary"||e.recognition_kind==="salary_accrual"||canonicalExpenseType(e.expense_type,e.notes)==="رواتب"))
   .map(e=>({kind:"expense" as const,id:e.id,amount:expenseAmount(e),
    label:canonicalExpenseType(e.expense_type,e.notes),source:e}));
  const bonus=row.bonuses.map(e=>({kind:"bonus" as const,id:e.id,
@@ -115,11 +116,13 @@ function originDetail(origin:Origin):Array<[string,string]>{
   ["السبب",str("reason")],["المرجع",origin.id]
  ];
  return [
-  ["تاريخ الموازنة",str("business_date")],["الكاش المسجل",money(Number(x.recorded_cash))],
-  ["الكاش الفعلي",money(Number(x.actual_cash))],["الكاش المتوقع",money(Number(x.expected_cash??x.recorded_cash))],
-  ["فرق الكاش",money(Number(x.cash_difference))],
-  ["الشبكة المسجلة",money(Number(x.recorded_card))],
-  ["الشبكة الفعلية",money(Number(x.terminal_card))],
+  ["تاريخ الموازنة",str("business_date")],["المحصّل نقدًا",money(Number(x.recorded_cash))],
+  ["النقد المؤكّد عند الاعتماد",money(Number(x.actual_cash))],
+  ["أساس المطابقة",x.expected_cash!=null&&Number(x.expected_cash)!==Number(x.recorded_cash)?"حسبة الصندوق السابقة":"تحصيل السيارات"],
+  ["النقد المتوقع عند الاعتماد",money(Number(x.expected_cash??x.recorded_cash))],
+  ["فرق النقد",money(Number(x.cash_difference))],
+  ["المحصّل عبر الشبكة",money(Number(x.recorded_card))],
+  ["إجمالي جهاز الشبكة",money(Number(x.terminal_card))],
   ["فرق الشبكة",money(Number(x.card_difference))],
   ["سبب الفرق",str("difference_reason")],["مرجع مرفق نقاط البيع",str("report_object_path")],
   ["المرجع",origin.id]
@@ -149,6 +152,9 @@ export function MonthlyReview({period}:{period:string}){
  useEffect(()=>{
   setMetric(null);setSelectedDay(null);setSelectedRecord(null);
  },[period]);
+ function openMetric(key:MetricKey){
+  setMetric(key);setSelectedDay(null);setSelectedRecord(null);
+ }
  useEffect(()=>{
   let cancelled=false;setLoading(true);setError("");
   async function load(){
@@ -217,17 +223,12 @@ export function MonthlyReview({period}:{period:string}){
  const selectedDayTotal=metric?sumOrigins(dayItems,metric):0;
  const signedResult=operatingResult(allMetrics.revenue,allMetrics.expenses);
  const summaryCards:{key:MetricKey;value:string}[]=[
-  {key:"cars",value:String(allMetrics.cars)},
-  {key:"revenue",value:money(allMetrics.revenue)},
-  {key:"cash",value:money(allMetrics.cash)},
-  {key:"card",value:money(allMetrics.card)},
   {key:"expenses",value:money(allMetrics.expenses)},
   {key:"salary",value:money(allMetrics.salary)},
   {key:"wages_due",value:money(allMetrics.wages_due)},
   {key:"wages_paid",value:money(allMetrics.wages_paid)},
   {key:"bonuses",value:money(allMetrics.bonuses)},
   {key:"discounts",value:money(allMetrics.discounts)},
-  {key:"provision",value:money(allMetrics.provision)},
   {key:"cash_diff",value:money(allMetrics.cash_diff)},
   {key:"card_diff",value:money(allMetrics.card_diff)},
   {key:"result",value:signedResult.label+" "+money(signedResult.amount)}
@@ -246,9 +247,12 @@ export function MonthlyReview({period}:{period:string}){
   <h2 className="section-title">مراجعة شهر {period}</h2>
   {loading?<p className="txt-muted">جارٍ تحميل جميع قيود الشهر...</p>:
    error?<p className="txt-danger" role="alert">{error}</p>:<>
+   <CollectionSummary cars={allMetrics.cars} cash={allMetrics.cash} card={allMetrics.card} crew={allMetrics.provision}
+    onCars={()=>openMetric("cars")} onTotal={()=>openMetric("revenue")}
+    onCash={()=>openMetric("cash")} onCard={()=>openMetric("card")} onCrew={()=>openMetric("provision")}/>
    <div className="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="مؤشرات الموازنة الشهرية">
     {summaryCards.map(card=><button type="button" key={card.key}
-     aria-expanded={metric===card.key} onClick={()=>{setMetric(card.key);setSelectedDay(null);setSelectedRecord(null);}}
+     aria-expanded={metric===card.key} onClick={()=>openMetric(card.key)}
      className="metric-card tone-slate text-start w-full" style={{cursor:"pointer",border:metric===card.key?"2px solid var(--primary)":undefined}}>
      <span className="metric-label">{metricInfo[card.key].label}</span>
      <strong className="metric-value">{card.value}</strong>
@@ -262,7 +266,7 @@ export function MonthlyReview({period}:{period:string}){
      <div className="txt-muted">أيام لم تُعتمد</div><strong>{days.filter(d=>d.status!=="approved").length}</strong>
     </div>
    </div>
-   <p className="txt-muted text-xs">{OPERATING_RESULT_NOTE} مخصص الفريق ليس مصروفًا مدفوعًا؛ دفع الرواتب لا يضيف مصروفًا ثانيًا.</p>
+   <p className="txt-muted text-xs">{OPERATING_RESULT_NOTE} يظهر صرف مستحقات الفريق في سجل الدفعات.</p>
    {entries.some(e=>!e.business_date)&&<p className="txt-muted text-sm">
     تظهر العمليات المستوردة بتاريخ occurred_at بتوقيت الرياض؛ لم يُعدّل تاريخها الأصلي.
    </p>}

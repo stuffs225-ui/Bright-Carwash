@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 import {createAdminClient} from "@/lib/supabaseAdmin";
 import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
 import {capabilityHash,validCapability,managerAccess,requestIsSameOrigin,NO_STORE} from "@/lib/carwashCapability";
-import {riyadhDayKey} from "@/lib/carwashCalendarDay";
+import {CREW_PAYROLL_START,riyadhDayKey,vehicleCrewWage} from "@/lib/carwashCalendarDay";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -56,7 +56,7 @@ export async function POST(request:Request){
    const batch=dates.slice(start,start+40);
    for(let from=0;;from+=500){
     const {data,error}=await admin.from("entries")
-     .select("id,business_date,cash_paid,card_paid,car_type")
+     .select("id,business_date,cash_paid,card_paid")
      .is("deleted_at",null).in("business_date",batch)
      .order("id",{ascending:true}).range(from,from+499);
     if(error)return deny(503,"تعذر تلخيص التسجيلات");
@@ -64,7 +64,7 @@ export async function POST(request:Request){
      const day=byDay.get(row.business_date);
      if(!day)continue;
      day.cars++;
-     if(row.car_type==='سيارة صغيرة'||row.car_type==='سيارة كبيرة'||row.car_type==='شاحنة')day.crew+=10;
+     if(day.date>=CREW_PAYROLL_START)day.crew+=vehicleCrewWage(row.cash_paid,row.card_paid);
      day.cash+=cents(row.cash_paid);
      day.card+=cents(row.card_paid);
     }
@@ -88,8 +88,8 @@ export async function POST(request:Request){
   for(const day of days)day.submitted=submitted.has(day.date);
   return NextResponse.json({
    ok:true,days:days.sort((a,b)=>b.date.localeCompare(a.date)),
-   today,crewRatePerCar:10,sharedTeam:true,
-   note:"مخصص جماعي للفريق: 10 ريالات لكل سيارة، وليس توزيعًا تلقائيًا على أسماء العمال."
+   today,crewRatePerCar:10,crewRateAtFifteen:5,sharedTeam:true,
+   note:"مخصص جماعي للفريق: 5 ريالات للسيارة بقيمة 15 ريالًا، و10 ريالات لبقية السيارات."
   },{headers:NO_STORE});
  }catch{return deny(503,"تعذر تحميل ملخص الأيام");}
 }

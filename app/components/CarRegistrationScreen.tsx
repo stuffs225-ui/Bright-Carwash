@@ -1,12 +1,14 @@
 "use client";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,listWorkerRecords,deleteWorkerRecord,storeWorkerDraft,loadWorkerDraft,deleteWorkerDraft,type WorkerSubmission,type WorkerDraft} from "@/lib/workerOfflineQueue";
+import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,storeWorkerDraft,loadWorkerDraft,deleteWorkerDraft,type WorkerSubmission,type WorkerDraft} from "@/lib/workerOfflineQueue";
 import {normalizeSaudiMobile} from "@/lib/phone";
 import {supabase} from "@/lib/supabaseClient";
 import {RECENT_SERVICE_STORAGE_KEY,parseRecentByCar,recommendedForCar,recentPresetForCar,type RecentByCar}
  from "@/lib/carwashQuickService";
+import {CrewPayroll} from "@/app/components/CrewPayroll";
 import {WorkerDailySummary} from "@/app/components/WorkerDailySummary";
+import {BulkCarRegistration,bulkRegistrationLabel} from "./BulkCarRegistration";
 import {ReadyCarsPanel} from "./ReadyCarsPanel";
 import {workerText,workerCarName,workerServiceName,workerAddonName,workerMessage,workerMoney,readWorkerLocale,persistWorkerLocale,workerDirection,type WorkerLocale,type WorkerKey} from "@/lib/workerI18n";
 
@@ -17,7 +19,9 @@ type Catalog={label:string;presets:Preset[];addons:Addon[];
 const sar=(value:number)=>new Intl.NumberFormat("ar-SA-u-nu-latn",{maximumFractionDigits:2,minimumFractionDigits:2}).format(value)+" ر.س";
 const rounded=(n:number)=>Math.round(n*100)/100;
 
-export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:{token?:string;manager?:boolean;managerUserId?:string}){
+export function CarRegistrationScreen({token="",manager=false,managerUserId="",active=true,onReady,onOpenDay}:{
+ token?:string;manager?:boolean;managerUserId?:string;active?:boolean;onReady?:()=>void;onOpenDay?:(day:string)=>void
+}){
  // Stable per-manager namespace, not an authorization credential.
  // Outbox records are encrypted using a random non-extractable device key.
  const outboxKey=manager
@@ -48,6 +52,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
  }
  const [invalid,setInvalid]=useState("");
  const [busy,setBusy]=useState(false);
+ const [bulk,setBulk]=useState(false);
  const [loading,setLoading]=useState(true);
  const [draftReady,setDraftReady]=useState(false);
  const [presetId,setPresetId]=useState("");
@@ -57,6 +62,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
   try{setRecentByCar(parseRecentByCar(localStorage.getItem(RECENT_SERVICE_STORAGE_KEY)));}
   catch{setRecentByCar({});}
  },[]);
+ const [showServiceChoices,setShowServiceChoices]=useState(false);
  const [showMoreServices,setShowMoreServices]=useState(false);
  const [manualMode,setManualMode]=useState(false);
  const [manualService,setManualService]=useState("");
@@ -79,7 +85,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
  const skipRestoredPayment=useRef(false);
  // Keep the same idempotency key if online direct submission has an uncertain outcome.
  const directPending=useRef<WorkerSubmission|null>(null);
+ const [view,setView]=useState<"register"|"payroll">("register");
  const safeToken=manager||/^[a-f0-9]{64}$/.test(token);
+ useEffect(()=>{if(!loading&&(draftReady||invalid))onReady?.();},[draftReady,invalid,loading,onReady]);
 
  useEffect(()=>{
   let cancelled=false;
@@ -102,7 +110,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
      if(info.presets?.length){
       let lastPayment:string|null=null;
       try{lastPayment=localStorage.getItem("carwash_last_payment_v1");}catch{}
-      setPresetId("");setCarType("");
+      setPresetId("");setCarType("");setShowServiceChoices(false);
       if(lastPayment==="cash"||lastPayment==="card"||lastPayment==="mixed")setMethod(lastPayment);
      }
      if(outboxKey)void storeWorkerCatalog(outboxKey,info).catch(()=>setError("التخزين الآمن غير متاح على هذا الجهاز؛ يلزم الإنترنت عند التسجيل."));
@@ -194,6 +202,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
     }
     const manualAllowed=manager||catalog.manualServiceEnabled!==false;
     setManualMode(Boolean(draft.manualMode&&manualAllowed));
+    setShowServiceChoices(draft.showServiceChoices??Boolean(draft.manualMode));
     setManualService(String(draft.manualService||"").slice(0,80));
     setManualPrice(String(draft.manualPrice||"").slice(0,20));
     setPriceReason(String(draft.priceReason||"").slice(0,300));
@@ -215,13 +224,13 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
   if(!catalog||!draftReady||busy||!outboxKey)return;
   const meaningful=Boolean(carType||presetId||customerPhone.trim()||notes.trim()||manualMode||
    selectedAddons.length||method==="mixed");
-  const draft:WorkerDraft={presetId,carType,manualMode,manualService,manualPrice,
+  const draft:WorkerDraft={presetId,carType,showServiceChoices,manualMode,manualService,manualPrice,
    priceReason,selectedAddons,method,discount:"0",showDiscount:false,cash,card,customerPhone,notes};
   const timer=window.setTimeout(()=>{
    void (meaningful?storeWorkerDraft(outboxKey,draft):deleteWorkerDraft(outboxKey)).catch(()=>{});
   },350);
   return()=>window.clearTimeout(timer);
- },[catalog,draftReady,busy,outboxKey,presetId,carType,manualMode,manualService,
+ },[catalog,draftReady,busy,outboxKey,presetId,carType,showServiceChoices,manualMode,manualService,
   manualPrice,priceReason,selectedAddons,method,cash,card,customerPhone,notes]);
 
  const preset=catalog?.presets.find(p=>p.id===presetId);
@@ -229,11 +238,15 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
  const otherCarTypes=Array.from(new Set((catalog?.presets||[]).map(p=>p.car_type)))
   .filter(name=>!carChoices.some(c=>c.name===name));
  const filteredPresets=recommendedForCar(catalog?.presets||[],carType,recentByCar);
+ const quickPresets=carChoices.flatMap(({name})=>
+  recommendedForCar(catalog?.presets||[],name,recentByCar).slice(0,1));
  const serviceSuggestions=Array.from(new Set((catalog?.presets||[]).map(p=>p.service_type)));
- function chooseCarType(name:string){
+ function chooseCarType(name:string,chosenPreset?:string){
+  setShowServiceChoices(chosenPreset===undefined);
+  if(chosenPreset===undefined&&name===carType)return;
   const last=catalog?.fastRecentEnabled===false?null:
    recentPresetForCar(catalog?.presets||[],name,recentByCar);
-  setCarType(name);setPresetId(last?.id||"");
+  setCarType(name);setPresetId(chosenPreset??last?.id??"");
   setManualMode(false);setShowMoreServices(false);
   setManualPrice("");setManualService("");setPriceReason("");setSelectedAddons([]);
  }
@@ -326,7 +339,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
     rememberServiceChoice();
     await deleteWorkerDraft(outboxKey).catch(()=>{});
     setNotes("");setSelectedAddons([]);
-    setManualMode(false);setPriceReason("");setCarType("");setPresetId("");
+    setManualMode(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
     setManualService("");setManualPrice("");setCustomerPhone("");
     setStatus("تم تسجيل السيارة بنجاح.");
     setSummaryVersion(v=>v+1);
@@ -339,7 +352,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
    await deleteWorkerDraft(outboxKey).catch(()=>{});
    setStatus("العملية محفوظة على هذا الجهاز؛ ستُرسل عند توفر الإنترنت.");
    setNotes("");setSelectedAddons([]);
-   setManualMode(false);setPriceReason("");setCarType("");setPresetId("");
+   setManualMode(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
    setManualService("");setManualPrice("");setCustomerPhone("");
    if(navigator.onLine)void replay();
    window.scrollTo({top:0,behavior:"smooth"});
@@ -360,18 +373,47 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
     </button>)}
    </div>}
   </header>
+  {!manager&&safeToken&&!invalid&&!loading&&<nav className="carwash-inner-tabs" aria-label={tt("reg.title")}>
+   <button type="button" className={view==="register"?"active":""} aria-current={view==="register"?"page":undefined}
+    onClick={()=>setView("register")}>{tt("reg.title")}</button>
+   <button type="button" className={view==="payroll"?"active":""} aria-current={view==="payroll"?"page":undefined}
+    onClick={()=>setView("payroll")}>{tt("payroll.title")}</button>
+  </nav>}
+  {!manager&&view==="payroll"&&safeToken&&!invalid&&<CrewPayroll token={token} locale={locale} refreshKey={summaryVersion}/>}
+  <div hidden={view==="payroll"&&!invalid} className="space-y-4">
   {queued>0&&<section className="card space-y-2" role="status">
     <p className="font-bold">{tt("reg.pending",{n:queued})}</p>
 
     <button type="button" className="btn-secondary w-full" disabled={syncing||!navigator.onLine} onClick={()=>void replay()}>{syncing?tt("reg.syncing"):tt("reg.retry")}</button>
    </section>}
+  {!loading&&!invalid&&catalog&&<button type="button" className="btn-secondary"
+   aria-pressed={bulk} disabled={busy} onClick={()=>setBulk(value=>!value)}>{bulkRegistrationLabel(locale,bulk)}</button>}
   {loading?<section className="card text-center">{tt("reg.loading")}</section>:
    invalid?<section className="card"><p className="txt-danger">{workerMessage(locale,invalid,"error.invalidLink")}</p>
     <p className="txt-muted text-sm mt-2">{tt("reg.invalid")}</p></section>:
-  <form onSubmit={submit} noValidate={!manager} className="card space-y-4">
+  bulk&&catalog?<BulkCarRegistration presets={catalog.presets} locale={locale} format={money} save={async payloads=>{
+   setBusy(true);
+   try{
+    await queueWorkerRecords(outboxKey,payloads);
+    setQueued(count=>count+payloads.length);
+    if(navigator.onLine)void replay();
+   }finally{setBusy(false);}
+  }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4">
    {!draftReady&&<p role="status">{tt("reg.draft")}</p>}
    {status&&<p className="rounded-lg p-3 text-sm" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
+   {quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
+    <h2 className="form-label">{tt("reg.quickServices")}</h2>
+    <div className="grid grid-cols-2 gap-2">
+     {quickPresets.map(item=><button type="button" key={item.id}
+      className={presetId===item.id&&!manualMode?"btn-primary text-start":"btn-secondary text-start"}
+      aria-pressed={presetId===item.id&&!manualMode}
+      onClick={()=>chooseCarType(item.car_type,item.id)}>
+      <span className="block text-sm">{workerCarName(locale,item.car_type)} · {workerServiceName(locale,item.service_type)}</span>
+      <strong dir="ltr">{money(Number(item.amount))}</strong>
+     </button>)}
+    </div>
+   </div>}
    <div className="space-y-3">
     <h2 className="form-label">{tt("reg.vehicle")}</h2>
     <div className="grid grid-cols-3 gap-2" data-testid="car-type-choices">
@@ -391,7 +433,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
      </div>
     </details>}
    </div>
-   {carType&&<div className="space-y-3" data-testid="service-choices">
+   {carType&&showServiceChoices&&<div className="space-y-3" data-testid="service-choices">
     <h2 className="form-label">{tt("reg.wash")}</h2>
     {filteredPresets.length>0?<div className="grid grid-cols-2 gap-2">
      {filteredPresets.slice(0,showMoreServices?100:6).map(p=><button type="button" key={p.id}
@@ -431,20 +473,24 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
      </label>
     </div>}
    </div>}
-   {(catalog?.addons.length||0)>0&&<div className="space-y-2">
-    <p className="form-label">{tt("reg.addons")}</p>
+   {(preset||manualMode)&&(catalog?.addons.length||0)>0&&<details className="border rounded-lg p-3">
+    <summary className="cursor-pointer font-semibold">{tt("reg.addons")}
+     {selectedAddons.length>0&&<span className="ms-2 txt-muted">({selectedAddons.length})</span>}
+    </summary>
+    <div className="space-y-2 pt-3">
     {catalog?.addons.map(a=><label key={a.id} className="flex items-center justify-between gap-2 p-3 border rounded-lg">
      <span><input type="checkbox" checked={selectedAddons.includes(a.id)}
       onChange={e=>setSelectedAddons(v=>e.target.checked?[...v,a.id]:v.filter(z=>z!==a.id))}/> {workerAddonName(locale,a.name)}</span>
      <span>{money(Number(a.price))}</span>
     </label>)}
-   </div>}
+   </div></details>}
 
    {useException&&<details className="border rounded-lg p-3">
     <summary className="cursor-pointer text-sm">{tt("reg.reason")}</summary>
     <input type="text" className="w-full mt-2" maxLength={300} required value={!manager&&["تعديل السعر يدويًا","تسعير يدوي للخدمة"].includes(priceReason)?tt("reg.manual"):priceReason}
      onChange={e=>setPriceReason(e.target.value)} placeholder={tt("reg.reasonHint")}/>
    </details>}
+   {(preset||manualMode)&&<>
    <div className="space-y-2">
     <p className="form-label">{tt("reg.payment")}</p>
     <div className="grid grid-cols-3 gap-2">
@@ -472,6 +518,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
     {(totalAddons+manualExtras)>0&&<div className="flex justify-between gap-2 text-sm"><span>{tt("reg.extras")}</span><strong>{money(totalAddons+manualExtras)}</strong></div>}
     <div className="flex justify-between gap-2 border-t pt-2 mt-2"><span className="font-bold">{tt("reg.total")}</span><strong className="text-xl">{money(Math.max(0,price))}</strong></div>
    </div>
+   </>}
    <details className="border rounded-lg p-3">
     <summary className="cursor-pointer font-semibold">{tt("reg.info")}</summary>
     <div className="space-y-3 pt-3">
@@ -491,8 +538,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId=""}:
    </button>
 
   </form>}
-  {safeToken&&!invalid&&<ReadyCarsPanel token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}
-  {safeToken&&!invalid&&<WorkerDailySummary token={manager?undefined:token}
-   manager={manager} locale={locale} refreshKey={summaryVersion} queued={queued}/>}
+  {safeToken&&!invalid&&<ReadyCarsPanel active={active} token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}
+  {safeToken&&!invalid&&<WorkerDailySummary active={active} token={manager?undefined:token}
+   manager={manager} locale={locale} refreshKey={summaryVersion} queued={queued} onOpenDay={onOpenDay}/>}
+  </div>
  </main>;
 }

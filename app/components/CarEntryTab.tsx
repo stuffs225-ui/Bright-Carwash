@@ -22,7 +22,7 @@ import { DEFAULT_SETTINGS, loadSettings, type AppSettings } from "@/lib/settings
 import { loadPresets, suggestionsFor } from "@/lib/presets";
 import { BREAKEVEN_WINDOW_DAYS, computeBreakEven, type BreakEven } from "@/lib/breakeven";
 import { getLang, setLang as persistLang, t, type Lang } from "@/lib/i18n";
-import { crewProvisionForRegisteredCar } from "@/lib/carwashCompensation";
+import { crewProvisionForCarCount } from "@/lib/carwashCompensation";
 import { isApprovedStaffPrice, selectedAddonsTotal, type CatalogAddon } from "@/lib/priceGovernance";
 import { workerShiftSummary } from "@/lib/workerShiftSummary";
 import { queueLength } from "@/lib/offlineQueue";
@@ -366,10 +366,7 @@ export function CarEntryTab({ ownerView = true }: { ownerView?: boolean }) {
     [todayEntriesWithPending,activeShiftId]
   );
 
-  const crewProvision = useMemo(() => {
-    const byId=new Map([...shiftEntries,...pendingEntries].filter(e=>e.shift_id===activeShiftId).map(e=>[e.id,e]));
-    return [...byId.values()].reduce((sum,e)=>sum+crewProvisionForRegisteredCar(e),0);
-  }, [shiftEntries,pendingEntries,activeShiftId]);
+  const crewProvision = useMemo(() => crewProvisionForCarCount(shiftCarCount), [shiftCarCount]);
 
   const monthlyByDay = useMemo(() => {
     const map = new Map<string, { cars: number; cash: number; card: number; total: number }>();
@@ -950,15 +947,15 @@ export function CarEntryTab({ ownerView = true }: { ownerView?: boolean }) {
           <div className="grid grid-cols-2 gap-3">
             <MetricCard label="سيارات الوردية" value={workerSummary.cars} tone="blue"
               onClick={()=>{setDetailFilter("all");setShowTodayModal(true);}} hint="تفاصيل كل سيارة" />
-            <MetricCard label="استحقاق الفريق (تقديري)" value={formatCurrency(workerSummary.collectiveTens)} tone="emerald"
-              onClick={()=>setShowCrewModal(true)} hint="5 ريالات للسيارة بقيمة 15، و10 للبقية من 3 ديسمبر" />
+            <MetricCard label="مجموع العشرات للفريق" value={formatCurrency(workerSummary.collectiveTens)} tone="emerald"
+              onClick={()=>setShowCrewModal(true)} hint="10 ريالات لكل سيارة للفريق كاملًا" />
           </div>
         )}
         <p className="txt-muted text-sm mt-3">المستحق جماعي لجميع العمال؛ مكافأة ريالين القديمة مجمّدة. لا يحدد الحساب المشترك مستحق كل عامل منفردًا.</p>
         {ownerView && (
           <div className="mt-3">
             <MetricCard label="مخصص عمال الوردية المفتوحة" value={formatCurrency(crewProvision)} tone="emerald"
-              onClick={()=>setShowCrewModal(true)} hint="احتساب تقديري حسب قيمة السيارة وتاريخها" />
+              onClick={()=>setShowCrewModal(true)} hint="تفاصيل السيارات ومخصص 10 ريالات عن كل واحدة" />
           </div>
         )}
       </section>
@@ -1055,8 +1052,8 @@ export function CarEntryTab({ ownerView = true }: { ownerView?: boolean }) {
       )}
 
       {showCrewModal && (
-        <Modal title="تفاصيل استحقاق الفريق للوردية (تقديري)" onClose={()=>setShowCrewModal(false)}>
-          <p className="txt-muted text-sm mb-3">الأساس: {ownerView?shiftCarCount:workerSummary.cars} سيارة، استحقاق الفريق التقديري = {formatCurrency(ownerView?crewProvision:workerSummary.collectiveTens)} لجميع العمال، وليس لكل عامل.</p>
+        <Modal title="تفاصيل مخصص عشرات العمال للوردية" onClose={()=>setShowCrewModal(false)}>
+          <p className="txt-muted text-sm mb-3">الأساس: {ownerView?shiftCarCount:workerSummary.cars} سيارة × 10 ريالات = {formatCurrency(ownerView?crewProvision:workerSummary.collectiveTens)} لجميع العمال، وليس لكل عامل.</p>
           <div className="space-y-2">
             {todayEntriesWithPending.length===0
               ? <p className="txt-muted">لا توجد سيارات مسجلة في الوردية الحالية.</p>
@@ -1065,7 +1062,7 @@ export function CarEntryTab({ ownerView = true }: { ownerView?: boolean }) {
                   onClick={()=>setSelectedEntry(entry)}>
                   <span>#{index+1} · {entry.car_type} · {entry.service_type}
                     {entry.pending?" · بانتظار المزامنة":""}</span>
-                  <strong>{formatCurrency(crewProvisionForRegisteredCar(entry))}</strong>
+                  <strong>10 ر.س</strong>
                 </button>
               ))}
           </div>
@@ -1084,7 +1081,7 @@ export function CarEntryTab({ ownerView = true }: { ownerView?: boolean }) {
               <div><p className="txt-muted text-sm">الشبكة</p><strong>{formatCurrency(selectedEntry.card_paid)}</strong></div>
               <div><p className="txt-muted text-sm">خصم</p><strong>{formatCurrency(selectedEntry.discount_amount||0)}</strong></div>
               <div><p className="txt-muted text-sm">المحصل فعليًا</p><strong>{formatCurrency(selectedEntry.gross)}</strong></div>
-              <div><p className="txt-muted text-sm">مخصص العمال الجماعي</p><strong>{formatCurrency(crewProvisionForRegisteredCar(selectedEntry))}</strong></div>
+              <div><p className="txt-muted text-sm">مخصص العمال الجماعي</p><strong>10.00 ر.س</strong></div>
               <div><p className="txt-muted text-sm">رسالة الجاهزية</p><strong>{selectedEntry.ready_at?"الجاهزية مسجلة":"لم تسجل الجاهزية"}</strong></div>
             </div>
             {selectedEntry.notes && <div className="border-t pt-2"><p className="txt-muted text-sm">الملاحظات</p><p>{selectedEntry.notes}</p></div>}

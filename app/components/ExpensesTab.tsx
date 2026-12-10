@@ -1,11 +1,12 @@
 "use client";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {fetchAllRows} from "@/lib/fetchAll";
 import {AR_GREGORIAN_LOCALE,formatCurrency} from "@/lib/business";
 import {showToast} from "@/lib/toast";
 import type {Expense} from "@/lib/types";
 import {canonicalExpenseType,EXPENSE_QUICK_CHOICES} from "@/lib/expenseCategories";
+import {materialPurchaseInsights,quickMaterialId} from "@/lib/materialPurchaseInsights";
 import {ArabicDateField} from "./ArabicDateField";
 import {enqueue} from "@/lib/offlineQueue";
 import {isNetworkError} from "@/lib/offlineSync";
@@ -16,6 +17,10 @@ const isWage=(type:string)=>/راتب|رواتب/.test(type);
 const expenseDay=(timestamp:string)=>new Date(timestamp).toLocaleDateString("en-GB",{timeZone:"Asia/Riyadh"});
 const monthKey=(stamp:string)=>riyadhDayKey(new Date(stamp)).slice(0,7);
 type PaySource="cash"|"network"|"bank"|"other";
+const TEMPLATE_KEY="carwash_expense_supplier_templates_v1";
+type SupplierTemplate={supplier:string;category:string};
+const RECEIPT_BUCKET="carwash-pos-evidence";
+const receiptExtensions:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
 const SOURCE_LABELS:{value:PaySource;label:string}[]=[
  {value:"cash",label:"كاش"},
  {value:"network",label:"شبكة"},
@@ -29,9 +34,36 @@ export function ExpensesTab(){
  const [selectedMonth,setSelectedMonth]=useState("");
  const [expenseType,setExpenseType]=useState("");
  const [amount,setAmount]=useState("");
+ const [autoMaterial,setAutoMaterial]=useState<ReturnType<typeof quickMaterialId>>();
  const [notes,setNotes]=useState("");
  const [expenseDate,setExpenseDate]=useState(riyadhDate);
- const [paymentSource,setPaymentSource]=useState<PaySource>("cash");
+ const [paymentSource,setPaymentSource]=useState<PaySource|"">("cash");
+ const [supplier,setSupplier]=useState("");
+ const [templates,setTemplates]=useState<SupplierTemplate[]>([]);
+ const [receipt,setReceipt]=useState<File|null>(null);
+ const receiptInput=useRef<HTMLInputElement>(null);
+ const uploadedReceipt=useRef<{file:File;path:string}|null>(null);
+ useEffect(()=>{
+  try{
+   const saved:unknown=JSON.parse(localStorage.getItem(TEMPLATE_KEY)||"[]");
+   if(Array.isArray(saved))setTemplates(saved.filter(row=>row&&typeof row.supplier==="string"
+    &&typeof row.category==="string").slice(0,12));
+  }catch{}
+ },[]);
+ function rememberTemplates(next:SupplierTemplate[]){
+  try{localStorage.setItem(TEMPLATE_KEY,JSON.stringify(next));setTemplates(next);}
+  catch{showToast("تعذر حفظ القالب على هذا الجهاز.","error");}
+ }
+ function saveSupplierTemplate(){
+  const name=supplier.trim();
+  if(!name||!expenseType||isWage(expenseType))return;
+  rememberTemplates([{supplier:name,category:expenseType},
+   ...templates.filter(t=>t.supplier!==name||t.category!==expenseType)].slice(0,12));
+ }
+ function selectSupplierTemplate(template:SupplierTemplate){
+  setExpenseType(template.category);setSupplier(template.supplier);
+  setAmount("");setAutoMaterial(undefined);setPaymentSource("");setNotes("");setCustomLabel("");setShowOtherType(false);
+ }
  const [customLabel,setCustomLabel]=useState("");
  const [showOtherType,setShowOtherType]=useState(false);
  const [submitting,setSubmitting]=useState(false);
@@ -81,25 +113,31 @@ export function ExpensesTab(){
  const records=(current?.entries||[]).filter(e=>
   !search.trim()||[e.expense_type,e.notes||"",String(e.amount)]
    .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+ const insights=useMemo(()=>materialPurchaseInsights(expenses,expenseDate),[expenses,expenseDate]);
+ const suggested=autoMaterial?insights.find(item=>item.id===autoMaterial)?.suggestedPrice:null;
+ useEffect(()=>{
+  if(autoMaterial)setAmount(suggested==null?"":String(suggested));
+ },[autoMaterial,suggested]);
  const selectedQuick=EXPENSE_QUICK_CHOICES.find(q=>q.category===expenseType&&q.note===notes);
  function selectQuick(choice:typeof EXPENSE_QUICK_CHOICES[number]){
   setExpenseType(choice.category);
   setNotes(choice.note);
   setCustomLabel("");
   setShowOtherType(false);
-  const last=expenses.find(e=>
-   (e.expense_type===choice.category||
-    canonicalExpenseType(e.expense_type)===canonicalExpenseType(choice.category))&&
-   (!choice.note||String(e.notes||"").includes(choice.note)));
-  setAmount(last?String(last.amount):"");
+  const material=quickMaterialId(choice.note);
+  const suggestion=material?insights.find(item=>item.id===material)?.suggestedPrice:null;
+  setAutoMaterial(material);setSupplier("");setAmount(suggestion==null?"":String(suggestion));setPaymentSource("");
  }
  function resetForm(){
-  setExpenseType("");setAmount("");setNotes("");setCustomLabel("");
+  setExpenseType("");setAmount("");setAutoMaterial(undefined);setNotes("");setCustomLabel("");
   setExpenseDate(riyadhDate());setPaymentSource("cash");setShowOtherType(false);
+  setSupplier("");setReceipt(null);uploadedReceipt.current=null;
+  if(receiptInput.current)receiptInput.current.value="";
  }
  async function submit(e:React.FormEvent){
   e.preventDefault();
   const value=Number(amount);
+  if(!paymentSource){showToast("اختر طريقة دفع المصروف.","warning");return;}
   if(!expenseType){showToast("اختر المصروف.","warning");return;}
   if(isWage(expenseType)){
    showToast("الرواتب والدفعات من صفحة العمال والرواتب لمنع التكرار.","warning");return;
@@ -110,13 +148,13 @@ export function ExpensesTab(){
   if(lateExpenseMonth(expenseDate)&&notes.trim().length<5){
    showToast("لمصروف شهر سابق، اكتب السبب في تفاصيل المصروف.","warning");return;
   }
-  if(canonicalExpenseType(expenseType)==="مصروفات أخرى"&&!customLabel.trim()&&!notes.trim()){
+  if(canonicalExpenseType(expenseType)==="مصروفات أخرى"&&!customLabel.trim()&&!notes.trim()&&!supplier.trim()){
    showToast("اكتب وصف المصروف.","warning");return;
   }
   const fullNotes=canonicalExpenseType(expenseType)==="مصروفات أخرى"&&customLabel.trim()
    ?customLabel.trim()+(notes.trim()?" — "+notes.trim():""):notes.trim();
   const payload={
-   expense_type:expenseType,amount:value,notes:fullNotes||null,
+   expense_type:expenseType,amount:value,notes:[supplier.trim(),fullNotes].filter(Boolean).join(" — ")||null,
    occurred_at:expenseEffectiveTimestamp(expenseDate),
    client_recorded_at:new Date().toISOString(),
    salary_worker_id:null,salary_payment_source:null,
@@ -125,15 +163,29 @@ export function ExpensesTab(){
   };
   setSubmitting(true);
   try{
+   let receiptPath=uploadedReceipt.current?.file===receipt?uploadedReceipt.current.path:null;
+   if(receipt&&!receiptPath){
+    if(!navigator.onLine){showToast("اتصل بالإنترنت لرفع صورة الإيصال.","warning");return;}
+    const extension=receiptExtensions[receipt.type];
+    if(!extension||!receipt.size||receipt.size>4*1024*1024){
+     showToast("اختر صورة JPEG أو PNG أو WebP حتى ٤ ميغابايت.","warning");return;
+    }
+    const path="expense/"+crypto.randomUUID()+"."+extension;
+    const {error}=await supabase.storage.from(RECEIPT_BUCKET).upload(path,receipt,{contentType:receipt.type});
+    if(error){showToast("تعذر رفع صورة الإيصال.","error");return;}
+    uploadedReceipt.current={file:receipt,path};
+    receiptPath=path;
+   }
+   const row=receiptPath?{...payload,receipt_path:receiptPath}:payload;
    if(!navigator.onLine){
-    enqueue("expenses",payload);
+    enqueue("expenses",row);
     showToast("حُفظ المصروف على الجهاز؛ سيُزامن تلقائيًا عند عودة الإنترنت.","warning");
     resetForm();return;
    }
-   const {error}=await supabase.from("expenses").insert(payload);
+   const {error}=await supabase.from("expenses").insert(row);
    if(error){
     if(isNetworkError(error)){
-     enqueue("expenses",payload);
+     enqueue("expenses",row);
      showToast("حُفظ المصروف على الجهاز وسيُزامن عند عودة الإنترنت.","warning");
      resetForm();return;
     }
@@ -143,7 +195,6 @@ export function ExpensesTab(){
    setSelectedMonth(expenseDate.slice(0,7));
    resetForm();
    window.dispatchEvent(new Event("carwash:data-changed"));
-   void loadExpenses();
   }finally{setSubmitting(false);}
  }
  async function removeExpense(exp:Expense){
@@ -183,12 +234,23 @@ export function ExpensesTab(){
        onClick={()=>selectQuick(q)}>{q.name}</button>)}
      </div>
     </div>
+    {templates.length>0&&<div className="space-y-2">
+     <p className="form-label">قوالب الموردين على هذا الجهاز</p>
+     <div className="flex flex-wrap gap-2">
+      {templates.map(t=><div key={JSON.stringify(t)} className="flex items-center gap-1">
+       <button type="button" className="btn-secondary text-sm" onClick={()=>selectSupplierTemplate(t)}>
+        {t.supplier} · {canonicalExpenseType(t.category)}</button>
+       <button type="button" className="btn-secondary px-2" aria-label={"إزالة قالب "+t.supplier}
+        onClick={()=>rememberTemplates(templates.filter(item=>item!==t))}>×</button>
+      </div>)}
+     </div>
+    </div>}
     <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
      <summary className="font-semibold cursor-pointer">فئة أخرى من القائمة</summary>
      <label className="form-label mt-3">الفئة
       <select value={expenseType} onChange={e=>{
-       setExpenseType(e.target.value);setNotes("");setCustomLabel("");
-       setAmount("");setShowOtherType(true);
+       setExpenseType(e.target.value);setNotes("");setCustomLabel("");setSupplier("");setPaymentSource("");
+       setAmount("");setAutoMaterial(undefined);setShowOtherType(true);
       }}>
        <option value="">اختر فئة</option>
        {expenseTypes.filter(x=>!isWage(x.name)).map(x=>
@@ -203,10 +265,29 @@ export function ExpensesTab(){
      </label>}
     <label className="form-label">المبلغ (ر.س)
      <input type="number" inputMode="decimal" min=".01" step=".01" placeholder="0.00"
-      required value={amount} onChange={e=>setAmount(e.target.value)}/>
+      required value={amount} onChange={e=>{setAutoMaterial(undefined);setAmount(e.target.value);}}/>
+     {suggested!=null&&<span className="txt-muted text-xs">سعر مقترح من مشتريات سابقة · قابل للتعديل</span>}
     </label>
+      <label className="form-label">طريقة دفع المصروف
+       <select value={paymentSource} onChange={e=>setPaymentSource(e.target.value as PaySource|"")}>
+        <option value="">اختر طريقة الدفع</option>
+        {SOURCE_LABELS.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
+       </select>
+      </label>
     <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
-     <summary className="font-semibold cursor-pointer">التاريخ والدفع والملاحظات</summary>
+     <summary className="font-semibold cursor-pointer">المورد وصورة الإيصال</summary>
+     <label className="form-label mt-3">اسم المورد (اختياري)
+      <input value={supplier} maxLength={100} onChange={e=>setSupplier(e.target.value)}/>
+     </label>
+     <button type="button" className="btn-secondary" disabled={!supplier.trim()||!expenseType||isWage(expenseType)}
+      onClick={saveSupplierTemplate}>حفظ قالب المورد</button>
+     <label className="form-label mt-3">صورة الإيصال (اختيارية)
+      <input ref={receiptInput} type="file" accept="image/jpeg,image/png,image/webp"
+       onChange={e=>{uploadedReceipt.current=null;setReceipt(e.currentTarget.files?.[0]||null);}}/>
+     </label>
+    </details>
+    <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
+     <summary className="font-semibold cursor-pointer">التاريخ والملاحظات</summary>
      <div className="space-y-3 mt-3">
       <label className="form-label">تاريخ المصروف
        <ArabicDateField value={expenseDate} onChange={setExpenseDate}
@@ -215,11 +296,6 @@ export function ExpensesTab(){
       {lateExpenseMonth(expenseDate)&&<p className="txt-warning text-sm">
        هذا المصروف يخص شهرًا سابقًا؛ اكتب السبب أدناه.
       </p>}
-      <label className="form-label">طريقة دفع المصروف
-       <select value={paymentSource} onChange={e=>setPaymentSource(e.target.value as PaySource)}>
-        {SOURCE_LABELS.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}
-       </select>
-      </label>
       <label className="form-label">ملاحظات
        <input value={notes} maxLength={500} onChange={e=>setNotes(e.target.value)}
         placeholder="اختياري"/>
@@ -290,12 +366,21 @@ function ExpenseItem({expense,types,editing,onEdit,onCancel,onSave,onDelete}:{
  const [amount,setAmount]=useState(String(expense.amount));
  const [notes,setNotes]=useState(expense.notes||"");
  const locked=!!expense.crew_business_date||!!expense.salary_worker_id;
+ const [receiptUrl,setReceiptUrl]=useState("");
+ async function viewReceipt(){
+  if(!expense.receipt_path)return;
+  const {data,error}=await supabase.storage.from(RECEIPT_BUCKET).createSignedUrl(expense.receipt_path,120);
+  if(error||!data?.signedUrl){showToast("تعذر عرض الإيصال.","error");return;}
+  setReceiptUrl(data.signedUrl);
+ }
  return <div className="border-b pb-3 space-y-2" style={{borderColor:"var(--border)"}}>
   {!editing?<div className="flex justify-between items-start gap-3">
    <div className="min-w-0">
     <strong className="block">{canonicalExpenseType(expense.expense_type,expense.notes)}</strong>
     <p className="txt-muted text-xs">{expenseDay(expense.occurred_at)}</p>
     {expense.notes&&<p className="txt-muted text-sm break-words">{expense.notes}</p>}
+    {expense.receipt_path&&<button type="button" className="link-inline text-sm" onClick={()=>void viewReceipt()}>عرض الإيصال</button>}
+    {receiptUrl&&<img src={receiptUrl} alt="إيصال المصروف" className="mt-2 max-h-52 rounded" referrerPolicy="no-referrer"/>}
    </div>
    <div className="text-end shrink-0">
     <strong className="txt-expense block" dir="ltr">{formatCurrency(expense.amount)}</strong>

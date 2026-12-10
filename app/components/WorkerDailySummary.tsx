@@ -3,15 +3,15 @@ import {useCallback,useEffect,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {WorkerDayReport} from "./WorkerDayReport";
 import {dayIsFinished} from "@/lib/carwashCalendarDay";
-import {workerText,workerMessage,workerDate,workerDirection,workerMoney,type WorkerLocale} from "@/lib/workerI18n";
+import {workerText,workerMessage,workerDate,workerDirection,type WorkerLocale} from "@/lib/workerI18n";
+
+import {CollectionSummary} from "./CollectionSummary";
 
 type OpenDay={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean};
-type Props={token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;queued?:number};
-const sar=(n:number)=>new Intl.NumberFormat("ar-SA-u-nu-latn",{maximumFractionDigits:2}).format(n)+" ر.س";
+type Props={token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;queued?:number;active?:boolean;onOpenDay?:(day:string)=>void};
 const dateLabel=(date:string,locale:WorkerLocale)=>workerDate(date,locale);
-export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0,queued=0}:Props){
+export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0,queued=0,active=true,onOpenDay}:Props){
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
- const money=(value:number)=>manager?sar(value):workerMoney(value);
  const [days,setDays]=useState<OpenDay[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
@@ -33,16 +33,24 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
   }catch(e){setError(e instanceof Error?e.message:"تعذر تحديث الملخص");}
   finally{setLoading(false);}
  },[token,manager]);
+ useEffect(()=>{void refresh();},[refresh,refreshKey]);
  useEffect(()=>{
-  void refresh();
+  const onDelivery=()=>{void refresh();};
+  window.addEventListener("carwash:delivery-saved",onDelivery);
+  window.addEventListener("carwash:data-changed",onDelivery);
+  return()=>{window.removeEventListener("carwash:delivery-saved",onDelivery);
+   window.removeEventListener("carwash:data-changed",onDelivery);};
+ },[refresh]);
+ useEffect(()=>{
+  if(!active)return;
   const periodic=window.setInterval(()=>{if(!document.hidden&&navigator.onLine)void refresh();},20000);
-  const focus=()=>{if(navigator.onLine)void refresh();};
+  const focus=()=>{if(!document.hidden&&navigator.onLine)void refresh();};
   document.addEventListener("visibilitychange",focus);
   window.addEventListener("online",focus);
   return()=>{window.clearInterval(periodic);
    document.removeEventListener("visibilitychange",focus);
    window.removeEventListener("online",focus);};
- },[refresh,refreshKey]);
+ },[active,refresh]);
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale}>
   <div className="flex flex-wrap justify-between items-center gap-2">
    <h2 className="section-title mb-0">{tt("days.title")}</h2>
@@ -56,19 +64,14 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
     <span>{dateLabel(day.date,locale)} — {day.status==="awaiting_owner"||day.submitted?tt("days.pending"):tt("days.unapproved")}</span>
     <span className="txt-muted text-xs">{tt("days.carUnit",{n:day.cars})}</span>
    </summary>
-   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
-    <div className="metric-card tone-blue"><span className="metric-label">{tt("days.cars")}</span>
-     <strong className="metric-value">{day.cars}</strong></div>
-    <div className="metric-card tone-green"><span className="metric-label">{tt("days.cash")}</span>
-     <strong className="metric-value">{money(day.cash)}</strong></div>
-    <div className="metric-card tone-purple"><span className="metric-label">{tt("days.pos")}</span>
-     <strong className="metric-value">{money(day.card)}</strong></div>
-    <div className="metric-card tone-amber"><span className="metric-label">{tt("days.crew")}</span>
-     <strong className="metric-value">{money(day.crew)}</strong></div>
+   <div className="mt-3">
+    <CollectionSummary cars={day.cars} cash={day.cash} card={day.card} crew={day.crew} locale={locale}/>
    </div>
 
-   {(day.undelivered||0)>0&&<p className="txt-warning text-sm mt-2" role="status">{tt("days.pendingDelivery",{n:day.undelivered})}</p>}
-   {!manager&&!!token&&dayIsFinished(day.date)&&day.status==="open"&&!day.submitted&&day.undelivered===0&&<WorkerDayReport date={day.date} token={token} manager={manager} locale={locale} queued={queued} onSent={()=>{setDays(old=>old.map(d=>d.date===day.date?{...d,submitted:true}:d));void refresh();}}/>}
+   {(day.undelivered||0)>0&&<p className="txt-warning text-sm mt-2" role="status">{tt(dayIsFinished(day.date)?"days.pendingDeliveryOnClose":"days.pendingDelivery",{n:day.undelivered})}</p>}
+   {!manager&&!!token&&dayIsFinished(day.date)&&day.status==="open"&&!day.submitted&&<WorkerDayReport date={day.date} token={token} manager={manager} locale={locale} queued={queued} onSent={()=>{setDays(old=>old.map(d=>d.date===day.date?{...d,submitted:true}:d));void refresh();}}/>}
+   {manager&&onOpenDay&&dayIsFinished(day.date)&&<button type="button" className="btn-primary mt-3"
+    onClick={()=>onOpenDay(day.date)}>فتح اعتماد هذا اليوم</button>}
    {day.submitted&&<p className="txt-cash font-bold mt-3">{tt("days.reportSent")}</p>}
   </details>)}
 

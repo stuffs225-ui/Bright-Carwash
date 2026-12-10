@@ -5,21 +5,21 @@ const THEME_KEY = "carwash_theme_v1";
 const MODE_KEY = "carwash_mode_v1";
 
 export function getTheme(): ThemeChoice {
-  if (typeof window === "undefined") return "auto";
-  const v = localStorage.getItem(THEME_KEY);
-  return v === "light" || v === "dark" ? v : "auto";
+  if (typeof window === "undefined") return "light";
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "auto") return saved;
+  } catch {}
+  return "light";
 }
 
-// "auto" يعني لا نبصم data-theme إطلاقاً، فيتولى prefers-color-scheme الأمر
 export function applyTheme(choice: ThemeChoice) {
-  const root = document.documentElement;
-  if (choice === "auto") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", choice);
+  document.documentElement.setAttribute("data-theme", choice);
 }
 
 export function setTheme(choice: ThemeChoice) {
-  localStorage.setItem(THEME_KEY, choice);
   applyTheme(choice);
+  try { localStorage.setItem(THEME_KEY, choice); } catch {}
   window.dispatchEvent(new Event("app-prefs-changed"));
 }
 

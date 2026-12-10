@@ -1,3 +1,4 @@
+import {vehicleCrewWage} from "./carwashCalendarDay";
 export type CarwashStatus="washing"|"ready"|"delivered";
 export type TodayEntry={id:string;car_type:string;cash_paid:number;card_paid:number};
 export type StatusByEntry=ReadonlyMap<string,CarwashStatus>;
@@ -9,7 +10,7 @@ export function todayOperationsSummary(entries:readonly TodayEntry[],statuses:St
   counts[s==="ready"||s==="delivered"?s:"washing"]++;
   cashCents+=Math.round(Number(e.cash_paid)*100);
   cardCents+=Math.round(Number(e.card_paid)*100);
-  if(["سيارة صغيرة","سيارة كبيرة","شاحنة"].includes(e.car_type))crew+=10;
+  crew+=vehicleCrewWage(e.cash_paid,e.card_paid);
  }
  return {cars:entries.length,counts,cash:Math.round(cashCents)/100,
   card:Math.round(cardCents)/100,crew};

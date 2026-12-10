@@ -1,4 +1,6 @@
 "use client";
+import {ThemeSwitch} from "./ModeSwitch";
+import {Bell,CarFront,ChevronLeft,ClipboardCheck,DatabaseBackup,Link2,Package,Settings2,Smartphone,Users} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import dynamic from "next/dynamic";
 import type {AppIdentity} from "./AuthGate";
@@ -13,17 +15,25 @@ const UsersTab=dynamic(()=>import("./UsersTab").then(m=>m.UsersTab),{ssr:false,l
 const ImportSheetSection=dynamic(()=>import("./ImportSheetSection").then(m=>m.ImportSheetSection),{ssr:false,loading:LoadingSection});
 
 type Section="home"|"workers"|"services"|"operations"|"inventory"|"alerts"|"links"|"device"|"audit"|"backup";
-const cards:{key:Exclude<Section,"home">;title:string;description:string;icon:string}[]=[
- {key:"workers",title:"العمال وإدارة الفريق",description:"إضافة · تعديل · أرشفة · استرجاع",icon:"👥"},
- {key:"services",title:"الخدمات والأسعار",description:"أسعار التسجيل السريع · أنواع السيارات والخدمات",icon:"🚗"},
- {key:"inventory",title:"المخزون والمواد",description:"الأصناف · الجرد · الاستهلاك",icon:"📦"},
- {key:"operations",title:"إعدادات التشغيل",description:"السعر الاستثنائي · هدف التعادل · واتساب",icon:"⚙️"},
- {key:"alerts",title:"التنبيهات اليومية",description:"مراجعة التنبيهات والموازنات المعلقة",icon:"🔔"},
- {key:"links",title:"روابط العمال والصلاحيات",description:"روابط مشتركة للعامل · رابط الإدارة",icon:"🔗"},
- {key:"device",title:"إدارة جهاز المدير",description:"حالة الجهاز وإلغاء ربطه",icon:"📱"},
- {key:"audit",title:"مراجعة البيانات",description:"الاختلافات · استيراد السجلات للمراجعة",icon:"🗂️"},
- {key:"backup",title:"النسخ الاحتياطية",description:"النسخ المشفر والتحقق من سلامته",icon:"🔐"},
-];
+const groups=[
+ {title:"التشغيل",items:[
+  {key:"services",title:"الخدمات والأسعار",description:"أسعار الغسيل والخدمات السريعة والإضافات",icon:CarFront},
+  {key:"operations",title:"إعدادات التشغيل",description:"تسجيل السيارات، رسائل واتساب، وهدف التعادل",icon:Settings2},
+  {key:"inventory",title:"إدارة المخزون اليدوية",description:"الجرد والوصفات لمن يحتاج تتبّع الكميات",icon:Package},
+  {key:"alerts",title:"التنبيهات اليومية",description:"تنبيهات التشغيل والموازنات المعلقة",icon:Bell}
+ ]},
+ {title:"الفريق والوصول",items:[
+  {key:"workers",title:"ملفات العمال",description:"إضافة عامل وتعديل بياناته وأرشفة ملفه",icon:Users},
+  {key:"links",title:"روابط الدخول والصلاحيات",description:"إنشاء وإدارة روابط العامل والمدير",icon:Link2},
+  {key:"device",title:"جهاز المدير",description:"حالة الجهاز المعتمد وإلغاء ربطه",icon:Smartphone}
+ ]},
+ {title:"البيانات والنسخ",items:[
+  {key:"audit",title:"مراجعة البيانات",description:"الفروقات واستيراد السجلات للمراجعة",icon:ClipboardCheck},
+  {key:"backup",title:"النسخ الاحتياطية",description:"آخر نسخة مشفرة وفحص سلامتها",icon:DatabaseBackup}
+ ]}
+] as const;
+const cards=groups.flatMap(group=>[...group.items]);
+const normalizeSearch=(text:string)=>text.replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").trim();
 const validSection=(value:string|null):value is Section=>
  value==="home"||cards.some(x=>x.key===value);
 export function SettingsHub({identity}:{identity:AppIdentity}){
@@ -34,6 +44,7 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
  useEffect(()=>{
   const readRoute=()=>{
    const query=new URLSearchParams(window.location.search);
+   if(query.get("tab")!=="settings")return;
    const wanted=query.get("section");
    setSection(validSection(wanted)?wanted:"home");
    const id=query.get("worker")||"";
@@ -43,7 +54,12 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
   readRoute();window.addEventListener("popstate",readRoute);
   return()=>window.removeEventListener("popstate",readRoute);
  },[]);
- const visible=useMemo(()=>cards.filter(item=>(item.title+" "+item.description).includes(search.trim())),[search]);
+ const visible=useMemo(()=>{
+  const query=normalizeSearch(search);
+  return groups.map(group=>({...group,items:group.items.filter(item=>
+   normalizeSearch(item.title+" "+item.description+" "+group.title).includes(query)
+  )})).filter(group=>group.items.length);
+ },[search]);
  function navigate(next:Section,options?:{worker?:string;quickAdd?:boolean}){
   setSection(next);setFocusWorker(options?.worker);
   setQuickAdd(Boolean(options?.quickAdd));
@@ -59,50 +75,40 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
    window.history.replaceState({tab:"settings"},"",url.pathname+url.search+url.hash);
   }catch{}
  }
- function toRegistration(){
-  try{
-   const url=new URL(window.location.href);
-   url.searchParams.set("tab","car");
-   url.searchParams.delete("section");url.searchParams.delete("worker");url.searchParams.delete("quickAdd");
-   window.history.pushState({tab:"car"},"",url.pathname+url.search+url.hash);
-   window.localStorage.setItem("bright_carwash_manager_last_tab_v3","car");
-   window.dispatchEvent(new PopStateEvent("popstate"));
-  }catch{}
- }
  const current=cards.find(p=>p.key===section);
  return <div className="space-y-4" dir="rtl" data-testid="settings-control-center">
   <section className="card">
    <div className="flex items-start justify-between gap-3">
     <div>
      <h2 className="section-title mb-1">{section==="home"?"مركز إعدادات المغسلة":current?.title||"الإعدادات"}</h2>
-     <p className="txt-muted text-sm">{section==="home"?"تحكم بالتشغيل والعمال والأسعار من مكان واحد.":current?.description}</p>
+     <p className="txt-muted text-sm">{section==="home"?"التشغيل، الوصول، وإدارة البيانات":current?.description}</p>
     </div>
     {section!=="home"&&<button type="button" className="btn-secondary shrink-0 text-sm"
      onClick={()=>navigate("home")} data-testid="settings-back">كل الإعدادات</button>}
    </div>
   </section>
   {section==="home"&&<>
-   <div className="grid grid-cols-2 md:grid-cols-3 gap-2" data-testid="settings-quick-actions">
-    <button type="button" className="btn-primary py-3" onClick={()=>navigate("workers",{quickAdd:true})}>+ عامل جديد</button>
-    <button type="button" className="btn-secondary py-3" onClick={()=>navigate("services")}>تعديل الأسعار</button>
-    <button type="button" className="btn-secondary py-3 col-span-2 md:col-span-1" onClick={toRegistration}>+ تسجيل سيارة</button>
-   </div>
-   <section className="card space-y-3">
-    <label className="form-label">ابحث عن إعداد
-     <input type="search" value={search} onChange={e=>setSearch(e.target.value)}
-      placeholder="مثل: العمال، واتساب، الأسعار، المخزون..."/></label>
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-     {visible.map(item=><button type="button" key={item.key}
-      onClick={()=>navigate(item.key)} className="rounded-xl border p-3 flex gap-3 items-center text-start"
-      style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>
-      <span className="text-2xl shrink-0" aria-hidden="true">{item.icon}</span>
+   <label className="form-label px-1">ابحث عن إعداد
+    <input type="search" value={search} onChange={e=>setSearch(e.target.value)}
+     placeholder="الأسعار، روابط الدخول، النسخ الاحتياطية…"/>
+   </label>
+   {visible.map(group=><section key={group.title} className="space-y-2">
+    <h3 className="px-1 text-sm font-bold txt-muted">{group.title}</h3>
+    <div className="card p-0 overflow-hidden divide-y" style={{borderColor:"var(--border)"}}>
+     {group.items.map(item=><button type="button" key={item.key}
+      onClick={()=>navigate(item.key)} className="w-full min-h-[66px] px-3 py-3 sm:px-4 flex gap-3 items-center text-start hover:bg-[var(--surface-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl shrink-0 tone-blue" aria-hidden="true"><item.icon size={20}/></span>
       <span className="min-w-0 flex-1"><strong className="block text-sm">{item.title}</strong>
-       <span className="txt-muted text-xs">{item.description}</span></span>
-      <span className="txt-muted text-sm" aria-hidden="true">‹</span>
+       <span className="block txt-muted text-xs mt-1 leading-relaxed">{item.description}</span></span>
+      <ChevronLeft size={16} aria-hidden="true" className="txt-muted shrink-0"/>
      </button>)}
-     {visible.length===0&&<p className="txt-muted text-sm">لم نجد إعدادًا بهذا الاسم.</p>}
     </div>
-   </section>
+   </section>)}
+   {visible.length===0&&<p role="status" className="card txt-muted text-sm">لم نجد إعدادًا بهذا الاسم.</p>}
+   {!search.trim()&&<section className="card flex items-center justify-between gap-3 flex-wrap">
+    <h3 className="text-sm font-bold">مظهر الواجهة</h3>
+    <ThemeSwitch/>
+   </section>}
   </>}
   {section==="workers"&&<WorkerDirectorySettings focusWorkerId={focusWorker} startQuickAdd={quickAdd}/>}
   {section==="services"&&<SettingsTab section="services"/>}

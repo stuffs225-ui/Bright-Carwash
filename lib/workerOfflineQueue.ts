@@ -13,7 +13,7 @@ export type WorkerCatalog={
 };
 export type QueuedWorkerRecord={id:string;payload:WorkerSubmission;createdAt:string};
 export type WorkerDraft={
- presetId:string;carType:string;manualMode:boolean;manualService:string;manualPrice:string;priceReason:string;
+ presetId:string;carType:string;showServiceChoices?:boolean;manualMode:boolean;manualService:string;manualPrice:string;priceReason:string;
  selectedAddons:string[];method:"cash"|"card"|"mixed";discount:string;showDiscount:boolean;
  cash:string;card:string;customerPhone:string;notes:string;
 };
@@ -83,22 +83,35 @@ export async function loadWorkerCatalog(token:string):Promise<WorkerCatalog|null
   return row.catalog;
  }finally{db.close();}
 }
-export async function queueWorkerRecord(token:string,payload:WorkerSubmission):Promise<void>{
- if(!/^[a-f0-9-]{36}$/i.test(payload.mutationId))throw Error("Invalid request ID");
+export function queueWorkerRecord(token:string,payload:WorkerSubmission):Promise<void>{
+ return queueWorkerRecords(token,[payload]);
+}
+
+export async function queueWorkerRecords(token:string,payloads:WorkerSubmission[]):Promise<void>{
+ if(!payloads.length||payloads.length>LIMIT)throw Error("Offline queue limit reached");
+ if(payloads.some(p=>!/^[a-f0-9-]{36}$/i.test(p.mutationId)))throw Error("Invalid request ID");
  const hash=await fingerprint(token),db=await open();
  try{
   const key=await deviceKey(db);
-  const current=await result(db.transaction("records","readonly").objectStore("records").getAll() as IDBRequest<Stored[]>);
-  if(current.length>=LIMIT)throw Error("Offline queue limit reached");
-  if(current.some(r=>r.id===payload.mutationId))throw Error("Duplicate queued request ID");
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const bytes=new TextEncoder().encode(JSON.stringify(payload));
-  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,bytes));
+  const createdAt=new Date().toISOString();
+  const encrypted=await Promise.all(payloads.map(async payload=>{
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const bytes=new TextEncoder().encode(JSON.stringify(payload));
+   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,bytes));
+   return {id:payload.mutationId,linkHash:hash,createdAt,iv:Array.from(iv),cipher:Array.from(cipher)} satisfies Stored;
+  }));
   const tx=db.transaction("records","readwrite"),done=complete(tx);
-  tx.objectStore("records").add({
-   id:payload.mutationId,linkHash:hash,createdAt:new Date().toISOString(),
-   iv:Array.from(iv),cipher:Array.from(cipher)
-  } satisfies Stored);
+  const records=tx.objectStore("records");
+  const current=await result(records.getAll() as IDBRequest<Stored[]>);
+  const ids=new Set([...current,...encrypted].map(record=>record.id));
+  const error=current.length+encrypted.length>LIMIT?"Offline queue limit reached":
+   ids.size!==current.length+encrypted.length?"Duplicate queued request ID":null;
+  if(error){
+   tx.abort();
+   await done.catch(()=>{});
+   throw Error(error);
+  }
+  for(const entry of encrypted)records.add(entry);
   await done;
  }finally{db.close();}
 }

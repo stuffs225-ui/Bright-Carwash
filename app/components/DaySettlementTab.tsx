@@ -6,51 +6,29 @@ import {formatCurrency} from "@/lib/business";
 import {settlementAttentionDays,settlementArchiveMonths} from "@/lib/daySettlementNavigation";
 import {dayCloseChecks} from "@/lib/carwashCloseReadiness";
 import {isCurrentDayRead} from "@/lib/carwashDayReadGuard";
-import {dayIsFinished,riyadhDayKey,calendarDayTotals} from "@/lib/carwashCalendarDay";
+import {CREW_PAYROLL_START,dayIsFinished,riyadhDayKey,calendarDayTotals,vehicleCrewWage} from "@/lib/carwashCalendarDay";
 import {Modal} from "./Modal";
 import {arabicDate} from "./ArabicDateField";
-import {MetricCard} from "./MetricCard";
+import {CollectionSummary} from "./CollectionSummary";
 import {ArchivedVehicleDialog} from "./ArchivedVehicleDialog";
-import {crewProvisionForRegisteredCar} from "@/lib/carwashCompensation";
+import {MetricCard} from "./MetricCard";
 import type {Entry} from "@/lib/types";
 
 type WorkerReport={business_date:string;actual_cash:number;actual_card:number;terminal_total:number;report_object_path:string;imageUrl:string;submitted_at:string};
-type Day={business_date:string;status:"open"|"awaiting_owner"|"approved";approved_at:string|null;approved_by:string|null;reported?:boolean};
+type Day={business_date:string;status:"open"|"awaiting_owner"|"approved";approved_at:string|null;approved_by:string|null;historical_approved?:boolean;reported?:boolean};
 type Device={device_id:string;sealed_at:string|null;last_seen_at:string};
 type Settlement={business_date:string;recorded_cash:number;recorded_card:number;
  actual_cash:number;terminal_card:number;cash_difference:number;card_difference:number;
  cars:number;collective_tens:number;report_object_path:string|null;difference_reason:string|null;
  expected_cash?:number|null;cash_expenses?:number|null;cash_worker_payments?:number|null;cash_movements_net?:number|null};
 function toMoney(v:number){return Math.round(v*100)/100;}
-function DifferenceCard({title,system,reported,systemLabel="النظام",reportedLabel="العامل"}:{
- title:string;system:number;reported:number;systemLabel?:string;reportedLabel?:string;
-}){
- const difference=toMoney(reported-system);
- const mismatch=Math.abs(difference)>=0.01;
- return <div className="rounded-xl border-2 p-3 space-y-2"
-  role={mismatch?"alert":undefined}
-  style={{borderColor:mismatch?"#d92d20":"var(--border)",
-   background:mismatch?"var(--tone-red-bg)":"var(--surface-2)"}}>
-  <div className="flex justify-between items-center gap-2">
-   <strong>{title}</strong><span className={mismatch?"txt-danger":"txt-cash"}>{mismatch?"⚠️ اختلاف":"✓ مطابق"}</span>
-  </div>
-  <div className="grid grid-cols-2 gap-2 text-sm">
-   <p>{systemLabel}: <strong>{formatCurrency(system)}</strong></p>
-   <p>{reportedLabel}: <strong>{formatCurrency(reported)}</strong></p>
-  </div>
-  {mismatch&&<p className="font-bold txt-danger">الفرق: {formatCurrency(difference)} ({difference>0?"زيادة":"نقص"})</p>}
- </div>;
-}
-
-
-export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolean}){
+export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVariance:boolean;active?:boolean}){
  const [now,setNow]=useState(new Date());
  const [days,setDays]=useState<Day[]>([]);
  const [selected,setSelected]=useState("");
  const initialDeepLinkHandled=useRef(false);
  const detailsRef=useRef<HTMLDivElement>(null);
  const scrollToDayRef=useRef(false);
- const varianceReviewRef=useRef<HTMLDetailsElement>(null);
  const [dayDataReady,setDayDataReady]=useState(false);
  // Ignore previous-day responses when rapidly switching between settlements.
  const dayReadVersion=useRef(0);
@@ -66,6 +44,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  const [error,setError]=useState("");
  const [detail,setDetail]=useState<Entry|null>(null);
  const [filter,setFilter]=useState<"all"|"cash"|"card"|"crew"|null>(null);
+ const [syncConfirmed,setSyncConfirmed]=useState(false);
  const [cashActual,setCashActual]=useState("");
  const [posActual,setPosActual]=useState("");
  const [managerProof,setManagerProof]=useState<File|null>(null);
@@ -86,17 +65,15 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  const attentionDays=useMemo(()=>settlementAttentionDays(days),[days]);
  const archiveMonths=useMemo(()=>settlementArchiveMonths(days),[days]);
  const archivedCount=days.length-attentionDays.length;
- const totals=useMemo(()=>{const t=calendarDayTotals(rows);return selected>="2026-12-03"?{...t,collectiveTens:rows.reduce((n,e)=>n+crewProvisionForRegisteredCar(e),0)}:t;},[rows,selected]);
- const expectedCash=toMoney(totals.cash);
- const cashDiff=cashActual.trim()?toMoney(Number(cashActual)-expectedCash):null;
+ const totals=useMemo(()=>calendarDayTotals(rows),[rows]);
+ const cashDiff=cashActual.trim()?toMoney(Number(cashActual)-totals.cash):null;
  const cardDiff=posActual.trim()?toMoney(Number(posActual)-totals.card):null;
  const workerCardDiff=reportForDay?toMoney(Number(reportForDay.actual_card)-totals.card):null;
  const terminalWorkerDiff=reportForDay?toMoney(Number(reportForDay.terminal_total)-Number(reportForDay.actual_card)):null;
  const networkMismatch=cardDiff!==null&&cardDiff!==0||
   workerCardDiff!==null&&workerCardDiff!==0||terminalWorkerDiff!==null&&terminalWorkerDiff!==0;
  const cashMismatch=cashDiff!==null&&cashDiff!==0;
- const hasVariance=cashDiff!==null&&cardDiff!==null&&(cashMismatch||networkMismatch);
- const filtered=rows.filter(e=>filter==="all"||filter==="crew"||
+ const filtered=rows.filter(e=>filter==="all"||(filter==="crew"&&selected>=CREW_PAYROLL_START)||
   (filter==="cash"&&Number(e.cash_paid)>0)||(filter==="card"&&Number(e.card_paid)>0));
  const incomplete=devices.filter(d=>!d.sealed_at);
  const closeChecks=dayCloseChecks({
@@ -107,14 +84,14 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   cardMismatch:cardDiff!==null&&cardDiff!==0,differenceReason:reason
  });
  const pendingCloseChecks=closeChecks.filter(c=>c.state!=="passed");
- const readyToClose=pendingCloseChecks.length===0;
+ const readyToClose=pendingCloseChecks.length===0&&syncConfirmed;
 
  const reloadDays=useCallback(async()=>{
   if(!navigator.onLine)return;
   let data:Day[];
   try{
    data=await fetchAllRows<Day>((from,to)=>supabase.from("carwash_days")
-    .select("business_date,status,approved_at,approved_by")
+    .select("business_date,status,approved_at,approved_by,historical_approved")
     .order("business_date",{ascending:false}).range(from,to));
   }catch(e){
    setLoadingDays(false);
@@ -175,15 +152,14 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
    const summaryResponse=await fetch("/api/worker-links/summary",{
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
     body:"{}",cache:"no-store"
-   });
+   }).catch(()=>null);
    if(!stillSelected())return;
-   if(!summaryResponse.ok)throw Error("تعذر فحص السيارات التي لم تُسلّم");
-   const summaryJson=await summaryResponse.json().catch(()=>({}));
-   const pending=(Array.isArray(summaryJson.days)?summaryJson.days:[])
-    .find((d:{date:string})=>d.date===selected)?.undelivered;
-   if(current?.status==="open"&&typeof pending!=="number")
-    throw Error("تعذر التأكد من تسليم جميع السيارات");
-   setPendingDeliveries(typeof pending==="number"?pending:0);
+   if(summaryResponse?.ok){
+    const summaryJson=await summaryResponse.json().catch(()=>({}));
+    const pending=(Array.isArray(summaryJson.days)?summaryJson.days:[])
+     .find((d:{date:string})=>d.date===selected)?.undelivered;
+    setPendingDeliveries(typeof pending==="number"?pending:null);
+   }
    const response=await fetch("/api/worker-links/day-report?date="+encodeURIComponent(selected),{headers:{authorization:"Bearer "+session.access_token},cache:"no-store"});
    const json=await response.json().catch(()=>({}));
    if(!stillSelected())return;
@@ -191,7 +167,6 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
    setWorkerReport(json.report||null);setCorrections(json.corrections||[]);setCorrectionsReady(json.correctionsReady===true);
    setDayDataReady(true);
    if(json.report){
-    setCashActual(old=>old||String(json.report.actual_cash));
     setPosActual(old=>old||String(json.report.terminal_total));
    }
    setError("");
@@ -226,22 +201,36 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   return()=>window.cancelAnimationFrame(frame);
  },[selected]);
 
- useEffect(()=>{setPendingDeliveries(null);},[selected]);
+ useEffect(()=>{setPendingDeliveries(null);setSyncConfirmed(false);},[selected]);
+ useEffect(()=>{void reloadDays();},[reloadDays]);
+ useEffect(()=>{void reloadDay();},[reloadDay]);
  useEffect(()=>{
-  void reloadDays();
-  const timer=setInterval(()=>{setNow(new Date());if(navigator.onLine)void reloadDays();},20000);
-  return()=>clearInterval(timer);
- },[reloadDays]);
- useEffect(()=>{void reloadDay();const timer=setInterval(()=>void reloadDay(),12000);return()=>clearInterval(timer)},[reloadDay]);
+  const onDelivery=()=>{if(selected)void reloadDay();};
+  const onChange=()=>{setSyncConfirmed(false);void reloadDays();onDelivery();};
+  window.addEventListener("carwash:delivery-saved",onDelivery);
+  window.addEventListener("carwash:data-changed",onChange);
+  return()=>{
+   window.removeEventListener("carwash:delivery-saved",onDelivery);
+   window.removeEventListener("carwash:data-changed",onChange);
+  };
+ },[reloadDay,reloadDays,selected]);
+ useEffect(()=>{
+  if(!active)return;
+  const datesTimer=setInterval(()=>{
+   if(!document.hidden){setNow(new Date());void reloadDays();}
+  },20000);
+  const detailTimer=setInterval(()=>{if(!document.hidden)void reloadDay();},12000);
+  return()=>{clearInterval(datesTimer);clearInterval(detailTimer);};
+ },[active,reloadDay,reloadDays]);
 
 
  async function saveReportCorrection(){
-  if(busy)return;
+  if(busy||!reportForDay)return;
   setBusy(true);setError("");
   try{
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw Error("جلسة المدير غير متاحة");
-   const payload=correctionPending.current||{date:selected,cash:Number(cashActual),card:Number(correctedCard),terminal:Number(posActual),reason:correctionReason,requestId:crypto.randomUUID()};
+   const payload=correctionPending.current||{date:selected,cash:Number(reportForDay.actual_cash),card:Number(correctedCard),terminal:Number(reportForDay.terminal_total),reason:correctionReason,requestId:crypto.randomUUID()};
    correctionPending.current=payload;
    const r=await fetch("/api/worker-links/day-report",{method:"PATCH",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:JSON.stringify(payload)});
    if(!r.ok){if(r.status<500)correctionPending.current=null;throw Error("لم يتأكد حفظ التصحيح؛ تحقق من القيم وأعد المحاولة بنفس الزر.");}
@@ -251,22 +240,17 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
  }
  async function closeDay(){
   if(!current||current.status!=="open"||!dayIsFinished(selected,now)||busy)return;
-  if(pendingDeliveries!==0){
-   setError(pendingDeliveries===null?"لم يكتمل فحص تسليم السيارات.":
-    "لا يمكن اعتماد اليوم: توجد "+pendingDeliveries+" سيارة لم يتم تسليمها.");
-   return;
-  }
+  if(!syncConfirmed){setError("أكّد اكتمال المزامنة على جهاز العامل أولًا.");return;}
   if(incomplete.length){setError("لا يمكن اعتماد اليوم قبل مزامنة جميع الأجهزة المسجلة وإغلاقها.");return;}
   const actual=Number(cashActual),network=Number(posActual);
   if(!cashActual.trim()||!posActual.trim()||
     !Number.isFinite(actual)||!Number.isFinite(network)||actual<0||network<0||
     toMoney(actual)!==actual||toMoney(network)!==network){
-   setError("أدخل الكاش الفعلي وإجمالي الشبكة بأرقام صحيحة.");return;
+   setError("أدخل تحصيل السيارات النقدي الفعلي وإجمالي جهاز الشبكة بأرقام صحيحة.");return;
   }
   if((cashDiff!==0||cardDiff!==0)&&reason.trim().length<5){
    setError("اكتب سبب فرق الموازنة.");return;
   }
-  if(!confirm("اعتماد وإقفال يوم "+selected+"؟"))return;
   setBusy(true);setError("");
   try{
    let path=managerProof?null:reportForDay?.report_object_path||null;
@@ -360,27 +344,14 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
   {current&&<div ref={detailsRef} id="settlement-selected-day" className="space-y-4 scroll-mt-20" data-testid="settlement-selected-details">
    <section className="card">
     <h3 className="section-title">حسابات {selected}</h3>
-    {current.status==="approved"&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay(selected);}}>+ إضافة سيارة لهذا اليوم</button>}
-    {lateNotice&&<p role="status" className="txt-cash text-sm">{lateNotice}</p>}
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-     <MetricCard tone="blue" label="السيارات" value={totals.cars} onClick={()=>setFilter("all")} />
-     <div className={cashMismatch?"rounded-xl border-2 p-1":""}
-      style={cashMismatch?{borderColor:"#d92d20",background:"var(--tone-red-bg)"}:undefined}>
-      <MetricCard tone={cashMismatch?"red":"green"} label={cashMismatch?"⚠️ كاش — يوجد فرق":"كاش"}
-       value={formatCurrency(totals.cash)} onClick={()=>setFilter("cash")} />
-     </div>
-     <div className={networkMismatch?"rounded-xl border-2 p-1":""}
-      style={networkMismatch?{borderColor:"#d92d20",background:"var(--tone-red-bg)"}:undefined}>
-      <MetricCard tone={networkMismatch?"red":"purple"} label={networkMismatch?"⚠️ شبكة — يوجد فرق":"شبكة"}
-       value={formatCurrency(totals.card)} onClick={()=>setFilter("card")} />
-     </div>
-     <MetricCard tone="emerald" label="مخصص الفريق الجماعي" value={formatCurrency(totals.collectiveTens)} onClick={()=>setFilter("crew")} />
-    </div>
-     {selected>="2026-11-14"&&<div className="mt-3 rounded-xl border p-3 space-y-2" style={{borderColor:"var(--border)"}}>
-      <strong>صرف مستحقات الفريق</strong>
-      <p className="txt-muted text-sm">سجّل الدفعات من صفحة العمال. والمصروفات من صفحة المصروفات، دون تأثير على مطابقة تحصيل السيارات.</p>
-     </div>}
-    <details ref={varianceReviewRef} className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
+     {current.status==="approved"&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay(selected);}}>+ إضافة سيارة لهذا اليوم</button>}
+     {lateNotice&&<p role="status" className="txt-cash text-sm">{lateNotice}</p>}
+    <CollectionSummary cars={totals.cars} cash={totals.cash} card={totals.card} crew={totals.collectiveTens}
+     onCars={()=>setFilter("all")} onTotal={()=>setFilter("all")} onCash={()=>setFilter("cash")}
+     onCard={()=>setFilter("card")} onCrew={()=>setFilter("crew")}
+     cashDifference={cashMismatch} cardDifference={networkMismatch}/>
+     {selected>=CREW_PAYROLL_START&&<p className="txt-muted text-sm mt-3">صرف المستحقات من صفحة العمال ← أجور الفريق.</p>}
+    <details className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
      <summary className="cursor-pointer font-semibold">العمليات ({rows.length})</summary>
      <div className="mt-3 space-y-2">{rows.map(e=>
       <button type="button" key={e.id} className="w-full flex justify-between text-start items-center border-b py-3 link-inline" onClick={()=>setDetail(e)}>
@@ -396,11 +367,11 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
       <div className="flex items-center justify-between gap-2">
        <strong className="text-sm">فحص جاهزية الإقفال</strong>
        <span className={readyToClose?"txt-cash text-xs":"txt-warning text-xs"}>
-        {closeChecks.length-pendingCloseChecks.length} / {closeChecks.length} مكتمل
+        {closeChecks.length-pendingCloseChecks.length+(syncConfirmed?1:0)} / {closeChecks.length+1} مكتمل
        </span>
       </div>
-      {pendingCloseChecks.length===0?<p className="text-sm txt-cash">✓ اكتملت فحوص الواجهة؛ سيعيد الخادم التحقق عند الاعتماد.</p>:
-       pendingCloseChecks.map(check=><p key={check.id} className="text-xs txt-warning">
+      {readyToClose?<p className="text-sm txt-cash">✓ اكتملت فحوص الواجهة؛ سيعيد الخادم التحقق عند الاعتماد.</p>:
+       pendingCloseChecks.filter(check=>check.id==="delivered"||check.id==="devices").map(check=><p key={check.id} className="text-xs txt-warning">
         {check.state==="checking"?"⏳":"⚠️"} {check.label}: {check.message}
        </p>)}
       <details>
@@ -411,12 +382,20 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
         </p>)}</div>
       </details>
      </div>
-     {pendingDeliveries===null?<p className="txt-muted text-sm">جارٍ فحص تسليم السيارات...</p>:
-      pendingDeliveries>0?<p role="alert" className="txt-danger font-bold">
-       يجب تسليم {pendingDeliveries} سيارة قبل إقفال اليوم. افتح قائمة السيارات وسجّل «تم التسليم» أولًا.
-      </p>:null}
+     {(pendingDeliveries??0)>0&&<p className="txt-muted text-sm">
+      عند اعتماد اليوم، سيُسجَّل تسليم السيارات المتبقية ({pendingDeliveries}).
+     </p>}
+     <div className="grid grid-cols-2 gap-2 text-sm">
+      <div className="rounded-xl border p-3">تحصيل السيارات نقدًا حسب التسجيل <strong className="block">{formatCurrency(totals.cash)}</strong></div>
+      <div className="rounded-xl border p-3">المحصّل عبر الشبكة <strong className="block">{formatCurrency(totals.card)}</strong></div>
+     </div>
+      <p className="txt-muted text-xs">المطابقة تخصّ تحصيل السيارات فقط. سجّل المصروفات من صفحة المصروفات والأجور من صفحة العمال.</p>
+     <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+      <input type="checkbox" className="mt-1" checked={syncConfirmed} onChange={e=>setSyncConfirmed(e.target.checked)}/>
+      <span>تأكدت من اكتمال المزامنة على جوال العامل والأجهزة المستخدمة في هذا اليوم.</span>
+     </label>
      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <label className="form-label">الكاش الفعلي (ر.س)
+      <label className="form-label">تحصيل السيارات نقدًا فعليًا (ر.س)
        <input type="number" inputMode="decimal" min="0" step=".01" value={cashActual}
         className={cashMismatch?"border-2 border-red-600":""}
         onChange={e=>setCashActual(e.target.value)}/>
@@ -429,7 +408,7 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
      </div>
      <div className="grid grid-cols-2 gap-3 text-sm">
       <div className={cashDiff!==null&&cashDiff!==0?"rounded-xl border-2 border-red-600 p-3":"rounded-xl border p-3"}>
-       <span className="block txt-muted">فرق الكاش</span>
+       <span className="block txt-muted">فرق النقد</span>
        <strong>{cashDiff===null?"—":formatCurrency(cashDiff)}</strong>
       </div>
       <div className={cardDiff!==null&&cardDiff!==0?"rounded-xl border-2 border-red-600 p-3":"rounded-xl border p-3"}>
@@ -440,20 +419,16 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
      {(cashDiff!==null&&cashDiff!==0||cardDiff!==null&&cardDiff!==0)&&<>
       <button type="button" className="btn-secondary w-full text-sm"
        onClick={()=>{
-        if(varianceReviewRef.current){
-         varianceReviewRef.current.open=true;
-         varianceReviewRef.current.scrollIntoView({behavior:"smooth",block:"start"});
-        }
-       }}>مراجعة عمليات السيارات التي قد تفسر الفرق</button>
+        setFilter(cashMismatch?"cash":"card");
+       }}>عرض تسجيلات السيارات لمراجعة الفرق</button>
       <label className="form-label">سبب فرق الموازنة
        <textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)}/>
       </label></>}
-     {incomplete.length>0&&<p role="alert" className="txt-warning text-sm">
-      يوجد {incomplete.length} جهاز لم يؤكد المزامنة. الإغلاق متوقف حتى تكتمل المزامنة.</p>}
-     <label className="form-label">صورة تقرير الشبكة (اختيارية)
-      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+     <details className="rounded-xl border p-3">
+      <summary className="cursor-pointer text-sm">إرفاق تقرير الشبكة (اختياري){managerProof&&" · تم الاختيار"}</summary>
+      <input className="mt-2" aria-label="صورة تقرير الشبكة" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
        onChange={e=>setManagerProof(e.currentTarget.files?.[0]||null)}/>
-     </label>
+     </details>
      <button type="button" className="btn-primary w-full py-3"
       disabled={busy||reportCorrection||!readyToClose} onClick={()=>void closeDay()}>
       {busy?"جارٍ الاعتماد":"اعتماد وإقفال اليوم"}
@@ -476,9 +451,12 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
     <section className="card space-y-3">
      <h3 className="section-title">{current.status==="approved"?"أرشيف اليوم المعتمد":"بانتظار الاعتماد — مراجعة الفرق المالي"}</h3>
      {reportForDay&&<div className="space-y-2"><p>الشبكة حسب العامل: {formatCurrency(Number(reportForDay.actual_card))}</p><a className="btn-secondary block text-center" href={reportForDay.imageUrl} target="_blank" rel="noopener noreferrer">عرض صورة موازنة العامل</a></div>}
-     {settlement?<><p>الكاش المسجل: {formatCurrency(settlement.recorded_cash)} · الكاش الفعلي: {formatCurrency(settlement.actual_cash)}</p>
-      <p>الشبكة المسجلة: {formatCurrency(settlement.recorded_card)} · تقرير الشبكة: {formatCurrency(settlement.terminal_card)}</p>
-      <p>فرق الكاش: {formatCurrency(settlement.cash_difference)} · فرق الشبكة: {formatCurrency(settlement.card_difference)}</p>
+     {current.historical_approved&&<p className="txt-muted text-sm">اعتماد تاريخي حسب السجلات المرحّلة.</p>}
+     {settlement?<><p>المحصّل نقدًا: {formatCurrency(settlement.recorded_cash)} · النقد المؤكّد عند الاعتماد: {formatCurrency(settlement.actual_cash)}</p>
+      <p>المحصّل عبر الشبكة: {formatCurrency(settlement.recorded_card)} · إجمالي جهاز الشبكة: {formatCurrency(settlement.terminal_card)}</p>
+      {settlement.expected_cash!=null&&Number(settlement.expected_cash)!==Number(settlement.recorded_cash)&&
+       <p className="txt-muted text-sm">هذه الموازنة مؤرشفة بحسبة الصندوق السابقة. النقد المتوقع وقت الاعتماد {formatCurrency(settlement.expected_cash)}.</p>}
+      <p>فرق النقد: {formatCurrency(settlement.cash_difference)} · فرق الشبكة: {formatCurrency(settlement.card_difference)}</p>
       {settlement.difference_reason&&<p>سبب الفرق: {settlement.difference_reason}</p>}
 </>:null}
      {current.status==="awaiting_owner"&&canApproveVariance&&
@@ -516,10 +494,12 @@ export function DaySettlementTab({canApproveVariance}:{canApproveVariance:boolea
    </details>
   </section>
   {lateDay&&<ArchivedVehicleDialog day={lateDay} onClose={()=>setLateDay(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateDay(null);setLateNotice("تم حفظ السيارة وتحديث اليومية المعتمدة "+receipt.day+"، "+(receipt.month_reapproved?"وتحديث وإعادة اعتماد شهر "+receipt.period+" (إصدار "+receipt.month_version+")":"وتحديث أرقام شهر "+receipt.period+" دون تغيير حالة اعتماده")+"، وزيادة رصيد الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
- {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
+  {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
   {filter&&<Modal title="تفاصيل القيود اليومية" onClose={()=>setFilter(null)}>
+   {filtered.length===0&&<p className="txt-muted">لا توجد عمليات مطابقة لهذا العرض.</p>}
    {filtered.map(e=><button type="button" key={e.id} className="w-full text-start border-b py-2" onClick={()=>{setFilter(null);setDetail(e);}}>
-    {e.car_type} · {e.service_type} · كاش {formatCurrency(e.cash_paid)} · شبكة {formatCurrency(e.card_paid)} · عشرات 10 ر.س
+    {e.car_type} · {e.service_type} · كاش {formatCurrency(e.cash_paid)} · شبكة {formatCurrency(e.card_paid)}
+    {filter==="crew"&&<> · مستحق الفريق {formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))}</>}
    </button>)}
   </Modal>}
   {detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>

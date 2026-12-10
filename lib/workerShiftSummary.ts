@@ -1,7 +1,6 @@
 /** Worker dashboard is always scoped to the active approved-by-manager settlement cycle.
  * A new open cycle means a fresh screen, without deleting archived financial records.
  */
-import {crewProvisionForRegisteredCar} from './carwashCompensation';
 export type WorkerCar = {
   id: string;
   shift_id?: string | null;
@@ -9,9 +8,6 @@ export type WorkerCar = {
   card_paid: number;
   discount_amount?: number | null;
   pending?: boolean;
-  business_date?: string | null;
-  occurred_at?: string | null;
-  gross?: number;
 };
 export type WorkerShiftSummary = {
   cars: number;
@@ -33,7 +29,7 @@ export function workerShiftSummary(
     entries.reduce((n,x) => n + Math.round(Number(x[field]||0)*100),0)/100;
   return {
     cars: entries.length,
-    collectiveTens: entries.reduce((n,x)=>n+Math.round(crewProvisionForRegisteredCar(x,baseCrewRate)*100),0)/100,
+    collectiveTens: Math.round(entries.length * baseCrewRate * 100)/100,
     cashCollected: sum("cash_paid"),
     cardCollected: sum("card_paid"),
     discounts: sum("discount_amount"),

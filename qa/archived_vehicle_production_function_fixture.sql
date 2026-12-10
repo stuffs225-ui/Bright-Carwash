@@ -145,6 +145,14 @@ begin
  return new;
 end
 $function$;
+CREATE OR REPLACE FUNCTION private.carwash_vehicle_crew_wage(p_gross numeric)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+ select case when p_gross=15 then 5 else 10 end
+$function$;
 CREATE OR REPLACE FUNCTION public.carwash_crew_statement()
  RETURNS jsonb
  LANGUAGE sql
@@ -177,14 +185,6 @@ AS $function$
   'days',coalesce((select jsonb_agg(to_jsonb(days) order by date desc) from days),'[]'::jsonb),
   'payments',coalesce((select jsonb_agg(to_jsonb(payments) order by at desc,id) from payments),'[]'::jsonb)
  ) from cfg cross join totals t),'null'::jsonb)
-$function$;
-CREATE OR REPLACE FUNCTION private.carwash_vehicle_crew_wage(p_gross numeric)
- RETURNS integer
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO ''
-AS $function$
- select case when p_gross=15 then 5 else 10 end
 $function$;
 CREATE OR REPLACE FUNCTION public.reopen_carwash_month(p_period text, p_reason text)
  RETURNS accounting_months

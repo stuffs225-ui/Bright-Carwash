@@ -8,7 +8,7 @@ describe("daily settlement scope",()=>{
   expect(source).not.toContain("تسجيل حركة كاش منفصلة");
  });
  it("keeps sales-only expected cash and the actual cash/card controls",()=>{
-  expect(source).toContain("const expectedCash=toMoney(totals.cash);");
+  expect(source).toContain("const cashDiff=cashActual.trim()?toMoney(Number(cashActual)-totals.cash):null;");
   expect(source).toContain("p_actual_cash:actual,p_terminal_card:network");
   expect(source).toContain("سبب فرق الموازنة");
  });
