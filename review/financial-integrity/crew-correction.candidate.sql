@@ -207,9 +207,10 @@ begin
  else
   select to_jsonb(b),b.shift_date,b.amount into v_before,v_day,v_old from public.crew_shift_bonuses b where b.id=p_id and b.deleted_at is null;
   v_delta:=case when p_void then 0 else p_cash end-v_old;
-  if not exists(select 1 from public.carwash_crew_payroll c where v_day>=c.starts_on) then v_delta:=0;end if;
+  if v_day>(now() at time zone 'Asia/Riyadh')::date then v_delta:=0;end if;
  end if;
  if v_before is null then raise exception 'العملية غير موجودة أو ملغاة';end if;
+ if not exists(select 1 from public.carwash_crew_payroll c where v_day>=c.starts_on) then v_delta:=0;end if;
  v_period:=to_char(v_day,'YYYY-MM');
  select status,version into v_status,v_version from public.accounting_months where period=v_period;
  select (public.carwash_crew_statement()->>'balance')::numeric into v_balance;
