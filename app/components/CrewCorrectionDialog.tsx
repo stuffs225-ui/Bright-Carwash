@@ -3,6 +3,7 @@ import {useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
 import {Modal} from "./Modal";
+import {CorrectionReasonHint} from "./CorrectionReasonHint";
 export type CrewCorrectionItem={kind:"payment"|"bonus";id:string;date:string;cash:number;bank:number;note?:string;paid?:number};
 type Impact={day:string;period:string;month_status:string;month_version:number;balance_before:number;balance_after:number;allocated:number};
 type Payload={p_request:string;p_kind:string;p_id:string;p_void:boolean;p_cash:number;p_bank:number;p_note:string;p_reason:string;p_confirmed:Impact};
@@ -14,7 +15,7 @@ export function CrewCorrectionDialog({item,onClose,onSaved}:{item:CrewCorrection
  async function submit(){
   if(lock.current||!mode)return;
   const c=mode==="void"?0:Number(cash),b=mode==="void"?0:Number(bank);
-  if(!pending.current&&(!Number.isFinite(c)||!Number.isFinite(b)||c<0||b<0||c+b>100000||(mode==="edit"&&c+b<=0)||reason.trim().length<5)){setError("راجع المبالغ واكتب سببًا واضحًا للتصحيح.");return;}
+  if(!pending.current&&(!Number.isFinite(c)||!Number.isFinite(b)||c<0||b<0||c+b>100000||(mode==="edit"&&c+b<=0)||reason.trim().length<5)){setError(reason.trim().length<5?"سبب التصحيح يجب أن يكون 5 أحرف على الأقل.":"راجع المبالغ المدخلة.");return;}
   lock.current=true;setBusy(true);setError("");
   const params={p_kind:item.kind,p_id:item.id,p_void:mode==="void",p_cash:c,p_bank:b,p_note:note.trim()};
   try{
@@ -46,7 +47,7 @@ export function CrewCorrectionDialog({item,onClose,onSaved}:{item:CrewCorrection
      {mode==="edit"&&<><label className="form-label">{bonus?"المكافأة":"نقد"}<input type="number" min="0" step=".01" required value={cash} disabled={frozen} onChange={e=>setCash(e.target.value)}/></label>
       {!bonus&&<label className="form-label">تحويل<input type="number" min="0" step=".01" required value={bank} disabled={frozen} onChange={e=>setBank(e.target.value)}/></label>}
       <label className="form-label">{bonus?"سبب المكافأة":"مرجع الصرف"}<input maxLength={500} value={note} disabled={frozen} onChange={e=>setNote(e.target.value)}/></label></>}
-     <label className="form-label">سبب التصحيح<textarea required minLength={5} maxLength={500} disabled={frozen} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+     <label className="form-label">سبب التصحيح<textarea required minLength={5} maxLength={500} disabled={frozen} value={reason} onChange={e=>setReason(e.target.value)}/><CorrectionReasonHint value={reason}/></label>
      {impact&&<div className="rounded-xl border p-3 space-y-2" role="alert">
       <p>اليوم: {impact.day} · الشهر: {impact.period} ({impact.month_status==="approved"?"سيُحدّث ويُعاد اعتماده":"غير معتمد"})</p>
       <p>رصيد الفريق: {money(impact.balance_before)} ← <strong>{money(impact.balance_after)}</strong></p>

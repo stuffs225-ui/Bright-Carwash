@@ -52,8 +52,8 @@ export function WorkersTab(){
   if(removing||!confirm("حذف العامل المؤرشف؟ لا يمكن حذف عامل مرتبط بسجل مالي أو مصروف."))return;
   setRemoving(id);
   try{
-   const {data,error}=await supabase.from("workers").delete().eq("id",id).eq("active",false).select("id").maybeSingle();
-   if(error||!data){showToast(error?.message||"لم يتأكد حذف العامل.","error");return;}
+   const {data,error}=await supabase.rpc("carwash_remove_archived_worker",{p_worker:id});
+   if(error||data?.ok!==true){showToast(error?.message||"لم يتأكد حذف العامل.","error");return;}
    showToast("تم حذف العامل المؤرشف.");await reload();
   }finally{setRemoving(null);}
  }

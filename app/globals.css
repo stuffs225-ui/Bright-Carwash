@@ -877,3 +877,10 @@ html[data-worker-lang-pending="1"] .worker-screen { visibility: hidden; }
 .collection-summary-breakdown .metric-card{min-height:64px;padding:6px 4px}
 .collection-summary-breakdown .metric-label,.collection-summary-breakdown .metric-value{font-size:.75rem}
 .collection-summary-breakdown .metric-value{margin-top:0}
+
+/* Equal-width three-tab navigation, scoped to the payroll hub. */
+.carwash-inner-tabs.crew-section-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px;border-radius:16px}
+.carwash-inner-tabs.crew-section-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:68px;min-width:0;padding:8px 3px;font-size:clamp(.72rem,2.65vw,.92rem);line-height:1.35;text-align:center;background:transparent;border-color:transparent;border-radius:12px}
+.crew-section-tabs button svg{width:23px;height:23px;flex-shrink:0}
+.carwash-inner-tabs.crew-section-tabs button.active{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.crew-section-tabs button span{overflow-wrap:normal}

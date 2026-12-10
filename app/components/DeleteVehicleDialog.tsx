@@ -4,6 +4,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
 import type {Entry} from "@/lib/types";
 import {Modal} from "./Modal";
+import {CorrectionReasonHint} from "./CorrectionReasonHint";
 type Impact={entry_id:string;day:string;day_status:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;remove_cash:number;remove_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
 type Receipt={ok:true;day:string;period:string;month_reapproved:boolean;crew_delta:number};
 type Payload={p_entry:string;p_request:string;p_reason:string;p_confirmed_impact:Impact};
@@ -18,7 +19,8 @@ export function DeleteVehicleDialog({entry,onClose,onSaved}:{entry:Pick<Entry,"i
  }
  useEffect(()=>{void preview();},[entry.id]);
  async function save(){
-  if(lock.current||!impact||(!pending.current&&reason.trim().length<5))return;
+  if(lock.current||!impact)return;
+  if(!pending.current&&reason.trim().length<5){setError("سبب الحذف يجب أن يكون 5 أحرف على الأقل.");return;}
   const payload=pending.current??{p_entry:entry.id,p_request:crypto.randomUUID(),p_reason:reason.trim(),p_confirmed_impact:impact};
   pending.current=payload;lock.current=true;setBusy(true);setError("");
   try{
@@ -40,12 +42,12 @@ export function DeleteVehicleDialog({entry,onClose,onSaved}:{entry:Pick<Entry,"i
     <p>تعديل استحقاق الفريق: {formatCurrency(impact.crew_delta)} (لا يغير ما سبق صرفه)</p>
     {impact.settlement_exists&&<p>فرق الموازنة بعد الحذف: نقد {formatCurrency(impact.cash_difference_after??0)}، شبكة {formatCurrency(impact.card_difference_after??0)}. مبالغ العد السابقة محفوظة.</p>}
     <p className="txt-muted text-xs">تبقى العملية الأصلية محفوظة في سجل التدقيق ولا تُحذف ماديًا.</p>
-    <label className="form-label">سبب الحذف<textarea required minLength={5} maxLength={500} disabled={busy||uncertain} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+    <label className="form-label">سبب الحذف<textarea required minLength={5} maxLength={500} disabled={busy||uncertain} value={reason} onChange={e=>setReason(e.target.value)}/><CorrectionReasonHint value={reason}/></label>
    </>}
    {busy&&<p role="status">جارٍ التحقق أو تحديث الحسابات…</p>}
    {error&&<p role="alert" className="txt-danger">{error}</p>}
    {!impact&&!busy&&<button type="button" className="btn-secondary w-full" onClick={()=>void preview()}>إعادة مراجعة الأثر</button>}
-   {impact&&<button type="submit" className="btn-primary w-full" disabled={busy||(!uncertain&&reason.trim().length<5)}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الحذف":"أوافق — حذف السيارة وتحديث الحسابات"}</button>}
+   {impact&&<button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الحذف":"أوافق — حذف السيارة وتحديث الحسابات"}</button>}
   </form>
  </Modal>;
 }

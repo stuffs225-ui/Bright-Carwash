@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
 import {Modal} from "./Modal";
+import {CorrectionReasonHint} from "./CorrectionReasonHint";
 type Preset={id:string;car_type:string;service_type:string;amount:number};
 type Impact={day:string;day_status:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;add_cash:number;add_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
 export type ArchivedVehicleReceipt={ok:true;day:string;period:string;month_reapproved:boolean;month_version:number;crew_delta:number;settlement_exists:boolean};
@@ -32,7 +33,7 @@ export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:s
   if(inflight.current)return;
   const a=Number(cash),b=Number(card);
   if(!pending.current&&!openPending.current&&(!preset||!cash.trim()||!card.trim()||!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0||Math.abs(Math.round(a*100)-a*100)>1e-7||Math.abs(Math.round(b*100)-b*100)>1e-7||a+b<=0||a+b>5000||reason.trim().length<5)){
-   setError("اختر الخدمة وأدخل الكاش والشبكة وسبب الإضافة.");return;
+   setError(reason.trim().length<5?"سبب الإضافة يجب أن يكون 5 أحرف على الأقل.":"اختر الخدمة وأدخل الكاش والشبكة بشكل صحيح.");return;
   }
   if(!navigator.onLine){setError("اتصل بالإنترنت لحفظ إضافة اليوم السابق.");return;}
   if(openDay){
@@ -97,7 +98,7 @@ export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:s
     <label className="form-label">شبكة<input type="number" inputMode="decimal" min="0" step=".01" required disabled={busy||uncertain||!!impact} value={card} onChange={e=>setCard(e.target.value)}/></label>
    </div>
    <p>إجمالي السيارة: <strong>{formatCurrency(Number(cash||0)+Number(card||0))}</strong></p>
-   <label className="form-label">سبب الإضافة المتأخرة<textarea required minLength={5} maxLength={500} disabled={busy||uncertain||!!impact} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+   <label className="form-label">سبب الإضافة المتأخرة<textarea required minLength={5} maxLength={500} disabled={busy||uncertain||!!impact} value={reason} onChange={e=>setReason(e.target.value)}/><CorrectionReasonHint value={reason}/></label>
    {openDay&&<p className="txt-muted text-sm">تُضاف السيارة إلى اليوم المحدد فقط، وتُحتسب أجورها وفق قواعد اليوم. راجع الموازنة ثم اعتمدها بالطريقة المعتادة.</p>}
    {impact&&<section className="rounded-xl border p-3 space-y-2" style={{borderColor:"#c27c14"}} role="alert" data-testid="archived-vehicle-impact">
     <strong className="txt-warning">⚠️ تعديل مالي استثنائي بعد الاعتماد</strong>
