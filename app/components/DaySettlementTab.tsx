@@ -360,7 +360,6 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
        <button type="button" className="flex-1 min-w-0 flex justify-between text-start items-center gap-2 py-2 link-inline" onClick={()=>setDetail(e)}>
         <span>{e.car_type} · {e.service_type}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
        </button>
-       {canApproveVariance&&<button type="button" className="btn-secondary txt-danger shrink-0 text-sm" data-testid="delete-vehicle-row" onClick={()=>setDeleting(e)}>حذف السيارة</button>}
       </div>)}</div>
     </details>
    </section>
@@ -506,7 +505,6 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     <button type="button" className="flex-1 min-w-0 text-start" onClick={()=>{setFilter(null);setDetail(e);}}>
      <strong>{e.car_type} · {e.service_type}</strong><span className="block txt-muted text-xs">{[Number(e.cash_paid)>0&&"نقد "+formatCurrency(e.cash_paid),Number(e.card_paid)>0&&"شبكة "+formatCurrency(e.card_paid),filter==="crew"&&"مستحق الفريق "+formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))].filter(Boolean).join(" · ")}</span>
     </button>
-    {canApproveVariance&&<button type="button" className="btn-secondary txt-danger shrink-0 text-sm" data-testid="delete-vehicle-filter" onClick={()=>{setFilter(null);setDeleting(e);}}>حذف السيارة</button>}
    </div>)}
   </Modal>}
   {detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
@@ -524,7 +522,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     {detail.notes?.trim()&&<div className="rounded-xl border p-3 text-sm"><span className="txt-muted block text-xs">ملاحظات</span>{detail.notes}</div>}
    </div>
    {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{startEdit(detail);setDetail(null);}}>تصحيح العملية قبل الاعتماد</button>}
-   {canApproveVariance&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
+   {canApproveVariance&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" data-testid="delete-vehicle-detail" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
   </Modal>}
   {deleting&&<DeleteVehicleDialog entry={deleting} onClose={()=>setDeleting(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setDeleting(null);setLateNotice("تم حذف السيارة من يوم "+receipt.day+" وتحديث الحسابات"+(receipt.month_reapproved?" والشهر المعتمد":"")+". فرق مستحقات الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
   {editing&&<Modal title="تصحيح مالي موثق" onClose={()=>setEditing(null)}>

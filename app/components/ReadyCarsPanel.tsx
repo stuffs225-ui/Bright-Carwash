@@ -5,6 +5,8 @@ import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection,workerTime,type WorkerLocale} from "@/lib/workerI18n";
 import {CollectionSummary} from "./CollectionSummary";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
+import {Modal} from "./Modal";
+import {formatCurrency} from "@/lib/business";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
  status:"washing"|"ready"|"delivered";photoAvailable:boolean;readyAt:string|null;
@@ -64,6 +66,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const [filter,setFilter]=useState<CarFilter>("all");
  const [scope,setScope]=useState<"today"|"unapproved">("today");
  const [deleting,setDeleting]=useState<Car|null>(null);
+ const [detail,setDetail]=useState<Car|null>(null);
  const headers=useCallback(async(contentType=true)=>{
   const h:Record<string,string>={};
   if(contentType)h["content-type"]="application/json";
@@ -299,14 +302,17 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
     <div className="space-y-3">{visibleCars.map(car=><div key={car.id}
       className="rounded-xl p-3 border space-y-3" style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>
      <div className="flex flex-wrap justify-between gap-2">
-      <div className="min-w-0">
+      {manager?<button type="button" className="min-w-0 flex-1 text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>
+       <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
+       <span className="block txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></span>
+       <span className="block text-xs mt-1 link-inline">تفاصيل السيارة</span>
+      </button>:<div className="min-w-0">
        <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
        <p className="txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></p>
-      </div>
+      </div>}
       <span className={car.status==="delivered"?"txt-muted":"txt-warning"}>
        {tt(STATUS_KEYS[displayStatus(car.status)])}</span>
      </div>
-     {manager&&<button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car" disabled={bulkBusy||pendingCount>0||!!busy||!!deleting} onClick={()=>setDeleting(car)}>حذف السيارة</button>}
      {car.status!=="delivered"&&<>
       <div className="grid grid-cols-2 gap-2" data-testid="direct-ready-actions">
        <button type="button" className="btn-primary py-3"
@@ -335,6 +341,21 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
     </div>)}</div>}
 
   </>}
+  {manager&&detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
+   <div className="space-y-3" dir="rtl">
+    <div className="rounded-xl p-4 tone-emerald text-center">
+     <span className="block text-sm">{workerCarName(locale,detail.carType)} · {workerServiceName(locale,detail.serviceType)}</span>
+     <strong className="block text-2xl mt-1" dir="ltr">{formatCurrency(Number(detail.cash)+Number(detail.card))}</strong>
+     <span className="block text-xs mt-1">{detail.date} · {workerTime(detail.occurredAt,locale)}</span>
+    </div>
+    <div className="rounded-xl border divide-y px-3" style={{borderColor:"var(--border)"}}>
+     {Number(detail.cash)>0&&<div className="flex justify-between py-3"><span>نقد</span><strong dir="ltr">{formatCurrency(detail.cash)}</strong></div>}
+     {Number(detail.card)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card)}</strong></div>}
+     {Number(detail.discount)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount)}</strong></div>}
+    </div>
+    <button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car-detail" disabled={bulkBusy||pendingCount>0||!!busy||!!deleting} onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>
+   </div>
+  </Modal>}
   {manager&&deleting&&<DeleteVehicleDialog entry={{id:deleting.id,car_type:deleting.carType,service_type:deleting.serviceType,cash_paid:deleting.cash,card_paid:deleting.card}} onClose={()=>setDeleting(null)} onSaved={async()=>{++revision.current;setCars(rows=>rows.filter(row=>row.id!==deleting.id));setDeleting(null);await Promise.all([load(),loadSummary()]);window.dispatchEvent(new Event("carwash:data-changed"));setNotice("تم حذف السيارة وتحديث الحسابات.");}}/>}
  </section>;
 }
