@@ -38,7 +38,7 @@ begin
  select status into v_status from public.carwash_days
  where business_date=v_date for share;
  if v_status<>'open' then
-  if not (v_status='approved' and v_role in ('owner','manager') and exists(
+  if not (v_status in ('approved','awaiting_owner') and v_role in ('owner','manager') and exists(
    select 1 from private.carwash_late_entry_permit a
    where a.entry_id=new.id and a.business_date=v_date and a.actor=auth.uid()
     and a.tx=txid_current() and new.created_by=a.actor
@@ -117,14 +117,14 @@ begin
  or round(p_cash,2)<>p_cash or round(p_card,2)<>p_card
  or p_cash+p_card<=0 or p_cash+p_card>5000 then raise exception 'راجع التاريخ والمبالغ';end if;
  select * into v_day from public.carwash_days where business_date=p_day;
- if not found or v_day.status<>'approved' then raise exception 'اليوم غير معتمد';end if;
+ if not found or v_day.status not in ('approved','awaiting_owner') then raise exception 'اليوم ليس في الأرشيف أو بانتظار الاعتماد';end if;
  select * into v_month from public.accounting_months where period=v_period;
  select * into v_settlement from public.carwash_day_settlements where business_date=p_day;
  select count(*),coalesce(sum(cash_paid),0),coalesce(sum(card_paid),0)
  into v_count,v_cash,v_card from public.entries where business_date=p_day and deleted_at is null;
  v_crew:=case when exists(select 1 from public.carwash_crew_payroll where p_day>=starts_on)
  then private.carwash_vehicle_crew_wage(p_cash+p_card) else 0 end;
- return jsonb_build_object('day',p_day,'period',v_period,'month_status',coalesce(v_month.status,'open'),
+ return jsonb_build_object('day',p_day,'day_status',v_day.status,'period',v_period,'month_status',coalesce(v_month.status,'open'),
  'month_version',coalesce(v_month.version,0),'cars',v_count,'cash',v_cash,'card',v_card,
  'add_cash',p_cash,'add_card',p_card,'crew_delta',v_crew,'settlement_exists',v_settlement.id is not null,
  'actual_cash',v_settlement.actual_cash,'terminal_card',v_settlement.terminal_card,
@@ -174,7 +174,7 @@ begin
   'crew_delta',(p_confirmed_impact->>'crew_delta')::numeric,'settlement_exists',p_confirmed_impact->'settlement_exists');
  end if;
  select * into v_day from public.carwash_days where business_date=p_day for update;
- if not found or v_day.status<>'approved' then raise exception 'اختر يومًا معتمدًا من الأرشيف';end if;
+ if not found or v_day.status not in ('approved','awaiting_owner') then raise exception 'اختر يومًا معتمدًا أو بانتظار الاعتماد';end if;
  -- Serialize with monthly close, including months that do not yet have a row.
  insert into public.accounting_months(period) values(v_period) on conflict(period) do nothing;
  select * into v_month from public.accounting_months where period=v_period for update;
@@ -239,4 +239,122 @@ returns jsonb language sql security invoker set search_path='' as $wrap$
 $wrap$;
 revoke all on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.carwash_add_archived_vehicle(uuid,date,uuid,numeric,numeric,text,jsonb) to authenticated;
+
+-- All dates: a guarded logical cancellation, never a physical DELETE.
+CREATE OR REPLACE FUNCTION private.freeze_carwash_settled_day()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_status text;v_old_day date;v_new_day date;
+begin
+ v_old_day:=old.business_date;
+ if v_old_day is null then return new;end if;
+ v_new_day:=(new.occurred_at at time zone 'Asia/Riyadh')::date;
+ if new.business_date is distinct from v_old_day or v_new_day<>v_old_day
+ then raise exception 'Cannot move a recorded car across business dates';end if;
+ select status into v_status from public.carwash_days
+ where business_date=v_old_day for share;
+ if v_status<>'open' and not (
+  old.deleted_at is null and new.deleted_at is not null
+  and new.car_type is not distinct from old.car_type
+  and new.service_type is not distinct from old.service_type
+  and new.cash_paid is not distinct from old.cash_paid
+  and new.card_paid is not distinct from old.card_paid
+  and new.discount_amount is not distinct from old.discount_amount
+  and new.occurred_at is not distinct from old.occurred_at
+  and new.addon_ids is not distinct from old.addon_ids
+  and exists(select 1 from private.carwash_late_entry_permit p
+   where p.entry_id=old.id and p.business_date=v_old_day and p.actor=auth.uid() and p.tx=txid_current())
+ ) then raise exception 'Approved/reviewed day is frozen';end if;
+ return new;
+end
+$function$;
+create or replace function private.carwash_vehicle_delete_impact(p_entry uuid)
+returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare e public.entries%rowtype; d public.carwash_days%rowtype; m public.accounting_months%rowtype; s public.carwash_day_settlements%rowtype; n integer; c numeric; k numeric; w numeric; v_period text;
+begin
+ if auth.uid() is null or not exists(select 1 from public.app_members where user_id=auth.uid() and active and role in ('manager','owner')) then raise exception 'صلاحية المدير مطلوبة';end if;
+ select * into e from public.entries where id=p_entry and deleted_at is null;
+ if not found or e.business_date is null then raise exception 'السيارة غير موجودة أو محذوفة';end if;
+ if e.shift_id is not null or exists(select 1 from public.carwash_inventory_movements where entry_id=e.id) then raise exception 'هذه السيارة مرتبطة بحركة مخزون أو وردية قديمة وتحتاج تسوية مستقلة';end if;
+ select * into d from public.carwash_days where business_date=e.business_date;
+ if not found then raise exception 'اليوم غير موجود';end if;
+ v_period:=to_char(e.business_date,'YYYY-MM');
+ select * into m from public.accounting_months where accounting_months.period=v_period;
+ select * into s from public.carwash_day_settlements where business_date=e.business_date;
+ select count(*),coalesce(sum(cash_paid),0),coalesce(sum(card_paid),0) into n,c,k from public.entries where business_date=e.business_date and deleted_at is null;
+ w:=case when exists(select 1 from public.carwash_crew_payroll where e.business_date>=starts_on) then private.carwash_vehicle_crew_wage(e.gross) else 0 end;
+ return jsonb_build_object('entry_id',e.id,'day',e.business_date,'day_status',d.status,'period',v_period,
+ 'month_status',coalesce(m.status,'open'),'month_version',coalesce(m.version,0),
+ 'cars',n,'cash',c,'card',k,'remove_cash',e.cash_paid,'remove_card',e.card_paid,'crew_delta',-w,
+ 'settlement_exists',s.id is not null,'actual_cash',s.actual_cash,'terminal_card',s.terminal_card,
+ 'cash_difference_after',case when s.id is not null then s.actual_cash-c+e.cash_paid end,
+ 'card_difference_after',case when s.id is not null then s.terminal_card-k+e.card_paid end);
+end $fn$;
+revoke all on function private.carwash_vehicle_delete_impact(uuid) from public,anon,authenticated,service_role;
+grant execute on function private.carwash_vehicle_delete_impact(uuid) to authenticated;
+create or replace function public.carwash_vehicle_delete_impact(p_entry uuid)
+returns jsonb language sql security invoker set search_path='' as $fn$
+ select private.carwash_vehicle_delete_impact(p_entry);
+$fn$;
+revoke all on function public.carwash_vehicle_delete_impact(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.carwash_vehicle_delete_impact(uuid) to authenticated;
+create or replace function private.carwash_delete_vehicle(p_entry uuid,p_request uuid,p_reason text,p_confirmed_impact jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare actor uuid:=auth.uid(); e public.entries%rowtype; d public.carwash_days%rowtype; m public.accounting_months%rowtype;
+ v_period text; impact jsonb; tag text; before_w numeric; after_w numeric; delta numeric; n integer; c numeric; k numeric; w numeric; revised boolean:=false;
+begin
+ if actor is null or not exists(select 1 from public.app_members where user_id=actor and active and role in ('manager','owner')) then raise exception 'صلاحية المدير مطلوبة';end if;
+ if p_entry is null or p_request is null or length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 or p_confirmed_impact is null or jsonb_typeof(p_confirmed_impact)<>'object' then raise exception 'راجع سبب الحذف والتأكيد';end if;
+ tag:='حذف موثق ['||p_request::text||'] — '||trim(p_reason);
+ select * into e from public.entries where id=p_entry;
+ if not found or e.business_date is null then raise exception 'السيارة غير موجودة';end if;
+ select * into d from public.carwash_days where business_date=e.business_date for update;
+ if not found then raise exception 'اليوم غير موجود';end if;
+ v_period:=to_char(e.business_date,'YYYY-MM');
+ insert into public.accounting_months(period) values(v_period) on conflict(period) do nothing;
+ select * into m from public.accounting_months where period=v_period for update;
+ select * into e from public.entries where id=p_entry for update;
+ if e.deleted_at is not null then
+  if position(tag in coalesce(e.notes,''))=0 then raise exception 'السيارة محذوفة بالفعل؛ حدّث الصفحة';end if;
+  return jsonb_build_object('ok',true,'replayed',true,'day',e.business_date,'period',v_period,'month_reapproved',p_confirmed_impact->>'month_status'='approved','crew_delta',(p_confirmed_impact->>'crew_delta')::numeric);
+ end if;
+ impact:=private.carwash_vehicle_delete_impact(p_entry);
+ if impact is distinct from p_confirmed_impact then raise exception 'تغيرت الأرقام أو حالة اليوم؛ راجع الأثر ووافق من جديد';end if;
+ delta:=(impact->>'crew_delta')::numeric;
+ select coalesce(sum(amount),0) into before_w from public.expenses where crew_business_date=e.business_date and deleted_at is null;
+ if m.status='approved' then
+  perform public.reopen_carwash_month(v_period,tag); revised:=true;
+ end if;
+ insert into private.carwash_late_entry_permit values(e.id,e.business_date,actor,txid_current());
+ update public.entries set deleted_at=now(),notes=concat_ws(E'\n',nullif(notes,''),tag) where id=e.id and deleted_at is null;
+ if not found then raise exception 'لم يتأكد حذف السيارة';end if;
+ select count(*),coalesce(sum(cash_paid),0),coalesce(sum(card_paid),0),
+ coalesce(sum(case when e.business_date>=date '2026-12-03' then private.carwash_vehicle_crew_wage(gross) when car_type in ('سيارة صغيرة','سيارة كبيرة','شاحنة') then 10 else 0 end),0)
+ into n,c,k,w from public.entries where business_date=e.business_date and deleted_at is null;
+ update public.carwash_day_settlements set cars=n,recorded_cash=c,recorded_card=k,expected_cash=c,collective_tens=w,
+ cash_difference=actual_cash-c,card_difference=terminal_card-k,
+ difference_reason=concat_ws(E'\n',nullif(difference_reason,''),tag),variance_approved_by=null,variance_approved_at=null
+ where business_date=e.business_date;
+ select coalesce(sum(amount),0) into after_w from public.expenses where crew_business_date=e.business_date and deleted_at is null;
+ if after_w-before_w<>delta then raise exception 'لم تتطابق تسوية استحقاق الفريق؛ لم يحفظ الحذف';end if;
+ if revised then
+  select * into m from public.approve_carwash_month(v_period);
+  if m.status<>'approved' or m.version<>(impact->>'month_version')::integer+1
+   or not exists(select 1 from public.accounting_month_report_versions where month_id=m.id and version=m.version) then raise exception 'لم يتأكد تحديث الشهر';end if;
+ end if;
+ delete from private.carwash_late_entry_permit where entry_id=e.id and tx=txid_current();
+ return jsonb_build_object('ok',true,'replayed',false,'day',e.business_date,'period',v_period,'month_reapproved',revised,'crew_delta',delta,'cars',n,'cash',c,'card',k);
+end $fn$;
+revoke all on function private.carwash_delete_vehicle(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function private.carwash_delete_vehicle(uuid,uuid,text,jsonb) to authenticated;
+create or replace function public.carwash_delete_vehicle(p_entry uuid,p_request uuid,p_reason text,p_confirmed_impact jsonb)
+returns jsonb language sql security invoker set search_path='' as $fn$
+ select private.carwash_delete_vehicle(p_entry,p_request,p_reason,p_confirmed_impact);
+$fn$;
+revoke all on function public.carwash_delete_vehicle(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.carwash_delete_vehicle(uuid,uuid,text,jsonb) to authenticated;
+
 commit;

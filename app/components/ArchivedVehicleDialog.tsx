@@ -4,7 +4,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
 import {Modal} from "./Modal";
 type Preset={id:string;car_type:string;service_type:string;amount:number};
-type Impact={day:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;add_cash:number;add_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
+type Impact={day:string;day_status:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;add_cash:number;add_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
 export type ArchivedVehicleReceipt={ok:true;day:string;period:string;month_reapproved:boolean;month_version:number;crew_delta:number;settlement_exists:boolean};
 type Payload={p_id:string;p_day:string;p_preset:string;p_cash:number;p_card:number;p_reason:string;p_confirmed_impact:Impact};
 export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:string;openDay?:boolean;onClose:()=>void;onSaved:(receipt:ArchivedVehicleReceipt)=>Promise<void>|void}){
@@ -102,7 +102,7 @@ export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:s
    {impact&&<section className="rounded-xl border p-3 space-y-2" style={{borderColor:"#c27c14"}} role="alert" data-testid="archived-vehicle-impact">
     <strong className="txt-warning">⚠️ تعديل مالي استثنائي بعد الاعتماد</strong>
     <p className="text-sm">هذه العملية تؤثر على السجلات المعتمدة؛ استخدمها فقط عند نسيان تسجيل سيارة ولا تكررها دون ضرورة.</p>
-    <p>اليوم المعتمد: <strong>{impact.day}</strong></p>
+    <p>اليوم: <strong>{impact.day}</strong> — {impact.day_status==="approved"?"معتمد":"بانتظار الاعتماد"}</p>
     <p>الشهر: <strong>{impact.period}</strong> — {impact.month_status==="approved"?"معتمد؛ سيعاد تحديثه واعتماده بإصدار جديد":impact.month_status==="reopened"?"معاد فتحه؛ ستحدث أرقامه دون اعتماده تلقائيًا":"غير معتمد؛ ستحدث أرقامه فقط"}</p>
     <p>عدد السيارات: {impact.cars} ← {impact.cars+1}</p>
     <p>زيادة التحصيل: {formatCurrency(impact.add_cash+impact.add_card)} (نقد {formatCurrency(impact.add_cash)}، شبكة {formatCurrency(impact.add_card)})</p>

@@ -10,7 +10,7 @@ describe("archived vehicle release contract",()=>{
   expect(sql).not.toMatch(/set\s+actual_cash\s*=/);
  });
  it("keeps the approval, blocks unauthenticated direct inserts, and deduplicates",()=>{
-  expect(sql).toContain("v_day.status<>'approved'");
+  expect(sql).toContain("v_day.status not in ('approved','awaiting_owner')");
   expect(sql).toContain("a.tx=txid_current()");
   expect(sql).toContain("v_old.client_mutation_id is distinct from v_key");
   expect(sql).not.toContain("update public.carwash_days set");
@@ -18,5 +18,8 @@ describe("archived vehicle release contract",()=>{
   expect(sql).toContain("perform public.reopen_carwash_month");
   expect(sql).toContain("from public.approve_carwash_month");
   expect(sql).toContain("v_crew_after-v_crew_before<>v_delta");
+  expect(sql).toContain("update public.entries set deleted_at=now()");
+  expect(sql).toContain("after_w-before_w<>delta");
+  expect(sql).not.toMatch(/delete from public\.entries/i);
  });
 });

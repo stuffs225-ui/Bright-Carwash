@@ -8,7 +8,7 @@ declare
  m uuid:='22222222-2222-4222-8222-222222222222';
  preset uuid:='a1000000-0000-4000-8000-000000000001';
  d date; c uuid; req uuid; p jsonb; result jsonb; v_month public.accounting_months%rowtype;
- old_snapshot jsonb; old_crew numeric; rejected boolean; d_late date:=date '2026-12-05';
+ old_snapshot jsonb; old_crew numeric; rejected boolean; deletion uuid; d_late date:=date '2026-12-05';
 begin
  -- Historical approved month, including an actual counted cash record.
  d:=date '2026-11-26';
@@ -40,6 +40,15 @@ begin
  if not exists(select 1 from public.entries where id=req and occurred_at=(d::timestamp+interval '23 hours 59 minutes') at time zone 'Asia/Riyadh') then raise exception 'Wrong Riyadh timestamp';end if;
  result:=public.carwash_add_archived_vehicle(req,d,preset,0,25,'Forgot archived test vehicle',p);
  if not (result->>'replayed')::boolean or (select version from public.accounting_months where id=v_month.id)<>2 then raise exception 'Replay changed approval version';end if;
+ -- Cancel the added archived car, version the month again, and preserve its historical count.
+ p:=public.carwash_vehicle_delete_impact(req);
+ deletion:=gen_random_uuid();
+ result:=public.carwash_delete_vehicle(req,deletion,'Duplicate archived vehicle test',p);
+ if not (result->>'month_reapproved')::boolean or (select version from public.accounting_months where id=v_month.id)<>3 then raise exception 'Deletion did not revise approved month';end if;
+ if not exists(select 1 from public.entries where id=req and deleted_at is not null) then raise exception 'Not logically deleted';end if;
+ if not exists(select 1 from public.carwash_day_settlements where business_date=d and cars=1 and recorded_card=0 and actual_cash=25) then raise exception 'Deletion did not reconcile daily count';end if;
+ result:=public.carwash_delete_vehicle(req,deletion,'Duplicate archived vehicle test',p);
+ if not (result->>'replayed')::boolean or (select version from public.accounting_months where id=v_month.id)<>3 then raise exception 'Deletion replay changed month';end if;
  -- Wage-enabled day, month still open (or no monthly approval).
  d:=d_late;
  insert into public.entries(car_type,service_type,cash_paid,card_paid,occurred_at,created_by)
@@ -55,7 +64,19 @@ begin
  if (select amount from public.expenses where crew_business_date=d and deleted_at is null)<>15 then raise exception 'Crew accrued expense wrong';end if;
  if exists(select 1 from public.carwash_day_settlements where business_date=d) then raise exception 'Invented missing historic count';end if;
  if exists(select 1 from public.carwash_crew_payroll_payments) then raise exception 'Invented payout';end if;
+ p:=public.carwash_vehicle_delete_impact(req);
+ result:=public.carwash_delete_vehicle(req,gen_random_uuid(),'Duplicate wage vehicle test',p);
+ if (result->>'crew_delta')::numeric<>-5 or (public.carwash_crew_statement()->>'balance')::numeric<>old_crew then raise exception 'Deletion wage delta wrong';end if;
+ if (select amount from public.expenses where crew_business_date=d and deleted_at is null)<>10 then raise exception 'Deletion did not correct accrued expense';end if;
+ -- An unapproved day uses the same guarded cancellation and remains open.
+ d:=date '2026-12-06';
+ insert into public.entries(car_type,service_type,cash_paid,card_paid,occurred_at,created_by)
+ values('سيارة صغيرة','اختبار الإضافة المتأخرة',25,0,(d::timestamp+interval '12 hours') at time zone 'Asia/Riyadh',m) returning id into c;
+ p:=public.carwash_vehicle_delete_impact(c);
+ result:=public.carwash_delete_vehicle(c,gen_random_uuid(),'Open day duplicate test',p);
+ if not exists(select 1 from public.carwash_days where business_date=d and status='open') or not exists(select 1 from public.entries where id=c and deleted_at is not null) then raise exception 'Open day delete failed';end if;
  -- Neither non-member nor direct old-day insert can bypass guarded RPC.
+ d:=d_late;
  rejected:=false;
  begin
   insert into public.entries(car_type,service_type,cash_paid,card_paid,occurred_at,created_by)
@@ -68,4 +89,4 @@ begin
  if not rejected then raise exception 'Non-member read accepted';end if;
 end $test$;
 rollback;
-select 'ARCHIVED CAR: APPROVAL VERSION, CONSENT, RIYADH, IDEMPOTENCY, WAGES PASSED' as result;
+select 'ARCHIVED CAR: APPROVAL VERSION, CONSENT, RIYADH, IDEMPOTENCY, WAGES, LOGICAL DELETE PASSED' as result;
