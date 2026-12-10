@@ -7,7 +7,7 @@ import {Modal} from "./Modal";
 type Impact={entry_id:string;day:string;day_status:string;period:string;month_status:string;month_version:number;cars:number;cash:number;card:number;remove_cash:number;remove_card:number;crew_delta:number;settlement_exists:boolean;cash_difference_after:number|null;card_difference_after:number|null};
 type Receipt={ok:true;day:string;period:string;month_reapproved:boolean;crew_delta:number};
 type Payload={p_entry:string;p_request:string;p_reason:string;p_confirmed_impact:Impact};
-export function DeleteVehicleDialog({entry,onClose,onSaved}:{entry:Entry;onClose:()=>void;onSaved:(receipt:Receipt)=>Promise<void>|void}){
+export function DeleteVehicleDialog({entry,onClose,onSaved}:{entry:Pick<Entry,"id"|"car_type"|"service_type"|"cash_paid"|"card_paid">;onClose:()=>void;onSaved:(receipt:Receipt)=>Promise<void>|void}){
  const [impact,setImpact]=useState<Impact|null>(null),[reason,setReason]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false);
  const pending=useRef<Payload|null>(null),lock=useRef(false);
  async function preview(){

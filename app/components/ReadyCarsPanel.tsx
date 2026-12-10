@@ -4,6 +4,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection,workerTime,type WorkerLocale} from "@/lib/workerI18n";
 import {CollectionSummary} from "./CollectionSummary";
+import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
  status:"washing"|"ready"|"delivered";photoAvailable:boolean;readyAt:string|null;
@@ -62,6 +63,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const [summaryError,setSummaryError]=useState("");
  const [filter,setFilter]=useState<CarFilter>("all");
  const [scope,setScope]=useState<"today"|"unapproved">("today");
+ const [deleting,setDeleting]=useState<Car|null>(null);
  const headers=useCallback(async(contentType=true)=>{
   const h:Record<string,string>={};
   if(contentType)h["content-type"]="application/json";
@@ -304,6 +306,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
       <span className={car.status==="delivered"?"txt-muted":"txt-warning"}>
        {tt(STATUS_KEYS[displayStatus(car.status)])}</span>
      </div>
+     {manager&&<button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car" disabled={bulkBusy||pendingCount>0||!!busy||!!deleting} onClick={()=>setDeleting(car)}>حذف السيارة</button>}
      {car.status!=="delivered"&&<>
       <div className="grid grid-cols-2 gap-2" data-testid="direct-ready-actions">
        <button type="button" className="btn-primary py-3"
@@ -332,5 +335,6 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
     </div>)}</div>}
 
   </>}
+  {manager&&deleting&&<DeleteVehicleDialog entry={{id:deleting.id,car_type:deleting.carType,service_type:deleting.serviceType,cash_paid:deleting.cash,card_paid:deleting.card}} onClose={()=>setDeleting(null)} onSaved={async()=>{++revision.current;setCars(rows=>rows.filter(row=>row.id!==deleting.id));setDeleting(null);await Promise.all([load(),loadSummary()]);window.dispatchEvent(new Event("carwash:data-changed"));setNotice("تم حذف السيارة وتحديث الحسابات.");}}/>}
  </section>;
 }

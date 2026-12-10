@@ -356,9 +356,12 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     <details className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
      <summary className="cursor-pointer font-semibold">العمليات ({rows.length})</summary>
      <div className="mt-3 space-y-2">{rows.map(e=>
-      <button type="button" key={e.id} className="w-full flex justify-between text-start items-center border-b py-3 link-inline" onClick={()=>setDetail(e)}>
-       <span>{e.car_type} · {e.service_type}</span><strong>{formatCurrency(e.cash_paid+e.card_paid)}</strong>
-      </button>)}</div>
+      <div key={e.id} className="flex items-center gap-2 border-b py-2">
+       <button type="button" className="flex-1 min-w-0 flex justify-between text-start items-center gap-2 py-2 link-inline" onClick={()=>setDetail(e)}>
+        <span>{e.car_type} · {e.service_type}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
+       </button>
+       {canApproveVariance&&<button type="button" className="btn-secondary txt-danger shrink-0 text-sm" data-testid="delete-vehicle-row" onClick={()=>setDeleting(e)}>حذف السيارة</button>}
+      </div>)}</div>
     </details>
    </section>
    {current.status==="open"?(dayIsFinished(selected,now)?
@@ -499,10 +502,12 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
   {filter&&<Modal title="تفاصيل القيود اليومية" onClose={()=>setFilter(null)}>
    {filtered.length===0&&<p className="txt-muted">لا توجد عمليات مطابقة لهذا العرض.</p>}
-   {filtered.map(e=><button type="button" key={e.id} className="w-full text-start border-b py-2" onClick={()=>{setFilter(null);setDetail(e);}}>
-    {e.car_type} · {e.service_type} · كاش {formatCurrency(e.cash_paid)} · شبكة {formatCurrency(e.card_paid)}
-    {filter==="crew"&&<> · مستحق الفريق {formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))}</>}
-   </button>)}
+   {filtered.map(e=><div key={e.id} className="flex items-center gap-2 border-b py-2">
+    <button type="button" className="flex-1 min-w-0 text-start" onClick={()=>{setFilter(null);setDetail(e);}}>
+     <strong>{e.car_type} · {e.service_type}</strong><span className="block txt-muted text-xs">{[Number(e.cash_paid)>0&&"نقد "+formatCurrency(e.cash_paid),Number(e.card_paid)>0&&"شبكة "+formatCurrency(e.card_paid),filter==="crew"&&"مستحق الفريق "+formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))].filter(Boolean).join(" · ")}</span>
+    </button>
+    {canApproveVariance&&<button type="button" className="btn-secondary txt-danger shrink-0 text-sm" data-testid="delete-vehicle-filter" onClick={()=>{setFilter(null);setDeleting(e);}}>حذف السيارة</button>}
+   </div>)}
   </Modal>}
   {detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
    <div className="space-y-3" dir="rtl">
@@ -519,7 +524,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     {detail.notes?.trim()&&<div className="rounded-xl border p-3 text-sm"><span className="txt-muted block text-xs">ملاحظات</span>{detail.notes}</div>}
    </div>
    {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{startEdit(detail);setDetail(null);}}>تصحيح العملية قبل الاعتماد</button>}
-   {canApproveVariance&&dayDataReady&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
+   {canApproveVariance&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
   </Modal>}
   {deleting&&<DeleteVehicleDialog entry={deleting} onClose={()=>setDeleting(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setDeleting(null);setLateNotice("تم حذف السيارة من يوم "+receipt.day+" وتحديث الحسابات"+(receipt.month_reapproved?" والشهر المعتمد":"")+". فرق مستحقات الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
   {editing&&<Modal title="تصحيح مالي موثق" onClose={()=>setEditing(null)}>
