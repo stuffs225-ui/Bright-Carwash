@@ -71,10 +71,10 @@ AS $function$
   where b.deleted_at is null and b.shift_date>=cfg.starts_on
    and b.shift_date<=(now() at time zone 'Asia/Riyadh')::date
  ), payments as (
-  select p.id::text,p.business_date as date,p.cash_paid as cash,p.bank_paid as bank,p.recorded_at as at
+  select p.id::text,p.business_date as date,p.cash_paid as cash,p.bank_paid as bank,p.recorded_at as at,p.note
   from public.carwash_crew_payroll_payments p,cfg where p.business_date>=cfg.starts_on and p.deleted_at is null
   union all
-  select 'legacy:'||p.business_date,p.business_date,p.cash_paid,p.bank_paid,p.recorded_at
+  select 'legacy:'||p.business_date,p.business_date,p.cash_paid,p.bank_paid,p.recorded_at,p.note
   from public.carwash_crew_payouts p,cfg
   where p.business_date>=cfg.starts_on and p.cash_paid+p.bank_paid>0
  ), totals as (
@@ -199,7 +199,7 @@ returns jsonb language plpgsql security definer set search_path='' as $fn$
 declare v_day date; v_before jsonb; v_delta numeric; v_balance numeric; v_status text; v_version integer; v_period text; v_old numeric; v_paid numeric; v_cash_id uuid;
 begin
  if auth.uid() is null or not exists(select 1 from public.app_members where user_id=auth.uid() and active and role in ('manager','owner')) then raise exception 'صلاحية المدير مطلوبة';end if;
- if p_id is null or p_void is null or p_kind not in ('payment','bonus') or p_cash is null or p_bank is null or p_note is null or p_cash<0 or p_bank<0 or p_cash+p_bank>100000 or round(p_cash,2)<>p_cash or round(p_bank,2)<>p_bank or length(p_note)>500 or (not p_void and p_cash+p_bank<=0) or (p_kind='bonus' and (p_bank<>0 or (not p_void and length(trim(p_note))<5))) then raise exception 'راجع المبلغ والبيانات';end if;
+ if p_id is null or p_void is null or p_kind is null or p_kind not in ('payment','bonus') or p_cash is null or p_bank is null or p_note is null or p_cash<0 or p_bank<0 or p_cash+p_bank>100000 or round(p_cash,2)<>p_cash or round(p_bank,2)<>p_bank or length(p_note)>500 or (not p_void and p_cash+p_bank<=0) or (p_kind='bonus' and (p_bank<>0 or (not p_void and length(trim(p_note))<5))) then raise exception 'راجع المبلغ والبيانات';end if;
  if p_kind='payment' then
   select to_jsonb(p),p.business_date,p.cash_paid+p.bank_paid,p.cash_movement_id into v_before,v_day,v_old,v_cash_id from public.carwash_crew_payroll_payments p where p.id=p_id and p.deleted_at is null;
   v_delta:=v_old-case when p_void then 0 else p_cash+p_bank end;

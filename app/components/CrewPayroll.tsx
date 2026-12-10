@@ -1,13 +1,14 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
+import {CrewCorrectionDialog,type CrewCorrectionItem} from "./CrewCorrectionDialog";
 import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
 
 type Statement={
  startsOn:string; opening:number; earned:number; paid:number; balance:number;
  wages?:number; bonusTotal?:number; bonuses?:{id:string;date:string;amount:number;reason:string;at:string;paid?:number}[];
  days:{date:string;cars:number;earned:number;status:string}[];
- payments:{id:string;date:string;cash:number;bank:number;at:string}[];
+ payments:{id:string;date:string;cash:number;bank:number;at:string;note?:string}[];
 };
 
 export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOnly=false}:{
@@ -23,6 +24,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
  const [bank,setBank]=useState("");
  const [note,setNote]=useState("");
  const [limit,setLimit]=useState(7);
+ const [correction,setCorrection]=useState<CrewCorrectionItem|null>(null);
  const requestId=useRef<{id:string;payload:string}>();
  const saving=useRef(false);
  const refresh=useCallback(async()=>{
@@ -152,10 +154,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
      {statement.payments.length===0&&<p className="txt-muted text-sm">{t("payroll.empty")}</p>}
      <ul className="divide-y">
       {statement.payments.slice(0,limit).map(payment=><li key={payment.id} className="py-2 flex justify-between gap-2 text-sm">
-       <span>{workerDate(payment.date,locale)}
-        <span className="block txt-muted">{[payment.cash>0&&t("payroll.cash")+" "+workerMoney(payment.cash),
-         payment.bank>0&&t("payroll.bank")+" "+workerMoney(payment.bank)].filter(Boolean).join(" · ")}</span>
-       </span><strong dir="ltr">{workerMoney(payment.cash+payment.bank)}</strong>
+       {manager&&!payment.id.startsWith("legacy:")?<button type="button" className="w-full flex justify-between gap-2 text-start" data-testid="crew-payment-detail" onClick={()=>setCorrection({kind:"payment",id:payment.id,date:payment.date,cash:payment.cash,bank:payment.bank,note:payment.note})}><span>{workerDate(payment.date,locale)}<span className="block txt-muted">{[payment.cash>0&&t("payroll.cash")+" "+workerMoney(payment.cash),payment.bank>0&&t("payroll.bank")+" "+workerMoney(payment.bank)].filter(Boolean).join(" · ")}</span></span><strong dir="ltr">{workerMoney(payment.cash+payment.bank)}</strong></button>:<><span>{workerDate(payment.date,locale)}<span className="block txt-muted">{[payment.cash>0&&t("payroll.cash")+" "+workerMoney(payment.cash),payment.bank>0&&t("payroll.bank")+" "+workerMoney(payment.bank)].filter(Boolean).join(" · ")}</span></span><strong dir="ltr">{workerMoney(payment.cash+payment.bank)}</strong></>}
       </li>)}
      </ul>
     </section>
@@ -163,12 +162,13 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
    {!!statement.bonuses?.length&&<section className="rounded-xl border p-3">
     <h3 className="font-bold mb-2">{bonusLabels.ledger}</h3>
     <ul className="divide-y">{statement.bonuses.slice(0,limit).map(b=><li key={b.id} className="py-2 flex justify-between gap-2 text-sm">
-     <span>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></span>
+     {manager?<button type="button" className="flex-1 text-start" data-testid="crew-bonus-detail" onClick={()=>setCorrection({kind:"bonus",id:b.id,date:b.date,cash:b.amount,bank:0,note:b.reason,paid:b.paid})}>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></button>:<span>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></span>}
      <span className="text-end"><strong dir="ltr">{workerMoney(b.amount)}</strong>{locale==="ar"&&b.paid!==undefined&&<span className="block txt-muted text-xs">{b.paid>=b.amount?"مصروفة":b.paid>0?"مصروفة جزئيًا: "+workerMoney(b.paid):"غير مصروفة"}</span>}</span>
     </li>)}</ul>
    </section>}
    {Math.max(statement.days.length,statement.payments.length,statement.bonuses?.length??0)>limit&&
     <button type="button" className="btn-secondary" onClick={()=>setLimit(n=>n+14)}>{t("payroll.more")}</button>}
   </>}
+  {manager&&correction&&<CrewCorrectionDialog item={correction} onClose={()=>setCorrection(null)} onSaved={async()=>{await refresh();setCorrection(null);setNotice("تم تصحيح القيد وتحديث الرصيد.");window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
  </section>;
 }

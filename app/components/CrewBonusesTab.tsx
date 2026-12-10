@@ -6,6 +6,7 @@ import {showToast} from "@/lib/toast";
 import {formatCurrency} from "@/lib/business";
 import {riyadhDate} from "@/lib/expenseDates";
 import {ArabicDateField,arabicDate} from "./ArabicDateField";
+import {CrewCorrectionDialog,type CrewCorrectionItem} from "./CrewCorrectionDialog";
 
 type CrewBonus = {id:string;shift_date:string;amount:number;reason:string;created_at:string;deleted_at:string|null};
 
@@ -16,6 +17,7 @@ export function CrewBonusesTab() {
   const [reason,setReason]=useState("");
   const [items,setItems]=useState<CrewBonus[]>([]);
   const [loading,setLoading]=useState(false);
+  const [correction,setCorrection]=useState<CrewCorrectionItem|null>(null);
   const [paidById,setPaidById]=useState<Record<string,number>|null>(null);
   const [error,setError]=useState("");
   const saving=useRef(false);
@@ -67,14 +69,6 @@ export function CrewBonusesTab() {
     }catch(e){showToast(e instanceof Error?e.message:"تعذر تأكيد الحفظ؛ أعد المحاولة بنفس البيانات.","error");}
     finally{saving.current=false;setLoading(false);}
   }
-  async function voidBonus(id:string){
-    if(paidById?.[id]!==0)return;
-    if(!confirm("إلغاء هذه المكافأة غير المصروفة؟ سيبقى سجل التغيير محفوظًا."))return;
-    const {error}=await supabase.from("crew_shift_bonuses")
-      .update({deleted_at:new Date().toISOString()}).eq("id",id);
-    if(error){showToast(error.message,"error");return;}
-    showToast("تم إلغاء المكافأة مع تحديث رصيد مستحقات الفريق.");window.dispatchEvent(new Event("carwash:data-changed"));void refresh();
-  }
   return <div className="space-y-6">
     <section className="card">
       <h2 className="section-title">مكافأة للفريق</h2>
@@ -100,10 +94,10 @@ export function CrewBonusesTab() {
       {items.filter(x=>!x.deleted_at).length===0
         ? <p className="txt-muted">لا توجد مكافآت مسجلة.</p>
         : <div className="space-y-3">{items.filter(x=>!x.deleted_at).map(x=><div key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-          <span>{arabicDate(x.shift_date)} — {formatCurrency(x.amount)} — {x.reason}</span>
-          {paidById?.[x.id]===0?<button type="button" className="btn-secondary" onClick={()=>void voidBonus(x.id)}>إلغاء مع حفظ الأثر</button>:
-           <span className="txt-muted text-xs">{(paidById?.[x.id]??0)>=Number(x.amount)?"مصروفة":(paidById?.[x.id]??0)>0?"مصروفة جزئيًا — لا يمكن الإلغاء":"حالة الصرف غير متحققة — الإلغاء غير متاح"}</span>}
+          <button type="button" className="flex-1 text-start" data-testid="bonus-record-detail" onClick={()=>setCorrection({kind:"bonus",id:x.id,date:x.shift_date,cash:x.amount,bank:0,note:x.reason,paid:paidById?.[x.id]})}>{arabicDate(x.shift_date)} — {formatCurrency(x.amount)} — {x.reason}</button>
+          <span className="txt-muted text-xs">{(paidById?.[x.id]??0)>=Number(x.amount)?"مصروفة":(paidById?.[x.id]??0)>0?"مصروفة جزئيًا":paidById?.[x.id]===0?"غير مصروفة":"حالة الصرف غير متحققة"}</span>
         </div>)}</div>}
     </details>
+    {correction&&<CrewCorrectionDialog item={correction} onClose={()=>setCorrection(null)} onSaved={async()=>{await refresh();setCorrection(null);showToast("تم تصحيح المكافأة وتحديث المستحقات.");window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
   </div>;
 }
