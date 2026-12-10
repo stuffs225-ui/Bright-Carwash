@@ -495,7 +495,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     </div>
    </details>
   </section>
-  {lateDay&&<ArchivedVehicleDialog day={lateDay.date} openDay={lateDay.open} onClose={()=>setLateDay(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateDay(null);setLateNotice("تم حفظ السيارة في يوم "+receipt.day+" الساعة 11:59 مساءً."+ (lateDay.open?" اليوم باقٍ مفتوحًا للمراجعة والاعتماد.":(receipt.month_reapproved?" تم تحديث الشهر المعتمد وإصدار نسخة جديدة.":" تم تحديث الحسابات دون تغيير حالة الاعتماد.")+" فرق مستحقات الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
+  {lateDay&&<ArchivedVehicleDialog day={lateDay.date} openDay={lateDay.open} onClose={()=>setLateDay(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateDay(null);setLateNotice("تم حفظ السيارة في يوم "+receipt.day+" الساعة 11:59 مساءً."+ (lateDay.open?" اليوم باقٍ مفتوحًا للمراجعة والاعتماد.":(receipt.month_reapproved?" تم تحديث الشهر المعتمد وإصدار نسخة جديدة.":" تم تحديث الحسابات دون تغيير حالة الاعتماد.")+" فرق مستحقات الفريق "+formatCurrency(receipt.crew_delta)+"."));}}/>}
   {error&&<div className="card"><p role="alert" className="txt-danger">{error}</p></div>}
   {filter&&<Modal title="تفاصيل القيود اليومية" onClose={()=>setFilter(null)}>
    {filtered.length===0&&<p className="txt-muted">لا توجد عمليات مطابقة لهذا العرض.</p>}

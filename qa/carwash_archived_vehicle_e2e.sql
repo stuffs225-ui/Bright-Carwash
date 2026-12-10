@@ -75,6 +75,24 @@ begin
  p:=public.carwash_vehicle_delete_impact(c);
  result:=public.carwash_delete_vehicle(c,gen_random_uuid(),'Open day duplicate test',p);
  if not exists(select 1 from public.carwash_days where business_date=d and status='open') or not exists(select 1 from public.entries where id=c and deleted_at is not null) then raise exception 'Open day delete failed';end if;
+ -- Pending approval: preserve status.
+ d:=date '2026-12-07';
+ insert into public.entries(car_type,service_type,cash_paid,card_paid,occurred_at,created_by)
+ values('سيارة صغيرة','اختبار الإضافة المتأخرة',25,0,(d::timestamp+interval '12 hours') at time zone 'Asia/Riyadh',m) returning id into c;
+ perform public.carwash_readiness_action(c,'delivered','manager',m,null,null);
+ update public.carwash_days set status='awaiting_owner' where business_date=d;
+ p:=public.carwash_archived_vehicle_impact(d,0,25);
+ req:=gen_random_uuid();
+ result:=public.carwash_add_archived_vehicle(req,d,preset,0,25,'Pending day late vehicle',p);
+ p:=public.carwash_vehicle_delete_impact(req);
+ result:=public.carwash_delete_vehicle(req,gen_random_uuid(),'Pending day duplicate vehicle',p);
+ if not exists(select 1 from public.carwash_days where business_date=d and status='awaiting_owner') then raise exception 'Pending approval changed';end if;
+ d:=(now() at time zone 'Asia/Riyadh')::date;
+ insert into public.entries(car_type,service_type,cash_paid,card_paid,occurred_at,created_by)
+ values('سيارة صغيرة','اختبار الإضافة المتأخرة',25,0,now(),m) returning id into c;
+ p:=public.carwash_vehicle_delete_impact(c);
+ result:=public.carwash_delete_vehicle(c,gen_random_uuid(),'Current day duplicate vehicle',p);
+ if not exists(select 1 from public.entries where id=c and deleted_at is not null) or not exists(select 1 from public.carwash_days where business_date=d and status='open') then raise exception 'Current day cancellation failed';end if;
  -- Neither non-member nor direct old-day insert can bypass guarded RPC.
  d:=d_late;
  rejected:=false;

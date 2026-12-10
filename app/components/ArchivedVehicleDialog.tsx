@@ -75,7 +75,7 @@ export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:s
   try{
    const {data,error,status}=await supabase.rpc("carwash_add_archived_vehicle",payload);
    if(error){
-    if(status>=400&&status<500){pending.current=null;setUncertain(false);setImpact(null);}
+    if(status>=400&&status<500&&status!==429){pending.current=null;setUncertain(false);setImpact(null);}
     throw Error(error.message);
    }
    if(!data?.ok)throw Error("لم يتأكد الحفظ؛ أعد المحاولة بنفس الطلب.");
