@@ -346,7 +346,8 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   {current&&<div ref={detailsRef} id="settlement-selected-day" className="space-y-4 scroll-mt-20" data-testid="settlement-selected-details">
    <section className="card">
     <h3 className="section-title">حسابات {selected}</h3>
-     {dayIsFinished(selected,now)&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay({date:selected,open:current.status==="open"});}}>+ إضافة سيارة لهذا اليوم</button>}
+     {current.status==="open"&&dayIsFinished(selected,now)&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay({date:selected,open:current.status==="open"});}}>+ إضافة سيارة لهذا اليوم</button>}
+     {current.status!=="open"&&dayDataReady&&<p className="txt-muted text-xs">تعديل السيارات في الأيام المعتمدة أو بانتظار الاعتماد غير متاح في هذا الإصدار. البيانات المالية المحفوظة محمية.</p>}
      {lateNotice&&<p role="status" className="txt-cash text-sm">{lateNotice}</p>}
     <CollectionSummary cars={totals.cars} cash={totals.cash} card={totals.card} crew={totals.collectiveTens}
      onCars={()=>setFilter("all")} onTotal={()=>setFilter("all")} onCash={()=>setFilter("cash")}
@@ -519,7 +520,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     {detail.notes?.trim()&&<div className="rounded-xl border p-3 text-sm"><span className="txt-muted block text-xs">ملاحظات</span>{detail.notes}</div>}
    </div>
    {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{startEdit(detail);setDetail(null);}}>تصحيح العملية قبل الاعتماد</button>}
-   {canApproveVariance&&dayDataReady&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
+   {current?.status==="open"&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
   </Modal>}
   {deleting&&<DeleteVehicleDialog entry={deleting} onClose={()=>setDeleting(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setDeleting(null);setLateNotice("تم حذف السيارة من يوم "+receipt.day+" وتحديث الحسابات"+(receipt.month_reapproved?" والشهر المعتمد":"")+". فرق مستحقات الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
   {editing&&<Modal title="تصحيح مالي موثق" onClose={()=>setEditing(null)}>

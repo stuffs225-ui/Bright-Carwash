@@ -75,4 +75,6 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f review/financial-integrity/crew-bonus-payroll.candidate.sql
             psql -v ON_ERROR_STOP=1 -f review/financial-integrity/crew-bonus-payout-lock.candidate.sql
             psql -v ON_ERROR_STOP=1 -f qa/crew_bonus_payroll_e2e.sql
+            psql -v ON_ERROR_STOP=1 -f review/financial-integrity/open-vehicle-delete.release.sql
+            psql -v ON_ERROR_STOP=1 -f qa/open_vehicle_delete_e2e.sql
           '
