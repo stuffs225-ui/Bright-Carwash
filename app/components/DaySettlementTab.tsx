@@ -505,10 +505,19 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    </button>)}
   </Modal>}
   {detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
-   <p>{detail.car_type} · {detail.service_type}</p>
-   <p>الوقت بتوقيت الرياض: {new Date(detail.occurred_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})}</p>
-   <p>كاش {formatCurrency(detail.cash_paid)} · شبكة {formatCurrency(detail.card_paid)} · خصم {formatCurrency(detail.discount_amount||0)}</p>
-   {detail.notes&&<p>الملاحظات: {detail.notes}</p>}
+   <div className="space-y-3" dir="rtl">
+    <div className="rounded-xl p-4 tone-emerald text-center">
+     <span className="block text-sm">{detail.car_type} · {detail.service_type}</span>
+     <strong className="block text-2xl mt-1" dir="ltr">{formatCurrency(Number(detail.cash_paid)+Number(detail.card_paid))}</strong>
+     <span className="block text-xs mt-1">{new Date(detail.occurred_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</span>
+    </div>
+    <div className="rounded-xl border divide-y px-3" style={{borderColor:"var(--border)"}}>
+     {Number(detail.cash_paid)>0&&<div className="flex justify-between py-3"><span>نقد</span><strong dir="ltr">{formatCurrency(detail.cash_paid)}</strong></div>}
+     {Number(detail.card_paid)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card_paid)}</strong></div>}
+     {Number(detail.discount_amount||0)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount_amount||0)}</strong></div>}
+    </div>
+    {detail.notes?.trim()&&<div className="rounded-xl border p-3 text-sm"><span className="txt-muted block text-xs">ملاحظات</span>{detail.notes}</div>}
+   </div>
    {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{startEdit(detail);setDetail(null);}}>تصحيح العملية قبل الاعتماد</button>}
    {canApproveVariance&&dayDataReady&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
   </Modal>}

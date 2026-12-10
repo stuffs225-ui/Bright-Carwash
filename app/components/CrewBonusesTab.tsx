@@ -16,6 +16,7 @@ export function CrewBonusesTab() {
   const [reason,setReason]=useState("");
   const [items,setItems]=useState<CrewBonus[]>([]);
   const [loading,setLoading]=useState(false);
+  const [paidById,setPaidById]=useState<Record<string,number>|null>(null);
   const [error,setError]=useState("");
   const saving=useRef(false);
   const pending=useRef<{id:string;day:string;amount:number;reason:string}|null>(null);
@@ -24,7 +25,15 @@ export function CrewBonusesTab() {
       .select("id,shift_date,amount,reason,created_at,deleted_at")
       .order("created_at",{ascending:false}).limit(100);
     if(error) { setError("تعذر قراءة مكافآت الفريق: "+error.message);return; }
-    setItems((data||[]) as CrewBonus[]);setError("");
+    setItems((data||[]) as CrewBonus[]);setError("");setPaidById(null);
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)return;
+    try{const response=await fetch("/api/worker-links/payroll",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:"{}",cache:"no-store"});
+     if(!response.ok)return;
+     const {statement}=await response.json();
+     if(!Array.isArray(statement?.bonuses)||statement.bonuses.some((b:{paid?:number})=>typeof b.paid!=="number"))return;
+     setPaidById(Object.fromEntries(statement.bonuses.map((b:{id:string;paid:number})=>[b.id,b.paid])));
+    }catch{/* Fail closed: hide cancellation until payment status verified. */}
   },[]);
   useEffect(()=>{void refresh();},[refresh]);
   async function add(e:React.FormEvent){
@@ -59,7 +68,8 @@ export function CrewBonusesTab() {
     finally{saving.current=false;setLoading(false);}
   }
   async function voidBonus(id:string){
-    if(!confirm("إلغاء هذه المكافأة؟ سيبقى سجل التغيير محفوظًا."))return;
+    if(paidById?.[id]!==0)return;
+    if(!confirm("إلغاء هذه المكافأة غير المصروفة؟ سيبقى سجل التغيير محفوظًا."))return;
     const {error}=await supabase.from("crew_shift_bonuses")
       .update({deleted_at:new Date().toISOString()}).eq("id",id);
     if(error){showToast(error.message,"error");return;}
@@ -91,7 +101,8 @@ export function CrewBonusesTab() {
         ? <p className="txt-muted">لا توجد مكافآت مسجلة.</p>
         : <div className="space-y-3">{items.filter(x=>!x.deleted_at).map(x=><div key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
           <span>{arabicDate(x.shift_date)} — {formatCurrency(x.amount)} — {x.reason}</span>
-          <button type="button" className="btn-secondary" onClick={()=>void voidBonus(x.id)}>إلغاء مع حفظ الأثر</button>
+          {paidById?.[x.id]===0?<button type="button" className="btn-secondary" onClick={()=>void voidBonus(x.id)}>إلغاء مع حفظ الأثر</button>:
+           <span className="txt-muted text-xs">{(paidById?.[x.id]??0)>=Number(x.amount)?"مصروفة":(paidById?.[x.id]??0)>0?"مصروفة جزئيًا — لا يمكن الإلغاء":"حالة الصرف غير متحققة — الإلغاء غير متاح"}</span>}
         </div>)}</div>}
     </details>
   </div>;

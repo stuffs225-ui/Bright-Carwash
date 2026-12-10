@@ -160,6 +160,7 @@ begin
  end if;
  v_notes:='إضافة متأخرة — '||trim(p_reason);
  v_key:='late-car:'||p_id::text||':'||p_preset::text||':'||md5(p_confirmed_impact::text);
+ perform pg_advisory_xact_lock(41920261204);
  perform pg_advisory_xact_lock(hashtextextended(p_id::text,0));
  select * into v_old from public.entries where id=p_id;
  if found then
@@ -308,6 +309,7 @@ declare actor uuid:=auth.uid(); e public.entries%rowtype; d public.carwash_days%
 begin
  if actor is null or not exists(select 1 from public.app_members where user_id=actor and active and role in ('manager','owner')) then raise exception 'صلاحية المدير مطلوبة';end if;
  if p_entry is null or p_request is null or length(trim(coalesce(p_reason,'')))<5 or length(trim(p_reason))>500 or p_confirmed_impact is null or jsonb_typeof(p_confirmed_impact)<>'object' then raise exception 'راجع سبب الحذف والتأكيد';end if;
+ perform pg_advisory_xact_lock(41920261204);
  tag:='حذف موثق ['||p_request::text||'] — '||trim(p_reason);
  select * into e from public.entries where id=p_entry;
  if not found or e.business_date is null then raise exception 'السيارة غير موجودة';end if;

@@ -7,6 +7,7 @@ import {PAYMENT_SOURCES,addLedgerEntry,addWorker,
  balancesByWorker,loadLedger,loadWorkers,softDeleteLedgerEntry} from "@/lib/workers";
 import type {LedgerEntry,Worker} from "@/lib/types";
 import {Modal} from "./Modal";
+import {CrewPayroll} from "./CrewPayroll";
 import {openWorkerSettings} from "@/lib/carwashSettingsNavigation";
 
 export function WorkersTab(){
@@ -21,6 +22,7 @@ export function WorkersTab(){
  const [loading,setLoading]=useState(true);
  const [loaded,setLoaded]=useState(false);
  const [filter,setFilter]=useState("");
+ const [removing,setRemoving]=useState<string|null>(null);
  const reload=useCallback(async()=>{
   try{
    const [w,l]=await Promise.all([loadWorkers(),loadLedger()]);
@@ -46,6 +48,15 @@ export function WorkersTab(){
  const list=balances.filter(b=>b.worker.active&&b.worker.name.includes(filter.trim()));
  const archived=balances.filter(b=>!b.worker.active);
  const active=workers.find(w=>w.id===activeId)||null;
+ async function removeArchived(id:string){
+  if(removing||!confirm("حذف العامل المؤرشف؟ لا يمكن حذف عامل مرتبط بسجل مالي أو مصروف."))return;
+  setRemoving(id);
+  try{
+   const {data,error}=await supabase.from("workers").delete().eq("id",id).eq("active",false).select("id").maybeSingle();
+   if(error||!data){showToast(error?.message||"لم يتأكد حذف العامل.","error");return;}
+   showToast("تم حذف العامل المؤرشف.");await reload();
+  }finally{setRemoving(null);}
+ }
  async function handleAddWorker(e:React.FormEvent){
   e.preventDefault();
   if(adding||!newName.trim())return;
@@ -62,13 +73,15 @@ export function WorkersTab(){
   }finally{setAdding(false);}
  }
  return <div className="space-y-3">
+  <CrewPayroll manager readOnly/>
   <section className="card space-y-3">
    <div className="flex items-center justify-between gap-2">
-    <div><h2 className="section-title mb-0">العمال والرواتب</h2>
+    <div><h2 className="section-title mb-0">حسابات العمال الفردية</h2>
      <span className="txt-muted text-xs">{workers.filter(w=>w.active).length} نشط · {archived.length} مؤرشف</span></div>
     <button type="button" className="btn-primary shrink-0"
      onClick={()=>setShowAdd(x=>!x)}>{showAdd?"إغلاق":"+ إضافة عامل"}</button>
    </div>
+   <p className="txt-muted text-xs">حساب الفريق أعلاه مستقل عن الحسابات الفردية؛ لا يلزم إنشاء عامل لتسجيل أو عرض صرف الفريق.</p>
    {showAdd&&<form onSubmit={e=>void handleAddWorker(e)}
     className="rounded-xl border p-3 space-y-3" style={{borderColor:"var(--border)"}}>
     <label className="form-label">اسم العامل
@@ -133,6 +146,7 @@ export function WorkersTab(){
      <span className="text-sm">{b.worker.name} · الرصيد {formatCurrency(b.balance)}</span>
      <button type="button" className="btn-secondary text-sm"
       onClick={()=>openWorkerSettings(b.worker.id)}>تعديل / استرجاع</button>
+     <button type="button" className="btn-secondary txt-danger text-sm" disabled={!!removing} onClick={()=>void removeArchived(b.worker.id)}>حذف</button>
     </div>)}</div>
    </details>}
   </section>

@@ -5,13 +5,13 @@ import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI
 
 type Statement={
  startsOn:string; opening:number; earned:number; paid:number; balance:number;
- wages?:number; bonusTotal?:number; bonuses?:{id:string;date:string;amount:number;reason:string;at:string}[];
+ wages?:number; bonusTotal?:number; bonuses?:{id:string;date:string;amount:number;reason:string;at:string;paid?:number}[];
  days:{date:string;cars:number;earned:number;status:string}[];
  payments:{id:string;date:string;cash:number;bank:number;at:string}[];
 };
 
-export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
- token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;
+export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOnly=false}:{
+ token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;readOnly?:boolean;
 }){
  const t=(key:Parameters<typeof workerText>[1])=>workerText(locale,key);
  const [statement,setStatement]=useState<Statement|null>();
@@ -65,7 +65,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
   : null;
  const total=Math.round((Number(cash)+Number(bank))*100)/100;
  async function save(){
-  if(saving.current)return;
+  if(saving.current||readOnly)return;
   saving.current=true;setBusy(true);setError("");setNotice("");
   try{
    if(!statement){
@@ -101,7 +101,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
   {notice&&<p role="status" className="txt-cash">{notice}</p>}
   {statement===undefined&&!error&&<p role="status">{t("reg.loading")}</p>}
   {statement===null&&<p className="txt-muted">{t("payroll.unconfigured")}</p>}
-  {manager&&statement===null&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
+  {manager&&!readOnly&&statement===null&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
    <p className="text-sm">أدخل الرصيد المستحق للفريق حتى نهاية أمس، بعد خصم كل ما تم صرفه. سيبدأ احتساب السيارات آليًا من اليوم.</p>
    <label className="form-label">الرصيد الافتتاحي (ر.س)
     <input required type="number" min="0" max="100000" step="0.01" inputMode="decimal"
@@ -121,7 +121,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
     <div className="rounded-xl border p-3">{bonusLabels.wages}<strong className="block" dir="ltr">{workerMoney(statement.wages??statement.earned)}</strong></div>
     <div className="rounded-xl border p-3">{bonusLabels.bonus}<strong className="block" dir="ltr">{workerMoney(statement.bonusTotal??0)}</strong></div>
    </div>
-   {manager&&statement.balance>0&&<form className="space-y-3 border rounded-xl p-3" onSubmit={e=>{e.preventDefault();void save();}}>
+   {manager&&!readOnly&&statement.balance>0&&<form className="space-y-3 border rounded-xl p-3" onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="flex justify-between gap-2 items-center">
      <h3 className="font-bold">صرف أجور الفريق والمكافآت</h3>
      <button className="btn-secondary" type="button" disabled={busy} onClick={()=>{setCash(String(statement.balance));setBank("");}}>كامل الرصيد نقدًا</button>
@@ -164,7 +164,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0}:{
     <h3 className="font-bold mb-2">{bonusLabels.ledger}</h3>
     <ul className="divide-y">{statement.bonuses.slice(0,limit).map(b=><li key={b.id} className="py-2 flex justify-between gap-2 text-sm">
      <span>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></span>
-     <strong dir="ltr">{workerMoney(b.amount)}</strong>
+     <span className="text-end"><strong dir="ltr">{workerMoney(b.amount)}</strong>{locale==="ar"&&b.paid!==undefined&&<span className="block txt-muted text-xs">{b.paid>=b.amount?"مصروفة":b.paid>0?"مصروفة جزئيًا: "+workerMoney(b.paid):"غير مصروفة"}</span>}</span>
     </li>)}</ul>
    </section>}
    {Math.max(statement.days.length,statement.payments.length,statement.bonuses?.length??0)>limit&&
