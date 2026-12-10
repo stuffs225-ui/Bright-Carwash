@@ -36,13 +36,16 @@ begin
  if not exists(select 1 from public.accounting_months where id=v_month.id and status='approved' and version=2) then raise exception 'Month left reopened';end if;
  if (select snapshot from public.accounting_month_report_versions where month_id=v_month.id and version=1) is distinct from old_snapshot then raise exception 'Old snapshot changed';end if;
  if not exists(select 1 from public.accounting_month_report_versions where month_id=v_month.id and version=2 and (snapshot->>'card')::numeric=25 and (snapshot->>'cars')::int=2) then raise exception 'Wrong new monthly snapshot';end if;
- if not exists(select 1 from public.carwash_day_settlements where business_date=d and cars=2 and recorded_card=25 and terminal_card=0 and card_difference=-25 and actual_cash=25) then raise exception 'Actual counts were altered or recorded figures stale';end if;
+ if not exists(select 1 from public.carwash_day_settlements where business_date=d and cars=2 and recorded_card=25 and terminal_card=0 and card_difference=-25 and actual_cash=25 and variance_approved_by=m and variance_approved_at is not null) then raise exception 'Actual counts altered, stale sales, or missing explicit variance acknowledgement';end if;
  if not exists(select 1 from public.entries where id=req and occurred_at=(d::timestamp+interval '23 hours 59 minutes') at time zone 'Asia/Riyadh') then raise exception 'Wrong Riyadh timestamp';end if;
  result:=public.carwash_add_archived_vehicle(req,d,preset,0,25,'Forgot archived test vehicle',p);
  if not (result->>'replayed')::boolean or (select version from public.accounting_months where id=v_month.id)<>2 then raise exception 'Replay changed approval version';end if;
  -- Cancel the added archived car, version the month again, and preserve its historical count.
  p:=public.carwash_vehicle_delete_impact(req);
  deletion:=gen_random_uuid();
+ rejected:=false;
+ begin perform public.carwash_delete_vehicle(req,deletion,'Duplicate archived vehicle test',p||jsonb_build_object('cars',999)); exception when others then if position('تغيرت الأرقام' in sqlerrm)=0 then raise;end if;rejected:=true;end;
+ if not rejected or not exists(select 1 from public.entries where id=req and deleted_at is null) then raise exception 'Stale cancellation confirmation accepted';end if;
  result:=public.carwash_delete_vehicle(req,deletion,'Duplicate archived vehicle test',p);
  if not (result->>'month_reapproved')::boolean or (select version from public.accounting_months where id=v_month.id)<>3 then raise exception 'Deletion did not revise approved month';end if;
  if not exists(select 1 from public.entries where id=req and deleted_at is not null) then raise exception 'Not logically deleted';end if;

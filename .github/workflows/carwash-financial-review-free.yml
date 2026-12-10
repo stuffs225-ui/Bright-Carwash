@@ -1,7 +1,7 @@
 name: Carwash financial review - free synthetic checks
 on:
   push:
-    branches: [chatgpt/financial-integrity-review-20261206]
+    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211]
 permissions:
   contents: read
 jobs:

@@ -214,7 +214,8 @@ begin
   cars=v_count,recorded_cash=v_cash,recorded_card=v_card,expected_cash=v_cash,collective_tens=v_crew,
   cash_difference=actual_cash-v_cash,card_difference=terminal_card-v_card,
   difference_reason=concat_ws(E'\n',nullif(difference_reason,''),'إضافة سيارة بعد الاعتماد: '||trim(p_reason)),
-  variance_approved_by=null,variance_approved_at=null
+  variance_approved_by=case when v_day.status='approved' and (actual_cash<>v_cash or terminal_card<>v_card) then v_actor else null end,
+  variance_approved_at=case when v_day.status='approved' and (actual_cash<>v_cash or terminal_card<>v_card) then now() else null end
  where business_date=p_day;
  v_settlement:=found;
  select coalesce(sum(amount),0) into v_crew_after from public.expenses where crew_business_date=p_day and deleted_at is null;
@@ -338,7 +339,9 @@ begin
  into n,c,k,w from public.entries where business_date=e.business_date and deleted_at is null;
  update public.carwash_day_settlements set cars=n,recorded_cash=c,recorded_card=k,expected_cash=c,collective_tens=w,
  cash_difference=actual_cash-c,card_difference=terminal_card-k,
- difference_reason=concat_ws(E'\n',nullif(difference_reason,''),tag),variance_approved_by=null,variance_approved_at=null
+ difference_reason=concat_ws(E'\n',nullif(difference_reason,''),tag),
+ variance_approved_by=case when d.status='approved' and (actual_cash<>c or terminal_card<>k) then actor else null end,
+ variance_approved_at=case when d.status='approved' and (actual_cash<>c or terminal_card<>k) then now() else null end
  where business_date=e.business_date;
  select coalesce(sum(amount),0) into after_w from public.expenses where crew_business_date=e.business_date and deleted_at is null;
  if after_w-before_w<>delta then raise exception 'لم تتطابق تسوية استحقاق الفريق؛ لم يحفظ الحذف';end if;
