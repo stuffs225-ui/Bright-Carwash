@@ -352,12 +352,12 @@ export function ExpensesTab(){
       placeholder="بحث عن مصروف..." value={search}
       onChange={e=>{setSearch(e.target.value);setVisibleCount(20);}}/>}
      {records.length===0?<p className="txt-muted">لا توجد مصروفات.</p>:
-      records.slice(0,visibleCount).map(exp=><ExpenseItem key={exp.id} expense={exp}
+      records.slice(0,visibleCount).map((exp,index)=><div key={exp.id}>{(index===0||expenseDay(records[index-1].occurred_at)!==expenseDay(exp.occurred_at))&&<div className="modern-date-heading">{expenseDay(exp.occurred_at)}</div>}<ExpenseItem expense={exp}
        types={expenseTypes.filter(x=>!isWage(x.name)).map(x=>x.name)}
        editing={editingId===exp.id}
        onEdit={()=>setEditingId(exp.id)} onCancel={()=>setEditingId(null)}
        onSave={patch=>void updateExpense(exp,patch)}
-       onDelete={()=>void removeExpense(exp)}/>)}
+       onDelete={()=>void removeExpense(exp)}/></div>)}
      {records.length>visibleCount&&<button type="button" className="btn-secondary w-full"
       onClick={()=>setVisibleCount(n=>n+20)}>عرض المزيد ({records.length-visibleCount})</button>}
     </div>

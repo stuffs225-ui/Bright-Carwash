@@ -1043,3 +1043,13 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
 .modern-month-status{padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:.9rem;font-weight:700}
 .modern-month-status[data-status="approved"]{color:var(--cash)}
 .modern-archive-grid button{min-height:48px}
+
+.modern-date-heading{font-size:.78rem;color:var(--text-2);font-weight:700;margin:12px 0 5px}
+.modern-stock-meter[data-low="true"] .expense-type-track>span{background:var(--expense)}
+.modern-correction-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)}
+.modern-correction-progress>div{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;color:var(--text-2)}
+.modern-correction-progress>div>span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--surface-3);font-weight:700;font-size:.8rem}
+.modern-correction-progress>div[data-current="true"]>span{background:var(--primary);color:var(--on-primary)}
+.modern-correction-progress>div[data-done="true"]>span{background:var(--tone-green-bg);color:var(--tone-green-fg)}
+.modern-correction-progress small{font-size:.68rem}
+.modern-correction-progress p{grid-column:1/-1;font-size:.75rem;text-align:center;margin-top:4px;color:var(--text-2)}

@@ -48,7 +48,7 @@ export function WorkersTab(){
  const list=balances.filter(b=>b.worker.active&&b.worker.name.includes(filter.trim()));
  const archived=balances.filter(b=>!b.worker.active);
  const [showZero,setShowZero]=useState(false);
- const visibleWorkers=list.filter(b=>showZero||b.balance!==0);
+ const visibleWorkers=list.filter(b=>showZero||filter.trim()||b.balance!==0);
  const active=workers.find(w=>w.id===activeId)||null;
  async function removeArchived(id:string){
   if(removing||!confirm("حذف العامل المؤرشف؟ لا يمكن حذف عامل مرتبط بسجل مالي أو مصروف."))return;

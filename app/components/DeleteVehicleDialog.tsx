@@ -1,4 +1,5 @@
 "use client";
+import {CorrectionProgress} from "./CorrectionProgress";
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
@@ -44,7 +45,7 @@ export function DeleteVehicleDialog({entry,onClose,onSaved}:{entry:Pick<Entry,"i
     <p className="txt-muted text-xs">تبقى العملية الأصلية محفوظة في سجل التدقيق ولا تُحذف ماديًا.</p>
     <label className="form-label">سبب الحذف<textarea required minLength={5} maxLength={500} disabled={busy||uncertain} value={reason} onChange={e=>setReason(e.target.value)}/><CorrectionReasonHint value={reason}/></label>
    </>}
-   {busy&&<p role="status">جارٍ التحقق أو تحديث الحسابات…</p>}
+   <CorrectionProgress reviewed={!!impact} busy={busy} committing={busy&&!!impact} uncertain={uncertain}/>
    {error&&<p role="alert" className="txt-danger">{error}</p>}
    {!impact&&!busy&&<button type="button" className="btn-secondary w-full" onClick={()=>void preview()}>إعادة مراجعة الأثر</button>}
    {impact&&<button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الحذف":"أوافق — حذف السيارة وتحديث الحسابات"}</button>}

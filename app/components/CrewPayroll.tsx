@@ -1,4 +1,5 @@
 "use client";
+import {Modal} from "./Modal";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {CrewCorrectionDialog,type CrewCorrectionItem} from "./CrewCorrectionDialog";
@@ -19,6 +20,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
+ const [showPay,setShowPay]=useState(false);
  const [opening,setOpening]=useState("");
  const [cash,setCash]=useState("");
  const [bank,setBank]=useState("");
@@ -83,7 +85,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     const {error:rpcError}=await supabase.rpc("carwash_pay_crew_balance",{p_id:requestId.current.id,...inputs});
     if(rpcError)throw rpcError;
     requestId.current=undefined;setCash("");setBank("");setNote("");
-    setNotice("تم تسجيل الصرف.");
+    setNotice("تم تسجيل الصرف.");setShowPay(false);
     window.dispatchEvent(new Event("carwash:data-changed"));
    }
    await refresh();
@@ -123,7 +125,8 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     <div className="rounded-xl border p-3">{bonusLabels.wages}<strong className="block" dir="ltr">{workerMoney(statement.wages??statement.earned)}</strong></div>
     <div className="rounded-xl border p-3">{bonusLabels.bonus}<strong className="block" dir="ltr">{workerMoney(statement.bonusTotal??0)}</strong></div>
    </div>
-   {manager&&!readOnly&&statement.balance>0&&<form className="space-y-3 border rounded-xl p-3" onSubmit={e=>{e.preventDefault();void save();}}>
+   {manager&&!readOnly&&statement.balance>0&&<button type="button" className="btn-primary w-full" onClick={()=>setShowPay(true)}>صرف مستحقات الفريق</button>}
+   {manager&&!readOnly&&showPay&&<Modal title="صرف مستحقات الفريق" onClose={()=>{if(!busy)setShowPay(false);}}><form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="flex justify-between gap-2 items-center">
      <h3 className="font-bold">صرف أجور الفريق والمكافآت</h3>
      <button className="btn-secondary" type="button" disabled={busy} onClick={()=>{setCash(String(statement.balance));setBank("");}}>كامل الرصيد نقدًا</button>
@@ -135,8 +138,9 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     </div>
     <label className="form-label">مرجع الصرف (اختياري)<input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
     <div className="modern-mini-stat"><span>الرصيد قبل الصرف: {workerMoney(statement.balance)}</span><strong>بعد الصرف: {workerMoney(Math.round((statement.balance-total)*100)/100)}</strong></div>
-    <button className="btn-primary" disabled={busy||total<=0||total>statement.balance}>تسجيل صرف {workerMoney(total)}</button>
-   </form>}
+    {error&&<p role="alert" className="txt-danger text-sm">{error}</p>}
+    <button className="btn-primary w-full" disabled={busy||total<=0||total>statement.balance}>{busy?"جارٍ تأكيد الصرف…":"تسجيل صرف "+workerMoney(total)}</button>
+   </form></Modal>}
    {manager&&!readOnly&&<details className="rounded-xl border p-3 modern-disclosure" open><summary className="expense-section-summary">سجل الفريق الزمني</summary><div className="modern-timeline mt-3">{[
     ...statement.days.map(d=>({id:"day:"+d.date,date:d.date,at:d.date,label:"أجور السيارات",amount:d.earned,item:null as CrewCorrectionItem|null})),
     ...(statement.bonuses||[]).map(b=>({id:"bonus:"+b.id,date:b.date,at:b.at,label:"مكافأة",amount:b.amount,item:{kind:"bonus",id:b.id,date:b.date,cash:b.amount,bank:0,note:b.reason,paid:b.paid} as CrewCorrectionItem})),

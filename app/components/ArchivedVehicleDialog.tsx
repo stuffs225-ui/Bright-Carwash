@@ -1,4 +1,5 @@
 "use client";
+import {CorrectionProgress} from "./CorrectionProgress";
 import {useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
@@ -111,6 +112,7 @@ export function ArchivedVehicleDialog({day,openDay=false,onClose,onSaved}:{day:s
     {impact.settlement_exists?<p className="text-xs">الفرق بعد الإضافة: نقد {formatCurrency(impact.cash_difference_after??0)}، شبكة {formatCurrency(impact.card_difference_after??0)}. لا تتغير مبالغ العد السابقة.</p>:<p className="text-xs">لا توجد مطابقة فعلية محفوظة لهذا اليوم؛ لن يُنشأ تقرير عد افتراضي.</p>}
     {!busy&&!uncertain&&<button type="button" className="btn-secondary w-full" onClick={()=>{setImpact(null);setError("");}}>رجوع لتعديل البيانات</button>}
    </section>}
+   <CorrectionProgress reviewed={!!impact} busy={busy} committing={busy&&phase==="commit"} uncertain={uncertain}/>
    {busy&&<div role="status" aria-live="polite" className="rounded-xl border p-3 text-center" data-testid="archived-vehicle-loading">
     <span className="inline-block animate-spin rounded-full border-2 border-current border-t-transparent h-5 w-5" aria-hidden="true"/>
     <p>{phase==="review"?"جارٍ التحقق من اليومية والشهر ومستحقات الفريق…":"جارٍ حفظ السيارة وتحديث اليومية والشهر ورصيد الفريق… لا تغلق الصفحة حتى تظهر النتيجة."}</p>

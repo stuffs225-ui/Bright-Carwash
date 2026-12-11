@@ -1,4 +1,5 @@
 "use client";
+import {Copy,Share2,Link2,ShieldCheck} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 
@@ -124,7 +125,7 @@ export function UsersTab(){
  return <div className="space-y-4" dir="rtl" data-testid="worker-link-settings">
   <section className="card space-y-3" data-testid="saved-manager-link">
    <div>
-    <h2 className="section-title mb-1">🔐 رابط الإدارة الثابت</h2>
+    <h2 className="section-title mb-1 modern-icon-button"><ShieldCheck size={22}/> رابط الإدارة الثابت</h2>
     <p className="txt-muted text-xs">رابط خاص بالمدير، يفتح جميع الصلاحيات على أي جهاز دون كتابة إيميل أو كلمة مرور. احتفظ به لنفسك؛ من يمتلكه يستطيع الدخول للإدارة.</p>
    </div>
    {ownerLoading?<p className="txt-muted text-sm">جارٍ استرجاع رابط الإدارة...</p>:
@@ -134,8 +135,8 @@ export function UsersTab(){
        autoComplete="off" value={ownerUrl} onFocus={e=>e.currentTarget.select()}/>
      </label>
      <div className="grid grid-cols-2 gap-2">
-      <button type="button" className="btn-primary" onClick={()=>void copy(ownerUrl)}>نسخ رابط الإدارة</button>
-      <button type="button" className="btn-secondary" onClick={()=>void share(ownerUrl)}>مشاركة الرابط</button>
+      <button type="button" className="btn-primary modern-icon-button" onClick={()=>void copy(ownerUrl)}><Copy size={16}/> نسخ رابط الإدارة</button>
+      <button type="button" className="btn-secondary modern-icon-button" onClick={()=>void share(ownerUrl)}><Share2 size={16}/> مشاركة الرابط</button>
      </div>
      <button type="button" className="btn-secondary w-full"
       onClick={()=>window.open(ownerUrl,"_blank","noopener,noreferrer")}>فتح لوحة الإدارة من الرابط</button>
@@ -160,7 +161,7 @@ export function UsersTab(){
   </section>
   <section className="card space-y-4">
    <div>
-    <h2 className="section-title mb-1">🔗 رابط تسجيل السيارات المشترك</h2>
+    <h2 className="section-title mb-1 modern-icon-button"><Link2 size={22}/> رابط تسجيل السيارات المشترك</h2>
     <p className="txt-muted text-sm">رابط واحد تشاركه مع جميع العمال. لا يتطلب حسابًا ولا يفتح صفحة الإدارة.</p>
    </div>
    {loading&&<p role="status" className="txt-muted">جارٍ تحميل الرابط...</p>}
@@ -187,8 +188,8 @@ export function UsersTab(){
        autoComplete="off" value={current.url} onFocus={e=>e.currentTarget.select()}/>
      </label>
      <div className="grid grid-cols-2 gap-2">
-      <button type="button" className="btn-primary" onClick={()=>void copy(current.url!)}>نسخ الرابط</button>
-      <button type="button" className="btn-secondary" onClick={()=>void share(current.url!)}>مشاركة الرابط</button>
+      <button type="button" className="btn-primary modern-icon-button" onClick={()=>void copy(current.url!)}><Copy size={16}/> نسخ الرابط</button>
+      <button type="button" className="btn-secondary modern-icon-button" onClick={()=>void share(current.url!)}><Share2 size={16}/> مشاركة الرابط</button>
      </div>
      <button type="button" className="btn-secondary w-full"
       onClick={()=>window.open(current.url!,"_blank","noopener,noreferrer")}>فتح صفحة العامل</button>

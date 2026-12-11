@@ -253,6 +253,10 @@ export function InventoryTab(){
       {qtyFormat(Number(i.stock_qty))} {i.unit}
      </span>
     </div>
+    {i.active&&Number(i.min_qty)>0&&<div className="modern-stock-meter" data-low={Number(i.stock_qty)<=Number(i.min_qty)}>
+     <div className="modern-section-head text-xs"><span>{Number(i.stock_qty)<=Number(i.min_qty)?"عند حد التنبيه أو أقل":"أعلى من حد التنبيه"}</span><strong>{Math.round(Number(i.stock_qty)/Number(i.min_qty)*100)}% من حد التنبيه</strong></div>
+     <div className="expense-type-track"><span style={{width:Math.max(0,Math.min(100,Number(i.stock_qty)/Number(i.min_qty)*100))+"%"}}/></div>
+    </div>}
     <p className="txt-muted text-xs">التنبيه: {qtyFormat(Number(i.min_qty))} {i.unit} · تكلفة الوحدة التقديرية: {money(Number(i.avg_unit_cost))}</p>
     <div className="flex items-center gap-2">
      <label className="text-xs">حد التنبيه (0 = غير مفعل)

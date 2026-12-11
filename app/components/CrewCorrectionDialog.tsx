@@ -1,4 +1,5 @@
 "use client";
+import {CorrectionProgress} from "./CorrectionProgress";
 import {useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {formatCurrency} from "@/lib/business";
@@ -54,7 +55,7 @@ export function CrewCorrectionDialog({item,onClose,onSaved}:{item:CrewCorrection
       <p>سيُعاد توزيع الصرف المسجل على المكافآت والأجور، مع حفظ سجل التعديل. لا تتغير مبيعات السيارات.</p>
      </div>}
      {error&&<p className="txt-danger" role="alert">{error}</p>}
-     {busy&&<p role="status">جارٍ التحقق وتحديث الحسابات…</p>}
+     <CorrectionProgress reviewed={!!impact} busy={busy} committing={busy&&!!impact} uncertain={uncertain}/>
      {!busy&&!uncertain&&<button type="button" className="btn-secondary" onClick={()=>{setImpact(null);setError("");if(!impact)setMode(null);}}>رجوع</button>}
      <button type="submit" className="btn-primary w-full" disabled={busy}>{busy?"جارٍ المعالجة":uncertain?"إعادة محاولة نفس الطلب":impact?"أوافق — تحديث الحسابات":"مراجعة أثر التصحيح"}</button>
     </form>}
