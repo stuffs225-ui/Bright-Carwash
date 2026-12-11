@@ -300,7 +300,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
 
    {visibleCars.length===0?<p className="txt-muted text-sm">{tt("ready.statusMissing")}</p>:
     <div className="space-y-3">{visibleCars.map(car=><div key={car.id}
-      className="rounded-xl p-3 border space-y-3" style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>
+      className="modern-car-record rounded-xl p-3 border space-y-3" style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>
      <div className="flex flex-wrap justify-between gap-2">
       {manager?<button type="button" className="min-w-0 flex-1 text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>
        <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
@@ -310,9 +310,9 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
        <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
        <p className="txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></p>
       </div>}
-      <span className={car.status==="delivered"?"txt-muted":"txt-warning"}>
-       {tt(STATUS_KEYS[displayStatus(car.status)])}</span>
+      <span className="modern-car-status" data-delivered={car.status==="delivered"}>{tt(STATUS_KEYS[displayStatus(car.status)])}</span>
      </div>
+     <div className="modern-car-payment"><strong dir="ltr">{formatCurrency(Number(car.cash)+Number(car.card))}</strong><span>{[Number(car.cash)>0&&tt("reg.cash")+" "+formatCurrency(Number(car.cash)),Number(car.card)>0&&tt("reg.pos")+" "+formatCurrency(Number(car.card))].filter(Boolean).join(" · ")}</span></div>
      {car.status!=="delivered"&&<>
       <div className="grid grid-cols-2 gap-2" data-testid="direct-ready-actions">
        <button type="button" className="btn-primary py-3"

@@ -401,15 +401,15 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     setQueued(count=>count+payloads.length);
     if(navigator.onLine)void replay();
    }finally{setBusy(false);}
-  }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4">
+  }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4 modern-registration">
    {!draftReady&&<p role="status">{tt("reg.draft")}</p>}
-   {status&&<p className="rounded-lg p-3 text-sm" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
+   {status&&<p className="rounded-lg p-3 text-sm modern-success" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
    {quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
     <h2 className="form-label">{tt("reg.quickServices")}</h2>
     <div className="grid grid-cols-2 gap-2">
      {quickPresets.map(item=><button type="button" key={item.id}
-      className={presetId===item.id&&!manualMode?"btn-primary text-start":"btn-secondary text-start"}
+      className={(presetId===item.id&&!manualMode?"btn-primary":"btn-secondary")+" modern-quick-service text-start"}
       aria-pressed={presetId===item.id&&!manualMode}
       onClick={()=>chooseCarType(item.car_type,item.id)}>
       <span className="block text-sm">{workerCarName(locale,item.car_type)} · {workerServiceName(locale,item.service_type)}</span>
@@ -540,9 +540,10 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
 
     </div>
    </details>
-   <button className="btn-primary w-full py-4 text-lg" type="submit" disabled={!draftReady||busy||(!preset&&!manualMode)||price<=0}>
-    {busy?tt("reg.saving"):tt("reg.save")}
-   </button>
+   <div className="modern-action-dock" data-testid="registration-action-dock">
+    <div className="modern-dock-total"><span>{tt("reg.total")}</span><strong dir="ltr">{preset||manualMode?money(Math.max(0,price)):"—"}</strong></div>
+    <button className="btn-primary" type="submit" disabled={!draftReady||busy||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
+   </div>
 
   </form>}
   {safeToken&&!invalid&&<ReadyCarsPanel active={active} token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}

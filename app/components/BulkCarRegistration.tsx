@@ -49,7 +49,7 @@ export function BulkCarRegistration({presets,locale,format,save}:{
   }catch{setError(labels.failed);}
   finally{locked.current=false;setBusy(false);}
  }
- return <form onSubmit={submit} className="card space-y-3" data-testid="bulk-registration">
+ return <form onSubmit={submit} className="card space-y-3 modern-registration" data-testid="bulk-registration">
   <h2 className="section-title">{labels.title}</h2>
   {rows.map((row,i)=><fieldset key={row.key} disabled={busy} className="rounded-xl border p-3 space-y-2">
    <legend className="px-2 font-bold">{labels.row} {i+1}</legend>
@@ -78,6 +78,6 @@ export function BulkCarRegistration({presets,locale,format,save}:{
    }}>{labels.add}</button>
    <strong>{t("reg.total")} · {format(total)}</strong>
   </div>
-  <button type="submit" disabled={busy||!valid} className="btn-primary w-full">{busy?t("reg.saving"):labels.save+" ("+rows.length+")"}</button>
+  <div className="modern-action-dock"><div className="modern-dock-total"><span>{t("reg.total")}</span><strong dir="ltr">{format(total)}</strong></div><button type="submit" disabled={busy||!valid} className="btn-primary">{busy?t("reg.saving"):labels.save+" ("+rows.length+")"}</button></div>
  </form>;
 }

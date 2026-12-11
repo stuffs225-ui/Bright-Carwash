@@ -974,3 +974,36 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
  .payment-choice,.payment-selected-mark,.reorderable-tabs button{transition:none!important}
 }
 @media(pointer:coarse){.payment-choice{min-height:78px}}
+
+/* Bright Modern V2.5: common design layer. */
+:root{--modern-radius:17px;--modern-gap:12px}
+:root[data-bright-scale="large"]{font-size:17px}
+:root[data-bright-accent="teal"][data-theme="light"]{--primary:#3b726c;--primary-strong:#2e5b56;--tone-blue-bg:#e6f0ee;--tone-blue-fg:#315e59;--header-from:#314f50;--header-mid:#426c68;--header-to:#5b8076}
+:root[data-bright-accent="teal"]:not([data-theme="light"]){--primary:#a4ccc3;--primary-strong:#c5e0d9;--tone-blue-bg:#263e3e;--tone-blue-fg:#b9ded7;--header-from:#263a3c;--header-mid:#34534f;--header-to:#426761}
+.app-shell .card{border-radius:var(--modern-radius);box-shadow:0 2px 12px rgba(19,32,52,.045)}
+.app-shell .section-title{font-size:clamp(1.05rem,3.8vw,1.32rem);font-weight:750;line-height:1.45;margin-bottom:12px}
+.app-shell .subsection-title{font-size:1rem;font-weight:720;line-height:1.45}
+.app-shell .carwash-compact-header h1{font-size:clamp(1.15rem,4vw,1.55rem);letter-spacing:0}
+.app-shell .btn-primary,.app-shell .btn-secondary{font-size:.9rem;min-height:44px}
+:root[data-bright-density="compact"] .app-shell .card{padding:10px}
+.modern-section-head,.modern-icon-button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modern-icon-button{justify-content:flex-start}
+.modern-category-icon{flex:none;color:var(--primary)}
+.modern-big-number{display:block;font-size:clamp(1.35rem,5vw,1.9rem);font-variant-numeric:tabular-nums}
+.modern-quick-service{min-height:64px;line-height:1.4;padding:10px!important}
+.modern-quick-service strong{display:block;font-size:1.18rem;margin-top:5px}
+.modern-action-dock{position:sticky;bottom:0;z-index:15;display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -5px 18px rgba(19,32,52,.08)}
+.modern-action-dock .btn-primary{flex:1;max-width:55%;min-height:48px}
+.modern-dock-total{min-width:0;display:flex;flex-direction:column;gap:3px;font-size:.76rem;color:var(--text-2)}
+.modern-dock-total strong{font-size:1.23rem;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.modern-success{border-inline-start:3px solid var(--cash)}
+.modern-sheet-title{font-size:1.12rem;font-weight:750;text-align:start;margin:0 0 16px;padding-inline-end:36px;line-height:1.4}
+.modern-sheet .close-button{min-width:44px;min-height:44px;left:8px;top:5px;border-radius:50%;font-size:1.6rem}
+@media(max-width:640px){.modern-sheet.show{align-items:flex-end;padding:0}.modern-sheet .modal-content{border-radius:22px 22px 0 0;max-height:calc(92dvh - env(safe-area-inset-top,0px));padding:22px 16px calc(20px + env(safe-area-inset-bottom,0px));width:100%}.modern-sheet .modal-content:before{content:"";display:block;margin:-13px auto 14px;width:34px;height:4px;border-radius:4px;background:var(--border)}}
+.modern-car-status{font-size:.73rem;padding:5px 8px;border-radius:8px;background:var(--tone-amber-bg);color:var(--tone-amber-fg);align-self:flex-start}
+.modern-car-status[data-delivered="true"]{background:var(--tone-green-bg);color:var(--tone-green-fg)}
+.modern-car-payment{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.75rem;color:var(--text-2);border-top:1px solid var(--border);padding-top:8px}
+.modern-car-payment strong{font-size:1rem;color:var(--text)}
+.modern-worker-report input{min-height:44px}
+@media(prefers-reduced-motion:no-preference){.modern-success{animation:carwash-panel-enter 160ms ease-out}}
+@media(prefers-reduced-motion:reduce){.modern-success{animation:none!important}}

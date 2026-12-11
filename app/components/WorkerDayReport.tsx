@@ -47,13 +47,13 @@ export function WorkerDayReport({date,token,manager=false,locale="ar",queued,onS
   }catch(e){setError(e instanceof Error?e.message:"تعذر إرسال الموازنة");}
   finally{locked.current=false;setBusy(false);}
  }
- return <form className="card mt-3 space-y-3" onSubmit={submit}>
+ return <form className="card mt-3 space-y-3 modern-worker-report" onSubmit={submit}>
   <h3 className="font-bold">{tt("report.title",{date})}</h3>
 
   <label className="form-label">{tt("report.cash")}<input type="number" min="0" step=".01" inputMode="decimal" required value={cash} onChange={e=>setCash(e.target.value)}/></label>
   <label className="form-label">{tt("report.pos")}<input type="number" min="0" step=".01" inputMode="decimal" required value={card} onChange={e=>setCard(e.target.value)}/></label>
   <label className="form-label">{tt("report.terminal")}<input type="number" min="0" step=".01" inputMode="decimal" required value={terminal} onChange={e=>setTerminal(e.target.value)}/></label>
-  <label className="form-label">{tt("report.photo")}<input type="file" accept="image/*" capture="environment" required onChange={e=>setPhoto(e.target.files?.[0]||null)}/></label>
+  <label className="form-label">{tt("report.photo")}<input type="file" accept="image/*" capture="environment" required onChange={e=>setPhoto(e.target.files?.[0]||null)}/>{photo&&<span className="modern-success block text-xs">{photo.name}</span>}</label>
   {queued>0&&<p className="txt-warning text-sm">{tt("report.waitSync")}</p>}
   {error&&<p className="txt-danger" role="alert">{workerMessage(locale,error,"error.report")}</p>}
   <button type="submit" className="btn-primary w-full" disabled={busy||queued>0||!photo}>{busy?tt("report.sending"):tt("report.send")}</button>

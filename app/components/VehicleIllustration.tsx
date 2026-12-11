@@ -9,6 +9,7 @@ export function VehicleIllustration({type,...props}:{type:string}&SVGProps<SVGSV
    <path d={suv?"M25 19l8-9h16v10H25Zm28-9h10l10 10H53V10Z":"M33 21l9-10h11v10H33Zm24-10h4l10 10H57V11Z"} fill="currentColor" opacity=".65"/>
    <path d="M15 29h7m56 0h7M43 25h6M58 25h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
   </>}
+  <path d="M10 34h8m62 0h5" stroke="#f7f7ed" strokeWidth="3" strokeLinecap="round" opacity=".85"/>
   <circle cx={truck?23:25} cy="38" r="8" fill="var(--vehicle-wheel,#17263d)" stroke="currentColor" strokeWidth="1.5"/><circle cx={truck?23:25} cy="38" r="3" fill="#a9b8cc"/>
   <circle cx={truck?72:73} cy="38" r="8" fill="var(--vehicle-wheel,#17263d)" stroke="currentColor" strokeWidth="1.5"/><circle cx={truck?72:73} cy="38" r="3" fill="#a9b8cc"/>
  </svg>;
