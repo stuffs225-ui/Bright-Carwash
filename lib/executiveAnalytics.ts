@@ -1,14 +1,12 @@
-import {registeredCrewWage,CREW_PAYROLL_START} from "./carwashCalendarDay";
+import {registeredCrewWage,CREW_PAYROLL_START,riyadhDayKey} from "./carwashCalendarDay";
 import {canonicalExpenseType} from "./expenseCategories";
 import type {Entry,Expense} from "./types";
-const c=(v:number)=>Math.round(Number(v)*100);
-const money=(v:number)=>v/100;
+import {toHalalas as c,fromHalalas as money} from "./moneyUnits";
 export const shiftDay=(day:string,n:number)=>{const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 export const monthLast=(month:string)=>{const d=new Date(month+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return d.toISOString().slice(0,10);};
 // Reuse the exact original recorded-income date basis. The calendar day rule
 // remains authoritative for wages; the live database currently reconciles both.
-const dayFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"});
-const recordedDay=(s:string)=>{const parts=dayFormatter.formatToParts(new Date(s));return parts.find(p=>p.type==="year")!.value+"-"+parts.find(p=>p.type==="month")!.value+"-"+parts.find(p=>p.type==="day")!.value;};
+const recordedDay=riyadhDayKey;
 const dayCache=new WeakMap<object,string>();
 function cachedDay(row:{occurred_at:string}){let day=dayCache.get(row);if(!day){day=recordedDay(row.occurred_at);dayCache.set(row,day);}return day;}
 export const entryDay=(e:Entry)=>cachedDay(e);

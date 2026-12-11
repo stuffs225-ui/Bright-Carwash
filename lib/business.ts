@@ -21,13 +21,11 @@ export function bonusPerWorker(shiftCarCount: number, threshold = 15, rate = 2):
 
 // نستخدم en-US قصداً (مو ar-SA) عشان الأرقام تطلع بالأرقام الإنجليزية
 // المعتادة (210.00) مو الأرقام الهندية العربية (٢١٠٫٠٠) يلي ar-SA يرجعها افتراضياً.
+const sarFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "SAR", minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
 export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "SAR",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
+  return sarFormatter.format(Number(value) || 0);
 }
 
 // لتنسيق أي تاريخ بأسماء أشهر/أيام عربية بس بأرقام إنجليزية وتقويم ميلادي

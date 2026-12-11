@@ -1,10 +1,7 @@
+import {riyadhDayKey} from "./carwashCalendarDay";
 /** Riyadh operational dates stay independent of the device time zone. */
 export function riyadhDate(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(now);
-  const data = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return data.year + "-" + data.month + "-" + data.day;
+  return riyadhDayKey(now);
 }
 
 /** The service date of an expense; created_at separately records actual posting time. */

@@ -1,0 +1,5 @@
+# Bright V3.1 Clean Core — staged work
+Baseline 68a79fc1b759d770bbc3f45231dc571af64eb4b5. Production rollback reference archive/bright-v3-before-clean-core-20261211.
+First tranche: retire seven old component modules, CI executable-reference guard, shared Riyadh date/halala helpers, reuse currency formatter, linear month grouping, independent executive calculation memoization. No financial writes or CSS changes.
+Deletion is a candidate until full CI passes. Historical SQL, migration records, archived rows, offline assets and existing access routes are retained. Do not equate absence of rows with safe database deletion. Do not change historical recognition_kind or the 290 SAR presentation exception without verified reconciliation and explicit owner approval.
+Still pending: full dependency inventory (including non-component helpers), database definition parity/migration reconciliation, actual encrypted backup verification/isolated restore, legacy expense classification evidence, full browser pixel/performance parity, security advisory triage and release. Keep production on baseline until the requested acceptance gates are satisfied.

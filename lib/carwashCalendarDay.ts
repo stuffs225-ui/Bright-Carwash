@@ -1,12 +1,11 @@
 /** Carwash day = 00:00:00..23:59:59 Asia/Riyadh; never device timezone. */
 export const CREW_PAYROLL_START="2026-12-03";
 const TZ="Asia/Riyadh";
+const dayFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"});
 export function riyadhDayKey(value:Date|string):string{
  const date=typeof value==="string"?new Date(value):value;
  if(Number.isNaN(date.getTime()))throw Error("Invalid date");
- const fields=new Intl.DateTimeFormat("en-CA",{
-  timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"
- }).formatToParts(date);
+ const fields=dayFormatter.formatToParts(date);
  const part=(type:string)=>fields.find(f=>f.type===type)?.value||"";
  return part("year")+"-"+part("month")+"-"+part("day");
 }

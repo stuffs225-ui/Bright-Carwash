@@ -9,11 +9,10 @@ export type PayrollStatement={
  days:{date:string;cars:number;earned:number;status:string}[];
  payments:{id:string;date:string;cash:number;bank:number;at:string;note?:string}[];
 };
-const cents=(n:number)=>Math.round(Number(n)*100);
-const amount=(n:number)=>n/100;
+import {toHalalas as cents,fromHalalas as amount} from "./moneyUnits";
+import {riyadhDayKey} from "./carwashCalendarDay";
 export function riyadhPayrollMonth(now:Date=new Date()):string{
- const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit"}).formatToParts(now);
- return parts.find(p=>p.type==="year")!.value+"-"+parts.find(p=>p.type==="month")!.value;
+ return riyadhDayKey(now).slice(0,7);
 }
 export function payrollMonths(statement:PayrollStatement,current:string){
  const keys=new Set<string>([current]);
@@ -23,11 +22,13 @@ export function payrollMonths(statement:PayrollStatement,current:string){
   const key=row.date.slice(0,7);
   if(key>=start&&key<=current)keys.add(key);
  }
+ function group<T extends {date:string}>(rows:readonly T[]){const groups=new Map<string,T[]>();for(const row of rows){const key=row.date.slice(0,7);const batch=groups.get(key);if(batch)batch.push(row);else groups.set(key,[row]);}return groups;}
+ const dayGroups=group(statement.days),paymentGroups=group(statement.payments),bonusGroups=group(statement.bonuses??[]);
  let carry=cents(statement.opening);
  const months=[...keys].sort().map(key=>{
-  const days=statement.days.filter(d=>d.date.slice(0,7)===key).sort((a,b)=>b.date.localeCompare(a.date));
-  const payments=statement.payments.filter(p=>p.date.slice(0,7)===key).sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at));
-  const bonuses=(statement.bonuses??[]).filter(b=>b.date.slice(0,7)===key).sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at));
+  const days=(dayGroups.get(key)??[]).sort((a,b)=>b.date.localeCompare(a.date));
+  const payments=(paymentGroups.get(key)??[]).sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at));
+  const bonuses=(bonusGroups.get(key)??[]).sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at));
   const wages=days.reduce((s,d)=>s+cents(d.earned),0),bonus=bonuses.reduce((s,b)=>s+cents(b.amount),0);
   const cash=payments.reduce((s,p)=>s+cents(p.cash),0),bank=payments.reduce((s,p)=>s+cents(p.bank),0);
   const opening=carry;

@@ -5,7 +5,6 @@ import type {AnalyticsAssumptions} from "@/lib/analyticsAssumptions";
 import type {Entry,Expense} from "@/lib/types";
 import {formatCurrency} from "@/lib/business";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
-import {canonicalExpenseType} from "@/lib/expenseCategories";
 import {summarize,equalComparison,shiftDay,monthLast,monthForecast,hourlyActivity,periodRanks,expenseGroups,allocatedExpenses,fixedExpenseEligible,serviceMargins,breakEven,type Allocation} from "@/lib/executiveAnalytics";
 const fmt=formatCurrency;
 const days=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
@@ -21,7 +20,18 @@ export function ExecutiveAnalytics({section,entries,expenses,today,onOpenDay}:{s
  const [fixed,setFixed]=useState(""),[price,setPrice]=useState(""),[variable,setVariable]=useState(""),[workdays,setWorkdays]=useState("30");
  const start=period==="today"?today:period==="week"?shiftDay(today,-6):period==="year"?today.slice(0,4)+"-01-01":today.slice(0,7)+"-01";
  const mEnd=month===today.slice(0,7)?today:monthLast(month);
- const data=useMemo(()=>({comparison:equalComparison(entries,expenses,start,today),today:summarize(entries,expenses,today,today),forecast:monthForecast(entries,expenses,today),heat:hourlyActivity(entries,shiftDay(today,-29),today),ranks:periodRanks(entries,expenses,today,rank),income:summarize(entries,expenses,month+"-01",mEnd),groups:expenseGroups(expenses,month),margins:serviceMargins(entries,month+"-01",mEnd,materials),adjusted:allocatedExpenses(expenses,month,plans)}),[entries,expenses,start,today,rank,month,mEnd,materials,plans]);
+ // Each dependency invalidates only its own calculation; typing a material cost
+ // no longer recalculates all historical comparisons or peak-hour analysis.
+ const comparison=useMemo(()=>equalComparison(entries,expenses,start,today),[entries,expenses,start,today]);
+ const todayTotals=useMemo(()=>summarize(entries,expenses,today,today),[entries,expenses,today]);
+ const forecast=useMemo(()=>monthForecast(entries,expenses,today),[entries,expenses,today]);
+ const heat=useMemo(()=>hourlyActivity(entries,shiftDay(today,-29),today),[entries,today]);
+ const ranks=useMemo(()=>periodRanks(entries,expenses,today,rank),[entries,expenses,today,rank]);
+ const income=useMemo(()=>summarize(entries,expenses,month+"-01",mEnd),[entries,expenses,month,mEnd]);
+ const groups=useMemo(()=>expenseGroups(expenses,month),[expenses,month]);
+ const margins=useMemo(()=>serviceMargins(entries,month+"-01",mEnd,materials),[entries,month,mEnd,materials]);
+ const adjusted=useMemo(()=>allocatedExpenses(expenses,month,plans),[expenses,month,plans]);
+ const data={comparison,today:todayTotals,forecast,heat,ranks,income,groups,margins,adjusted};
  const heatMax=Math.max(1,...data.heat.flat());
  const breakResult=[fixed,price,variable,workdays].every(v=>v.trim()!=="")?breakEven(Number(fixed),Number(price),Number(variable),Number(workdays)):null;
  const rents=useMemo(()=>expenses.filter(fixedExpenseEligible),[expenses]);
