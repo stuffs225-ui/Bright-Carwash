@@ -52,13 +52,13 @@ const {createHash}=require("node:crypto");
  const go=async(key,selector)=>{const started=Date.now();await page.getByTestId("qa-page-"+key).click();await selector.waitFor({state:"visible"});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+4);assert.equal(overflow,false,key+" overflows viewport");timings[key]=Date.now()-started;};
  await page.goto("http://localhost:3000/qa-modern-manager");
  await page.getByTestId("registration-action-dock").waitFor();
- await page.getByTestId("quick-vehicle-services").getByRole("button").first().click();
+ // The manager now uses the same vehicle-first flow as the worker. The baseline also supports this path.
+ await page.getByTestId("car-type-choices").getByRole("button",{name:"سيارة صغيرة",exact:true}).click();
+ await page.getByTestId("service-choices").getByRole("button",{name:/غسيل كامل/}).first().click();
  const paymentCount=await page.getByTestId("payment-method-choices").getByRole("button").count();assert.equal(paymentCount,3);
  if(!process.env.CLEAN_CORE_PARITY){
   assert.equal(await page.getByTestId("quick-vehicle-services").count(),0);
   assert.equal(await page.locator("[data-testid=payment-method-choices] [data-method=mixed]").count(),0);
-  await page.getByTestId("car-type-choices").getByRole("button",{name:"سيارة صغيرة",exact:true}).click();
-  await page.getByTestId("service-choices").getByRole("button",{name:/غسيل كامل/}).first().click();
   await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="payment-method-choices"]');if(!el)return false;const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+2;});
   assert.equal(await page.getByTestId("registration-action-dock").evaluate(el=>getComputedStyle(el).position),"static");
   const choices=page.getByTestId("payment-method-choices");const cash=await choices.locator('[data-method=cash]').boundingBox(),card=await choices.locator('[data-method=card]').boundingBox(),oil=await choices.locator('[data-method=oil]').boundingBox();
