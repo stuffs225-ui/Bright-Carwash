@@ -77,7 +77,7 @@ const assert=require('node:assert/strict');
  checks.push('Unsubmitted form does not survive reload (owner requirement)');
  const paymentChoices=page.getByTestId('payment-method-choices');
  assert.equal(await paymentChoices.getByRole('button').count(),4);
- for(const key of ['cash','card','mixed']){
+ for(const key of ['cash','card','mixed','oil']){
   const option=paymentChoices.locator('[data-method="'+key+'"]');
   assert.equal(await option.locator('svg[aria-hidden="true"]').count(),2);
   assert.ok((await option.boundingBox()).height>=44,'Payment choices must remain touch-friendly');

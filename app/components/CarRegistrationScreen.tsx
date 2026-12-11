@@ -404,7 +404,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     <p className="form-label">{tt("reg.payment")}</p>
     <div className="payment-choice-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}} data-testid="payment-method-choices" role="group" aria-label={tt("reg.payment")}>
      {(["cash","card","mixed","oil"] as const).map(x=>
-      <button type="button" key={x} className="payment-choice" data-method={x} aria-pressed={method===x}
+      <button type="button" key={x} className="payment-choice" style={x==="oil"?{"--pay-ink":"var(--tone-blue-fg)","--pay-bg":"var(--tone-blue-bg)"} as React.CSSProperties:undefined} data-method={x} aria-pressed={method===x}
        onClick={()=>{
         if(x==="oil"){if(!preset){setError(tt("reg.oilChoose"));return;}setManualMode(false);setSelectedAddons([]);setPriceReason("");setError("");}
         setMethod(x);
