@@ -3,6 +3,8 @@ import {startTransition,useCallback,useEffect,useState} from "react";
 import dynamic from "next/dynamic";
 import {AuthGate,type AppIdentity} from "./components/AuthGate";
 import {ErrorBoundary} from "./components/ErrorBoundary";
+import {ReorderableTabs} from "./components/ReorderableTabs";
+import {NavIcon} from "./components/NavIcon";
 const SectionLoading=()=> <section role="status" className="card py-8 text-center text-sm txt-muted">جارٍ فتح الصفحة...</section>;
 const CarRegistrationScreen=dynamic(()=>import("./components/CarRegistrationScreen").then(m=>m.CarRegistrationScreen),{ssr:false,loading:SectionLoading});
 const AnalysisTab=dynamic(()=>import("./components/AnalysisTab").then(m=>m.AnalysisTab),{ssr:false,loading:SectionLoading});
@@ -14,13 +16,13 @@ const OfflineStatusBadge=dynamic(()=>import("./components/OfflineStatusBadge").t
 const ServiceWorkerRegister=dynamic(()=>import("./components/ServiceWorkerRegister").then(m=>m.ServiceWorkerRegister),{ssr:false});
 const ErrorMonitor=dynamic(()=>import("./components/ErrorMonitor").then(m=>m.ErrorMonitor),{ssr:false});
 type Tab="car"|"dashboard"|"expenses"|"workers"|"settlement"|"settings";
-const pages:{key:Tab;label:string;icon:string}[]=[
- {key:"car",label:"تسجيل سيارة",icon:"🚗"},
- {key:"dashboard",label:"اللوحة الرئيسية",icon:"📊"},
- {key:"expenses",label:"المصروفات",icon:"💳"},
- {key:"workers",label:"العمال والرواتب",icon:"👥"},
- {key:"settlement",label:"اعتماد الموازنة",icon:"✅"},
- {key:"settings",label:"الإعدادات",icon:"⚙️"}
+const pages:{key:Tab;label:string}[]=[
+ {key:"car",label:"تسجيل سيارة"},
+ {key:"dashboard",label:"اللوحة الرئيسية"},
+ {key:"expenses",label:"المصروفات"},
+ {key:"workers",label:"العمال والرواتب"},
+ {key:"settlement",label:"اعتماد الموازنة"},
+ {key:"settings",label:"الإعدادات"}
 ];
 const STORE="bright_carwash_manager_last_tab_v3";
 const preloadOrder:Tab[]=["car","dashboard","expenses","workers","settlement","settings"];
@@ -96,14 +98,7 @@ function CarwashApp({identity}:{identity:AppIdentity}){
     <h1 className="text-2xl sm:text-3xl font-extrabold">مغسلة سيارتك اللامعة</h1>
 
    </header>
-   <nav className="carwash-main-tabs" aria-label="الصفحات الرئيسية">
-    {pages.map(p=><button type="button" key={p.key}
-     aria-current={tab===p.key?"page":undefined}
-     className={tab===p.key?"active":""}
-     onClick={()=>navigate(p.key)}>
-     <span aria-hidden="true">{p.icon}</span><span>{p.label}</span>
-    </button>)}
-   </nav>
+   <ReorderableTabs items={pages.map(p=>({id:p.key,label:p.label,icon:<NavIcon name={p.key}/>}))} active={tab} onSelect={navigate} storageKey={"bright_carwash_main_tab_order_v1:"+identity.userId} label="الصفحات الرئيسية" className="carwash-main-tabs" testId="manager-main-tabs"/>
    <main className="content-section-wrapper">
     {mounted.has("car")&&<div hidden={tab!=="car"}><CarRegistrationScreen manager managerUserId={identity.userId}
      active={tab==="car"} onReady={onRegistrationReady} onOpenDay={day=>navigate("settlement",day)}/></div>}

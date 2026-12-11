@@ -10,6 +10,8 @@ import {CrewPayroll} from "@/app/components/CrewPayroll";
 import {WorkerDailySummary} from "@/app/components/WorkerDailySummary";
 import {BulkCarRegistration,bulkRegistrationLabel} from "./BulkCarRegistration";
 import {ReadyCarsPanel} from "./ReadyCarsPanel";
+import {VehicleIllustration} from "./VehicleIllustration";
+import {NavIcon} from "./NavIcon";
 import {workerText,workerCarName,workerServiceName,workerAddonName,workerMessage,workerMoney,readWorkerLocale,persistWorkerLocale,workerDirection,type WorkerLocale,type WorkerKey} from "@/lib/workerI18n";
 
 type Preset={id:string;car_type:string;service_type:string;amount:number;sort_order?:number};
@@ -234,7 +236,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   manualPrice,priceReason,selectedAddons,method,cash,card,customerPhone,notes]);
 
  const preset=catalog?.presets.find(p=>p.id===presetId);
- const carChoices=[{name:"سيارة صغيرة",icon:"🚗"},{name:"سيارة كبيرة",icon:"🚙"},{name:"شاحنة",icon:"🚚"}] as const;
+ const carChoices=[{name:"سيارة صغيرة"},{name:"سيارة كبيرة"},{name:"شاحنة"}] as const;
  const otherCarTypes=Array.from(new Set((catalog?.presets||[]).map(p=>p.car_type)))
   .filter(name=>!carChoices.some(c=>c.name===name));
  const filteredPresets=recommendedForCar(catalog?.presets||[],carType,recentByCar);
@@ -363,7 +365,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  return <main className="worker-screen min-h-screen px-3 sm:px-4 py-6 max-w-3xl mx-auto space-y-4"
   dir={workerDirection(locale)} lang={locale}>
   <header className="card flex flex-wrap items-center justify-between gap-3">
-   <h1 className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?"🚗 تسجيل السيارات — الإدارة":tt("reg.title")}</h1>
+   <h1 className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
    {!manager&&<div className="flex gap-1 rounded-xl border p-1 text-xs" dir="ltr"
     role="group" aria-label="Language">
     {(["ha-NG","en","ar"] as const).map(choice=><button key={choice} type="button"
@@ -419,9 +421,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     <div className="grid grid-cols-3 gap-2" data-testid="car-type-choices">
      {carChoices.map(choice=><button type="button" key={choice.name}
       aria-pressed={carType===choice.name}
-      className={carType===choice.name?"btn-primary p-3":"btn-secondary p-3"}
+      className={(carType===choice.name?"btn-primary":"btn-secondary")+" vehicle-type-choice"}
       onClick={()=>chooseCarType(choice.name)}>
-      <span className="block text-2xl" aria-hidden="true">{choice.icon}</span>
+      <VehicleIllustration type={choice.name} className="vehicle-type-art"/>
       <span className="block text-sm font-bold">{workerCarName(locale,choice.name)}</span>
      </button>)}
     </div>

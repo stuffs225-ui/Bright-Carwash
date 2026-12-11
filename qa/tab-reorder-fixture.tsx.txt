@@ -1,0 +1,5 @@
+"use client";
+import {useState} from "react";
+import {ReorderableTabs} from "../../app/components/ReorderableTabs";
+import {NavIcon} from "../../app/components/NavIcon";
+export default function Fixture(){const [active,setActive]=useState<"car"|"dashboard"|"workers">("car");const [inner,setInner]=useState<"daily"|"monthly">("daily");return <main dir="rtl"><ReorderableTabs items={[{id:"car",label:"سيارة",icon:<NavIcon name="car"/>},{id:"dashboard",label:"لوحة",icon:<NavIcon name="dashboard"/>},{id:"workers",label:"عمال",icon:<NavIcon name="workers"/>}]} active={active} onSelect={setActive} storageKey="qa-main" label="main" className="carwash-main-tabs" testId="qa-main"/><ReorderableTabs items={[{id:"daily",label:"يومية",icon:<NavIcon name="daily"/>},{id:"monthly",label:"شهرية",icon:<NavIcon name="monthly"/>}]} active={inner} onSelect={setInner} storageKey="qa-inner" label="inner" className="carwash-inner-tabs crew-section-tabs two-section-tabs" testId="qa-inner"/><output data-testid="selected">{active}:{inner}</output></main>;}
