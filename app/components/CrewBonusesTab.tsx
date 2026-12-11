@@ -20,6 +20,9 @@ export function CrewBonusesTab() {
   const [correction,setCorrection]=useState<CrewCorrectionItem|null>(null);
   const [paidById,setPaidById]=useState<Record<string,number>|null>(null);
   const [error,setError]=useState("");
+  const [filter,setFilter]=useState("all");
+  const bonusState=(x:CrewBonus)=>x.deleted_at?"void":paidById?.[x.id]===undefined?"unknown":paidById[x.id]>=Number(x.amount)?"paid":paidById[x.id]>0?"partial":"unpaid";
+  const filtered=items.filter(x=>filter==="all"?!x.deleted_at:bonusState(x)===filter);
   const saving=useRef(false);
   const pending=useRef<{id:string;day:string;amount:number;reason:string}|null>(null);
   const refresh=useCallback(async()=>{
@@ -91,11 +94,12 @@ export function CrewBonusesTab() {
     <details className="card">
       <summary className="font-bold cursor-pointer">سجل المكافآت الإضافية ({items.filter(x=>!x.deleted_at).length})</summary>
       {error&&<p className="txt-danger text-sm">{error}</p>}
-      {items.filter(x=>!x.deleted_at).length===0
+      <select aria-label="حالة المكافأة" value={filter} onChange={e=>setFilter(e.target.value)}>{[["all","جميع المكافآت النشطة"],["paid","مصروفة"],["partial","مصروفة جزئيًا"],["unpaid","غير مصروفة"],["unknown","غير متحققة"],["void","ملغاة"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
+      {filtered.length===0
         ? <p className="txt-muted">لا توجد مكافآت مسجلة.</p>
-        : <div className="space-y-3">{items.filter(x=>!x.deleted_at).map(x=><div key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-          <button type="button" className="flex-1 text-start" data-testid="bonus-record-detail" onClick={()=>setCorrection({kind:"bonus",id:x.id,date:x.shift_date,cash:x.amount,bank:0,note:x.reason,paid:paidById?.[x.id]})}>{arabicDate(x.shift_date)} — {formatCurrency(x.amount)} — {x.reason}</button>
-          <span className="txt-muted text-xs">{(paidById?.[x.id]??0)>=Number(x.amount)?"مصروفة":(paidById?.[x.id]??0)>0?"مصروفة جزئيًا":paidById?.[x.id]===0?"غير مصروفة":"حالة الصرف غير متحققة"}</span>
+        : <div className="space-y-3">{filtered.map(x=><div key={x.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+          {x.deleted_at?<span className="flex-1 txt-muted">{arabicDate(x.shift_date)} — {formatCurrency(x.amount)} — {x.reason}</span>:<button type="button" className="flex-1 text-start" data-testid="bonus-record-detail" onClick={()=>setCorrection({kind:"bonus",id:x.id,date:x.shift_date,cash:x.amount,bank:0,note:x.reason,paid:paidById?.[x.id]})}>{arabicDate(x.shift_date)} — {formatCurrency(x.amount)} — {x.reason}</button>}
+          <span className="txt-muted text-xs">{{paid:"مصروفة",partial:"مصروفة جزئيًا",unpaid:"غير مصروفة",void:"ملغاة",unknown:"حالة الصرف غير متحققة"}[bonusState(x)]}</span>
         </div>)}</div>}
     </details>
     {correction&&<CrewCorrectionDialog item={correction} onClose={()=>setCorrection(null)} onSaved={async()=>{await refresh();setCorrection(null);showToast("تم تصحيح المكافأة وتحديث المستحقات.");window.dispatchEvent(new Event("carwash:data-changed"));}}/>}

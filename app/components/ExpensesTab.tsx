@@ -1,4 +1,6 @@
 "use client";
+import {Modal} from "./Modal";
+import {Droplets,Package,Wrench,Receipt,Plus} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {fetchAllRows} from "@/lib/fetchAll";
@@ -67,6 +69,8 @@ export function ExpensesTab(){
  const [customLabel,setCustomLabel]=useState("");
  const [showOtherType,setShowOtherType]=useState(false);
  const [submitting,setSubmitting]=useState(false);
+ const [showExpenseForm,setShowExpenseForm]=useState(false);
+ const [categoryFilter,setCategoryFilter]=useState("");
  const [loaded,setLoaded]=useState(false);
  const [editingId,setEditingId]=useState<string|null>(null);
  const [search,setSearch]=useState("");
@@ -110,9 +114,7 @@ export function ExpensesTab(){
  const months=useMemo(()=>[...summary.keys()].sort().reverse(),[summary]);
  const activeMonth=selectedMonth&&summary.has(selectedMonth)?selectedMonth:months[0]||"";
  const current=summary.get(activeMonth);
- const records=(current?.entries||[]).filter(e=>
-  !search.trim()||[e.expense_type,e.notes||"",String(e.amount)]
-   .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+ const records=(current?.entries||[]).filter(e=>(!categoryFilter||canonicalExpenseType(e.expense_type,e.notes)===categoryFilter)&&(!search.trim()||[e.expense_type,e.notes||"",String(e.amount)].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
  const insights=useMemo(()=>materialPurchaseInsights(expenses,expenseDate),[expenses,expenseDate]);
  const suggested=autoMaterial?insights.find(item=>item.id===autoMaterial)?.suggestedPrice:null;
  useEffect(()=>{
@@ -129,6 +131,7 @@ export function ExpensesTab(){
   setAutoMaterial(material);setSupplier("");setAmount(suggestion==null?"":String(suggestion));setPaymentSource("");
  }
  function resetForm(){
+  setShowExpenseForm(false);
   setExpenseType("");setAmount("");setAutoMaterial(undefined);setNotes("");setCustomLabel("");
   setExpenseDate(riyadhDate());setPaymentSource("cash");setShowOtherType(false);
   setSupplier("");setReceipt(null);uploadedReceipt.current=null;
@@ -222,8 +225,11 @@ export function ExpensesTab(){
   setEditingId(null);showToast("تم تعديل المصروف.");void loadExpenses();
  }
  return <div className="space-y-3">
-  <section className="card space-y-4">
-   <h2 className="section-title mb-0">تسجيل مصروف</h2>
+  <section className="card modern-section-head">
+   <div><span className="txt-muted text-xs">إجمالي الفترة المختارة</span><strong className="modern-big-number" dir="ltr">{loaded?formatCurrency(current?.total||0):"—"}</strong></div>
+   <button type="button" className="btn-primary modern-icon-button" onClick={()=>setShowExpenseForm(true)}><Plus size={18}/> إضافة مصروف</button>
+  </section>
+  {showExpenseForm&&<Modal title="تسجيل مصروف" onClose={()=>{if(!submitting)setShowExpenseForm(false);}}>
    <form className="space-y-4" onSubmit={e=>void submit(e)}>
     <div>
      <p className="form-label">نوع المصروف</p>
@@ -231,7 +237,7 @@ export function ExpensesTab(){
       {EXPENSE_QUICK_CHOICES.map(q=><button type="button" key={q.name}
        className={selectedQuick===q?"btn-primary p-3":"btn-secondary p-3"}
        aria-pressed={selectedQuick===q}
-       onClick={()=>selectQuick(q)}>{q.name}</button>)}
+       onClick={()=>selectQuick(q)}><ExpenseCategoryIcon name={q.name}/><span>{q.name}</span></button>)}
      </div>
     </div>
     {templates.length>0&&<div className="space-y-2">
@@ -307,7 +313,7 @@ export function ExpensesTab(){
      {submitting?"جارٍ الحفظ...":"حفظ المصروف"}
     </button>
    </form>
-  </section>
+  </Modal>}
   <section className="card space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2">
     <h2 className="section-title mb-0">مصروفات الشهر</h2>
@@ -341,7 +347,8 @@ export function ExpensesTab(){
    <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
     <summary className="expense-section-summary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 13l3 3 5-6"/></svg><span>سجل المصروفات<small>{current?.entries.length||0} عملية مسجلة</small></span><span className="expense-chevron">⌄</span></summary>
     <div className="space-y-3 mt-3">
-     {(current?.entries.length||0)>8&&<input type="search" aria-label="البحث في المصروفات"
+     <select aria-label="فلترة نوع المصروف" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setVisibleCount(20);}}><option value="">كل الفئات</option>{Object.keys(current?.types||{}).map(name=><option key={name}>{name}</option>)}</select>
+     {(current?.entries.length||0)>0&&<input type="search" aria-label="البحث في المصروفات"
       placeholder="بحث عن مصروف..." value={search}
       onChange={e=>{setSearch(e.target.value);setVisibleCount(20);}}/>}
      {records.length===0?<p className="txt-muted">لا توجد مصروفات.</p>:
@@ -377,7 +384,7 @@ function ExpenseItem({expense,types,editing,onEdit,onCancel,onSave,onDelete}:{
  return <div className="expense-record-card space-y-2">
   {!editing?<div className="flex justify-between items-start gap-3">
    <div className="min-w-0">
-    <strong className="block">{canonicalExpenseType(expense.expense_type,expense.notes)}</strong>
+    <strong className="modern-icon-button"><ExpenseCategoryIcon name={canonicalExpenseType(expense.expense_type,expense.notes)}/>{canonicalExpenseType(expense.expense_type,expense.notes)}</strong>
     <p className="txt-muted text-xs">{expenseDay(expense.occurred_at)}</p>
     {expense.notes&&<p className="txt-muted text-sm break-words">{expense.notes}</p>}
     {expense.receipt_path&&<button type="button" className="link-inline text-sm" onClick={()=>void viewReceipt()}>عرض الإيصال</button>}
@@ -414,3 +421,5 @@ function ExpenseItem({expense,types,editing,onEdit,onCancel,onSave,onDelete}:{
   </form>}
  </div>;
 }
+
+function ExpenseCategoryIcon({name}:{name:string}){const Icon=/ماء|مياه|مويا|وايت/.test(name)?Droplets:/صيانة|إصلاح/.test(name)?Wrench:/مواد|صابون|شامبو/.test(name)?Package:Receipt;return <Icon size={17} aria-hidden="true" className="modern-category-icon"/>;}

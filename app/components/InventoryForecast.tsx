@@ -52,6 +52,7 @@ export function InventoryForecast(){
        item.daysRemaining===0?"موعد الشراء المتوقع اليوم":"باقي تقريبًا "+item.daysRemaining+" يوم"}
      </span>
     </div>
+    {item.typicalDays!==null&&item.typicalDays>0&&item.daysRemaining!==null&&<div><div className="modern-section-head text-xs"><span>مرور دورة الشراء المقدرة</span><strong>{Math.round(Math.max(0,Math.min(100,(1-item.daysRemaining/item.typicalDays)*100)))}%</strong></div><div className="expense-type-track"><span style={{width:Math.max(0,Math.min(100,(1-item.daysRemaining/item.typicalDays)*100))+"%"}}/></div><small className="txt-muted">تقدير زمني وليس قياسًا لكمية المخزون</small></div>}
     <dl className="grid grid-cols-2 gap-2 text-sm">
      <div><dt className="txt-muted">آخر شراء مسجّل</dt><dd className="font-semibold">{dateLabel(item.latestDay)}</dd></div>
      <div><dt className="txt-muted">موعد الشراء المتوقع</dt><dd className="font-semibold">{item.expectedDay?dateLabel(item.expectedDay):"—"}</dd></div>

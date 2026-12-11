@@ -1,5 +1,6 @@
 "use client";
 
+import {revenueTrend,sparklinePath,previousDay} from "@/lib/revenueTrend";
 import "@/lib/chartRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
@@ -22,7 +23,7 @@ import {arabicDate} from "./ArabicDateField";
 import {operatingResult,netProfitMarginPercent,displaySar,displayPercent,OPERATING_RESULT_NOTE} from "@/lib/financialPresentation";
 import {ArabicDateField} from "./ArabicDateField";
 
-const PALETTE = ["#2563eb", "#7c3aed", "#059669", "#dc2626", "#d97706", "#0891b2", "#db2777", "#4f46e5", "#65a30d", "#9333ea"];
+const PALETTE = ["#648098", "#9382ad", "#438c76", "#ba7777", "#bd965f", "#57949e", "#b28199", "#7884a9", "#849b67", "#9f82a7"];
 type HistoryRow<T> = T & { id:string;updated_at:string;deleted_at:string|null };
 const ENTRY_COLUMNS="id,car_type,service_type,cash_paid,card_paid,gross,payment_method,notes,occurred_at,worker_name,discount_amount,list_price,business_date,updated_at,deleted_at";
 const EXPENSE_COLUMNS="id,expense_type,amount,notes,occurred_at,crew_business_date,recognition_kind,updated_at,deleted_at";
@@ -307,6 +308,21 @@ export function AnalysisTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allEntries, allExpenses]);
 
+  const trendToday=riyadhDayKey(now);
+  const trends=useMemo(()=>{
+   const daily=new Map<string,number>();
+   for(const entry of allEntries){const day=riyadhDayKey(new Date(entry.occurred_at));daily.set(day,(daily.get(day)||0)+Number(entry.gross));}
+   const rows=Array.from(daily,([day,amount])=>({day,amount}));
+   return {today:{...revenueTrend(rows,trendToday,trendToday),points:revenueTrend(rows,previousDay(trendToday,6),trendToday).points},week:revenueTrend(rows,riyadhDayKey(quickGlance.week.since),trendToday),month:revenueTrend(rows,riyadhDayKey(quickGlance.month.since),trendToday),year:revenueTrend(rows,riyadhDayKey(quickGlance.year.since),trendToday)};
+  },[allEntries,quickGlance,trendToday]);
+  type RevenueKey="today"|"week"|"month"|"year";
+  const defaults:RevenueKey[]=["today","week","month","year"];
+  const [revenueOrder,setRevenueOrder]=useState<RevenueKey[]>(defaults);
+  const [hiddenRevenue,setHiddenRevenue]=useState<RevenueKey[]>([]);
+  const [showRevenueSettings,setShowRevenueSettings]=useState(false);
+  useEffect(()=>{try{const p=JSON.parse(localStorage.getItem("bright_revenue_layout_v1")||"null");if(Array.isArray(p?.order)&&p.order.length===4&&new Set(p.order).size===4&&p.order.every((x:RevenueKey)=>defaults.includes(x)))setRevenueOrder(p.order);if(Array.isArray(p?.hidden)){const h=defaults.filter(x=>p.hidden.includes(x));if(h.length<4)setHiddenRevenue(h);}}catch{}},[]);
+  function saveLayout(order:RevenueKey[],hidden:RevenueKey[]){setRevenueOrder(order);setHiddenRevenue(hidden);try{localStorage.setItem("bright_revenue_layout_v1",JSON.stringify({order,hidden}));}catch{}}
+  function moveRevenue(index:number,delta:number){const next=[...revenueOrder],to=index+delta;if(to<0||to>=next.length)return;[next[index],next[to]]=[next[to],next[index]];saveLayout(next,hiddenRevenue);}
   const roi = useMemo(() => {
     const yearly = netProfitMarginPercent(quickGlance.year.revenue,quickGlance.year.expenses);
     const monthly = netProfitMarginPercent(quickGlance.month.revenue,quickGlance.month.expenses);
@@ -467,19 +483,18 @@ export function AnalysisTab() {
    }
    return [...map.values()].sort((a,b)=>b.date.localeCompare(a.date));
   },[periodEntries,periodExpenses]);
-  if(!historyReady||loading)return <section className="card text-center py-6" role="status"><p>{historyError?"تعذر تحميل الأرقام المالية.":"جارٍ تجهيز الأرقام المالية..."}</p>{historyError&&<button type="button" className="btn-secondary mt-3" onClick={()=>{setLoading(true);setHistoryError(false);void loadHistory();}}>إعادة المحاولة</button>}</section>;
+  if(!historyReady||loading)return <section className="card text-center py-6" role="status"><p>{historyError?"تعذر تحميل الأرقام المالية.":"جارٍ تجهيز الأرقام المالية..."}</p>{!historyError&&<div className="modern-skeleton-grid" aria-hidden="true">{[1,2,3,4].map(n=><span key={n}/>)}</div>}{historyError&&<button type="button" className="btn-secondary mt-3" onClick={()=>{setLoading(true);setHistoryError(false);void loadHistory();}}>إعادة المحاولة</button>}</section>;
   return (
     <div className="space-y-6">
       {historyError&&<p className="txt-warning text-xs" role="status">تعذر التحديث؛ المعروض آخر بيانات ناجحة.</p>}
       {historyError&&<button className="btn-secondary" onClick={()=>void loadHistory()}>إعادة التحديث</button>}
-      <section className="revenue-grid" aria-label="الإيرادات حسب الفترة">
-        <QuickCard label="إيرادات اليوم" net={quickGlance.today.revenue} sub={`${quickGlance.today.cars} سيارة`} tone="blue" onClick={() => setActivePeriod("today")} />
-        <QuickCard label="إيرادات الأسبوع" net={quickGlance.week.revenue} sub={`${quickGlance.week.cars} سيارة`} tone="emerald" onClick={() => setActivePeriod("week")} />
-        <QuickCard label="إيرادات الشهر" net={quickGlance.month.revenue} sub={`${quickGlance.month.cars} سيارة`} tone="purple" onClick={() => setActivePeriod("month")} />
-        <QuickCard label="إيرادات السنة" net={quickGlance.year.revenue} sub={`${quickGlance.year.cars} سيارة`} tone="indigo" onClick={() => setActivePeriod("year")} />
+      <div className="modern-section-head"><h2 className="section-title mb-0">الإيرادات</h2><button type="button" className="btn-secondary text-xs" aria-expanded={showRevenueSettings} onClick={()=>setShowRevenueSettings(v=>!v)}>تخصيص البطاقات</button></div>
+      {showRevenueSettings&&<div className="card space-y-2">{revenueOrder.map((key,i)=><div key={key} className="flex items-center gap-2"><label className="flex-1"><input type="checkbox" checked={!hiddenRevenue.includes(key)} disabled={!hiddenRevenue.includes(key)&&hiddenRevenue.length===3} onChange={()=>saveLayout(revenueOrder,hiddenRevenue.includes(key)?hiddenRevenue.filter(x=>x!==key):[...hiddenRevenue,key])}/> {periodLabels[key]}</label><button type="button" className="btn-secondary" disabled={!i} onClick={()=>moveRevenue(i,-1)} aria-label={"تقديم "+periodLabels[key]}>↑</button><button type="button" className="btn-secondary" disabled={i===3} onClick={()=>moveRevenue(i,1)} aria-label={"تأخير "+periodLabels[key]}>↓</button></div>)}<button type="button" className="btn-secondary" onClick={()=>saveLayout(defaults,[])}>استعادة البطاقات</button></div>}
+      <section className="revenue-grid modern-revenue-grid" aria-label="الإيرادات حسب الفترة">
+       {revenueOrder.filter(key=>!hiddenRevenue.includes(key)).map(key=><QuickCard key={key} label={"إيرادات "+({today:"اليوم",week:"الأسبوع",month:"الشهر",year:"السنة"}[key])} net={quickGlance[key].revenue} sub={quickGlance[key].cars+" سيارة"} tone={({today:"blue",week:"emerald",month:"purple",year:"indigo"} as const)[key]} onClick={()=>setActivePeriod(key)} points={trends[key].points} change={trends[key].change} trendLabel={key==="today"?"آخر 7 أيام":"الفترة الحالية"}/>)}
       </section>
 
-      <AlertsTab isOwner/>
+      <details className="card modern-disclosure"><summary className="expense-section-summary"><span>تنبيهات التشغيل والموازنات</span><span className="expense-chevron">⌄</span></summary><div className="mt-3"><AlertsTab isOwner/></div></details>
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="metric-card tone-cyan">
           <span className="metric-label">هامش النتيجة المسجلة — سنوي</span>
@@ -536,6 +551,9 @@ export function AnalysisTab() {
         </div>
 
         <div className="flex flex-wrap gap-2 mt-4">
+          <button type="button" className="analysis-preset" onClick={() => applyPreset(1)}>اليوم</button>
+          <button type="button" className="analysis-preset" onClick={()=>{const start=riyadhDayKey(quickGlance.week.since),end=riyadhDayKey(now);setStartDate(start);setEndDate(end);runFilter(start,end);}}>هذا الأسبوع</button>
+          <button type="button" className="analysis-preset" onClick={()=>{const start=riyadhDayKey(quickGlance.year.since),end=riyadhDayKey(now);setStartDate(start);setEndDate(end);runFilter(start,end);}}>هذه السنة</button>
           <button type="button" className="analysis-preset" onClick={() => applyPreset(7)}>آخر 7 أيام</button>
           <button type="button" className="analysis-preset" onClick={() => applyPreset(30)}>آخر 30 يوم</button>
           <button type="button" className="analysis-preset" onClick={() => applyPreset(90)}>آخر 90 يوم</button>
@@ -783,9 +801,9 @@ export function AnalysisTab() {
 }
 
 function QuickCard({
- label,net,sub,tone,onClick,result=false
+ label,net,sub,tone,onClick,result=false,points=[],change=null,trendLabel=""
 }:{
- label:string;net:number;sub:string;tone:Tone;onClick:()=>void;result?:boolean
+ label:string;net:number;sub:string;tone:Tone;onClick:()=>void;result?:boolean;points?:number[];change?:number|null;trendLabel?:string
 }){
  const status=operatingResult(net,0);
  return <button type="button" onClick={onClick}
@@ -795,6 +813,8 @@ function QuickCard({
   <strong dir="ltr" className={`metric-value ${net<0?"txt-expense":""}`}>
    {result?status.label+" ":""}{displaySar(net)}
   </strong>
+  {points.length>1&&<svg className="modern-sparkline" viewBox="0 0 120 38" preserveAspectRatio="none" role="img" aria-label={trendLabel}><path d={sparklinePath(points)} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+  {change!==null&&<span className="modern-comparison">{change>0?"+":""}{change.toFixed(1)}% مقابل مدة سابقة مساوية بالأيام (اليوم حتى الآن)</span>}
   <span className="revenue-card-foot"><span>{sub}</span><span>التفاصيل</span></span>
  </button>;
 }

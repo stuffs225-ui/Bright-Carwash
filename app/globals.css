@@ -1007,3 +1007,22 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
 .modern-worker-report input{min-height:44px}
 @media(prefers-reduced-motion:no-preference){.modern-success{animation:carwash-panel-enter 160ms ease-out}}
 @media(prefers-reduced-motion:reduce){.modern-success{animation:none!important}}
+
+.modern-revenue-grid .revenue-card{background:var(--surface);color:var(--text);border-color:var(--border);gap:7px;min-height:142px}
+.modern-revenue-grid .metric-value{color:var(--text)}
+.modern-sparkline{width:100%;height:34px;color:var(--primary);display:block}
+.modern-comparison{font-size:.67rem;color:var(--text-2);line-height:1.4}
+.modern-skeleton-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+.modern-skeleton-grid span{height:90px;background:var(--surface-3);border-radius:14px}
+.modern-mini-stat{display:flex;flex-direction:column;gap:4px;background:var(--surface-2);border:1px solid var(--border);padding:12px;border-radius:12px;font-size:.8rem;color:var(--text-2)}
+.modern-mini-stat strong{font-size:1rem;color:var(--text)}
+.modern-payroll-balance{border-radius:16px;background:var(--surface-2);border:1px solid var(--border);padding:20px 14px;text-align:center;display:flex;flex-direction:column;gap:6px}
+.modern-payroll-balance strong{font-size:clamp(1.8rem,7vw,2.45rem);color:var(--cash);font-variant-numeric:tabular-nums}
+.modern-payroll-balance[data-negative="true"] strong{color:var(--expense)}
+.modern-payroll-balance small{font-size:.77rem;color:var(--text-2)}
+.modern-ledger-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);font-size:.85rem}
+.modern-ledger-row small{display:block;font-size:.72rem;color:var(--text-2)}
+.modern-ledger-dot{width:8px;height:8px;border-radius:50%;background:var(--cash);flex:none}
+.modern-ledger-dot[data-out="true"]{background:var(--primary)}
+@media(prefers-reduced-motion:no-preference){.modern-skeleton-grid span{animation:modern-skeleton 1.5s ease-in-out infinite alternate}@keyframes modern-skeleton{to{opacity:.45}}}
+@media(prefers-reduced-motion:reduce){.modern-skeleton-grid span{animation:none!important}}

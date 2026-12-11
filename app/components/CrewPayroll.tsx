@@ -113,12 +113,12 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
   </form>}
   {statement&&<>
    <p className="txt-muted text-sm">{t("payroll.since")} {workerDate(statement.startsOn,locale)} · {t("payroll.opening")} {workerMoney(statement.opening)}</p>
-   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-    {([["payroll.balance",statement.balance,"tone-blue"],["payroll.earned",statement.earned,"tone-green"],
-       ["payroll.paid",statement.paid,"tone-purple"]] as const).map(([key,value,tone])=>
-     <div key={key} className={"metric-card "+tone}><span className="metric-label">{t(key)}</span>
-      <strong className="metric-value" dir="ltr">{workerMoney(value)}</strong></div>)}
+   <div className="modern-payroll-balance" data-negative={statement.balance<0}>
+    <span>{statement.balance<0&&locale==="ar"?"زيادة في الصرف":t("payroll.balance")}</span>
+    <strong dir="ltr">{workerMoney(statement.balance)}</strong>
+    {statement.balance<0&&locale==="ar"&&<small>المصروف أكبر من الرصيد الافتتاحي والاستحقاقات؛ راجع سجل الصرف.</small>}
    </div>
+   <div className="grid grid-cols-2 gap-2">{([["payroll.earned",statement.earned],["payroll.paid",statement.paid]] as const).map(([key,value])=><div key={key} className="modern-mini-stat"><span>{t(key)}</span><strong dir="ltr">{workerMoney(value)}</strong></div>)}</div>
    <div className="grid grid-cols-2 gap-2 text-sm">
     <div className="rounded-xl border p-3">{bonusLabels.wages}<strong className="block" dir="ltr">{workerMoney(statement.wages??statement.earned)}</strong></div>
     <div className="rounded-xl border p-3">{bonusLabels.bonus}<strong className="block" dir="ltr">{workerMoney(statement.bonusTotal??0)}</strong></div>
@@ -134,9 +134,14 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
      <label className="form-label">تحويل<input type="number" min="0" step="0.01" inputMode="decimal" value={bank} onChange={e=>setBank(e.target.value)}/></label>
     </div>
     <label className="form-label">مرجع الصرف (اختياري)<input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
-    <p className="text-sm">الرصيد بعد الصرف {workerMoney(Math.round((statement.balance-total)*100)/100)}</p>
+    <div className="modern-mini-stat"><span>الرصيد قبل الصرف: {workerMoney(statement.balance)}</span><strong>بعد الصرف: {workerMoney(Math.round((statement.balance-total)*100)/100)}</strong></div>
     <button className="btn-primary" disabled={busy||total<=0||total>statement.balance}>تسجيل صرف {workerMoney(total)}</button>
    </form>}
+   {manager&&!readOnly&&<details className="rounded-xl border p-3 modern-disclosure" open><summary className="expense-section-summary">سجل الفريق الزمني</summary><div className="modern-timeline mt-3">{[
+    ...statement.days.map(d=>({id:"day:"+d.date,date:d.date,at:d.date,label:"أجور السيارات",amount:d.earned,item:null as CrewCorrectionItem|null})),
+    ...(statement.bonuses||[]).map(b=>({id:"bonus:"+b.id,date:b.date,at:b.at,label:"مكافأة",amount:b.amount,item:{kind:"bonus",id:b.id,date:b.date,cash:b.amount,bank:0,note:b.reason,paid:b.paid} as CrewCorrectionItem})),
+    ...statement.payments.map(p=>({id:"pay:"+p.id,date:p.date,at:p.at,label:"صرف",amount:-(p.cash+p.bank),item:p.id.startsWith("legacy:")?null:{kind:"payment",id:p.id,date:p.date,cash:p.cash,bank:p.bank,note:p.note} as CrewCorrectionItem}))
+   ].sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at)).slice(0,limit).map(row=><div key={row.id} className="modern-ledger-row"><span className="modern-ledger-dot" data-out={row.amount<0}/><span className="flex-1">{row.label}<small>{workerDate(row.date,locale)}</small></span><strong dir="ltr">{row.amount>0?"+":""}{workerMoney(row.amount)}</strong>{row.item&&<button type="button" className="btn-secondary text-xs" onClick={()=>setCorrection(row.item)}>تفاصيل</button>}</div>)}</div></details>}
    <div className="grid gap-3 sm:grid-cols-2">
     <section className="rounded-xl border p-3">
      <h3 className="font-bold mb-2">{t("payroll.daily")}</h3>
@@ -166,7 +171,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
      <span className="text-end"><strong dir="ltr">{workerMoney(b.amount)}</strong>{locale==="ar"&&b.paid!==undefined&&<span className="block txt-muted text-xs">{b.paid>=b.amount?"مصروفة":b.paid>0?"مصروفة جزئيًا: "+workerMoney(b.paid):"غير مصروفة"}</span>}</span>
     </li>)}</ul>
    </section>}
-   {Math.max(statement.days.length,statement.payments.length,statement.bonuses?.length??0)>limit&&
+   {(manager&&!readOnly?statement.days.length+statement.payments.length+(statement.bonuses?.length??0):Math.max(statement.days.length,statement.payments.length,statement.bonuses?.length??0))>limit&&
     <button type="button" className="btn-secondary" onClick={()=>setLimit(n=>n+14)}>{t("payroll.more")}</button>}
   </>}
   {manager&&correction&&<CrewCorrectionDialog item={correction} onClose={()=>setCorrection(null)} onSaved={async()=>{await refresh();setCorrection(null);setNotice("تم تصحيح القيد وتحديث الرصيد.");window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
