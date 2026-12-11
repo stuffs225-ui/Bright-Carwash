@@ -1,0 +1,70 @@
+import {riyadhDayKey,registeredCrewWage,CREW_PAYROLL_START} from "./carwashCalendarDay";
+import {canonicalExpenseType} from "./expenseCategories";
+import type {Entry,Expense} from "./types";
+const c=(v:number)=>Math.round(Number(v)*100);
+const money=(v:number)=>v/100;
+export const shiftDay=(day:string,n:number)=>{const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+export const monthLast=(month:string)=>{const d=new Date(month+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return d.toISOString().slice(0,10);};
+export const entryDay=(e:Entry)=>e.business_date||riyadhDayKey(e.occurred_at);
+const expenseDay=(e:Expense)=>e.crew_business_date||riyadhDayKey(e.occurred_at);
+export type Totals={cars:number;revenue:number;cash:number;card:number;expenses:number;net:number;avg:number;costPerCar:number|null};
+export function summarize(entries:Entry[],expenses:Expense[],start:string,end:string):Totals{
+ const rows=entries.filter(e=>entryDay(e)>=start&&entryDay(e)<=end),costs=expenses.filter(e=>expenseDay(e)>=start&&expenseDay(e)<=end);
+ const revenue=money(rows.reduce((s,e)=>s+c(e.gross),0)),cash=money(rows.reduce((s,e)=>s+c(e.cash_paid),0)),card=money(rows.reduce((s,e)=>s+c(e.card_paid),0)),spent=money(costs.reduce((s,e)=>s+c(e.amount),0));
+ return {cars:rows.length,revenue,cash,card,expenses:spent,net:money(c(revenue)-c(spent)),avg:rows.length?revenue/rows.length:0,costPerCar:rows.length?spent/rows.length:null};
+}
+export function equalComparison(entries:Entry[],expenses:Expense[],start:string,end:string){
+ const span=Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
+ const priorEnd=shiftDay(start,-1),priorStart=shiftDay(start,-span);
+ return {current:summarize(entries,expenses,start,end),prior:summarize(entries,expenses,priorStart,priorEnd),priorStart,priorEnd};
+}
+export function monthForecast(entries:Entry[],expenses:Expense[],today:string){
+ const month=today.slice(0,7),start=month+"-01",end=monthLast(month),elapsed=Number(today.slice(-2))-1;
+ const completed=elapsed?summarize(entries,expenses,start,shiftDay(today,-1)):null;
+ const current=summarize(entries,expenses,start,today).revenue;
+ return {current,elapsed,days:Number(end.slice(-2)),estimate:completed&&elapsed>=3?Math.max(current,completed.revenue/elapsed*Number(end.slice(-2))):null};
+}
+export function hourlyActivity(entries:Entry[],start:string,end:string){
+ const cells=Array.from({length:7},()=>Array<number>(24).fill(0));
+ for(const e of entries){const day=entryDay(e);if(day<start||day>end)continue;
+ // Backdated late additions use 23:59; arrival hour is unknown, omit.
+ const d=new Date(e.occurred_at);const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
+ const hour=Number(parts.find(p=>p.type==="hour")?.value),minute=Number(parts.find(p=>p.type==="minute")?.value);
+ if(hour===23&&minute===59)continue;
+ const weekday=new Date(day+"T12:00:00Z").getUTCDay();if(Number.isInteger(hour)&&hour>=0&&hour<24)cells[weekday][hour]++;
+ }return cells;
+}
+export function periodRanks(entries:Entry[],expenses:Expense[],today:string,kind:"day"|"month"){
+ const keys=new Set(entries.map(e=>entryDay(e)).concat(expenses.map(expenseDay)).filter(d=>d<today).map(d=>kind==="month"?d.slice(0,7):d));
+ return [...keys].filter(k=>kind==="day"||k<today.slice(0,7)).map(key=>({key,...summarize(entries,expenses,kind==="month"?key+"-01":key,kind==="month"?monthLast(key):key)})).sort((a,b)=>b.revenue-a.revenue||a.key.localeCompare(b.key));
+}
+export function expenseGroups(expenses:Expense[],month:string){
+ const map=new Map<string,number>();
+ for(const e of expenses){if(expenseDay(e).slice(0,7)!==month)continue;const k=canonicalExpenseType(e.expense_type,e.notes);map.set(k,(map.get(k)||0)+c(e.amount));}
+ return [...map].map(([name,value])=>({name,amount:money(value)})).sort((a,b)=>b.amount-a.amount);
+}
+export type Allocation={id:string;start:string;months:number};
+export function allocatedExpense(expenses:Expense[],month:string,plan:Allocation|null){
+ const raw=expenseGroups(expenses,month).reduce((s,e)=>s+c(e.amount),0);
+ const source=plan&&expenses.find(e=>e.id===plan.id&&canonicalExpenseType(e.expense_type,e.notes)==="إيجار");
+ if(!plan||!source||!/^\d{4}-(0[1-9]|1[0-2])$/.test(plan.start)||!Number.isInteger(plan.months)||plan.months<1||plan.months>60||c(source.amount)<0)return null;
+ const index=(m:string)=>Number(m.slice(0,4))*12+Number(m.slice(5,7))-1;
+ const offset=index(month)-index(plan.start),amount=c(source.amount),share=Math.floor(amount/plan.months);
+ const portion=offset>=0&&offset<plan.months?share+(offset===plan.months-1?amount-share*plan.months:0):0;
+ const removed=expenseDay(source).slice(0,7)===month?amount:0;
+ return {recorded:money(raw),removed:money(removed),allocated:money(portion),adjusted:money(raw-removed+portion)};
+}
+export function serviceMargins(entries:Entry[],start:string,end:string,materialCosts:Record<string,number>){
+ const map=new Map<string,{name:string;cars:number;revenue:number;wages:number;knownWages:number}>();
+ for(const e of entries){const day=entryDay(e);if(day<start||day>end)continue;const name=e.car_type+" — "+e.service_type;
+ const x=map.get(name)||{name,cars:0,revenue:0,wages:0,knownWages:0};x.cars++;x.revenue+=c(e.gross);
+ if(e.business_date&&day>=CREW_PAYROLL_START){x.knownWages++;x.wages+=c(registeredCrewWage(e));}map.set(name,x);}
+ return [...map.values()].map(x=>{const m=materialCosts[x.name];const complete=x.knownWages===x.cars&&Number.isFinite(m)&&m>=0;
+ const direct=complete?money(x.wages+x.cars*c(m)):null;
+ return {...x,revenue:money(x.revenue),wages:money(x.wages),direct,contribution:direct===null?null:money(x.revenue-c(direct))};
+ }).sort((a,b)=>(b.contribution??-Infinity)-(a.contribution??-Infinity)||b.revenue-a.revenue);
+}
+export function breakEven(fixed:number,price:number,variable:number,days:number){
+ if(![fixed,price,variable,days].every(Number.isFinite)||fixed<0||variable<0||price<=variable||days<=0)return null;
+ return {monthly:Math.ceil(fixed/(price-variable)),daily:Math.ceil(fixed/(price-variable)/days)};
+}

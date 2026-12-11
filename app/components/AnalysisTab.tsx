@@ -1,5 +1,6 @@
 "use client";
 
+import {ExecutiveAnalytics} from "./ExecutiveAnalytics";
 import {revenueTrend,sparklinePath,previousDay} from "@/lib/revenueTrend";
 import "@/lib/chartRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -528,6 +529,7 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
       </section>
 
       <details className="card text-sm"><summary className="font-bold cursor-pointer">ماذا يعني هامش النتيجة المسجلة؟</summary><p className="mt-2">إذا كانت الإيرادات 1,000 ريال والمصروفات المسجلة 700 ريال، فالنتيجة 300 ريال والهامش 30%. أي يتبقى 30 ريالًا من كل 100 ريال إيراد. الهامش السالب يعني أن المصروفات المسجلة تجاوزت الإيرادات. إذا لم توجد إيرادات فالنسبة غير متاحة.</p><p className="txt-muted mt-2">{OPERATING_RESULT_NOTE} هذا مؤشر للنتيجة المسجلة، وليس صافي ربح نهائيًا، ولا يغير النقد المحصل.</p></details>
+      <ExecutiveAnalytics entries={allEntries} expenses={allExpenses} today={trendToday} onOpenDay={onOpenDay}/>
       {/* فلاتر */}
       <section className="card no-print">
         <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
