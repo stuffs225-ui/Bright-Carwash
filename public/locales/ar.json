@@ -196,5 +196,9 @@
   "payroll.monthReconcile": "تعذر مطابقة الأرصدة الشهرية؛ الرصيد الإجمالي من النظام هو المرجع.",
   "payroll.monthDetails": "تفاصيل الشهر",
   "payroll.monthArchive": "أرشيف الشهور السابقة",
-  "payroll.archiveNote": "أرشفة العرض تلقائيًا؛ لا تعني سداد المستحقات أو اعتمادًا ماليًا نهائيًا."
+  "payroll.archiveNote": "أرشفة العرض تلقائيًا؛ لا تعني سداد المستحقات أو اعتمادًا ماليًا نهائيًا.",
+  "reg.confirmTitle": "تأكيد تسجيل السيارة",
+  "reg.groupConfirmTitle": "تأكيد تسجيل {n} سيارة",
+  "reg.cancelConfirm": "إلغاء",
+  "reg.acceptConfirm": "تأكيد التسجيل"
 }

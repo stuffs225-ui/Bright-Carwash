@@ -1,4 +1,5 @@
 "use client";
+import {confirmRegistration} from "@/lib/registrationConfirmation";
 import {useRef,useState} from "react";
 import {workerCarName,workerServiceName,workerText,type WorkerLocale} from "@/lib/workerI18n";
 import type {WorkerCatalog,WorkerSubmission} from "@/lib/workerOfflineQueue";
@@ -37,7 +38,7 @@ export function BulkCarRegistration({presets,locale,format,save}:{
   e.preventDefault();
   if(locked.current)return;
   if(!valid){setError(labels.invalid);return;}
-  if(!window.confirm(workerText(locale,"reg.confirmGroup",{n:rows.length,amount:format(total)})))return;
+  if(!await confirmRegistration({dir:locale==="ar"?"rtl":"ltr",title:workerText(locale,"reg.groupConfirmTitle",{n:rows.length}),totalLabel:t("reg.total"),total:format(total),rows:[[t("reg.cash"),format(rows.reduce((sum,row)=>sum+cents(row.cash),0)/100)],[t("reg.pos"),format(rows.reduce((sum,row)=>sum+cents(row.card),0)/100)]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
   locked.current=true;setBusy(true);setError("");
   try{
    const recordedAt=new Date().toISOString();

@@ -1,4 +1,5 @@
 "use client";
+import {confirmRegistration} from "@/lib/registrationConfirmation";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,countWorkerRecords,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
@@ -253,7 +254,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     service:manualMode?manualService.trim():preset?.service_type||"",
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
-  if(!window.confirm(tt("reg.confirm",{amount:price.toFixed(2)+" SAR",cash:c.toFixed(2)+" SAR",card:d.toFixed(2)+" SAR"})))return;
+  if(!await confirmRegistration({dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[tt("reg.cash"),money(c)],[tt("reg.pos"),money(d)]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString()};
   savingNow.current=true;setBusy(true);

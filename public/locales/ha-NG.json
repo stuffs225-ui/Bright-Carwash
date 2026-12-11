@@ -196,5 +196,9 @@
   "payroll.monthReconcile": "Ba a daidaita lissafin watanni ba; a duba jimillar ragowar kuɗi.",
   "payroll.monthDetails": "Bayanin watan",
   "payroll.monthArchive": "Watannin baya",
-  "payroll.archiveNote": "An adana bayanai ta atomatik; ba yana nufin an biya kuɗi ba."
+  "payroll.archiveNote": "An adana bayanai ta atomatik; ba yana nufin an biya kuɗi ba.",
+  "reg.confirmTitle": "Tabbatar da rajistar mota",
+  "reg.groupConfirmTitle": "Tabbatar da motoci {n}",
+  "reg.cancelConfirm": "Soke",
+  "reg.acceptConfirm": "Tabbatar da rajista"
 }

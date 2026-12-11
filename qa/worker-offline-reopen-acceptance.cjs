@@ -26,8 +26,8 @@ const assert=require("node:assert/strict");
  // the public fallback; both must support durable offline registration.
  if(await page.getByTestId("service-choices").count())await page.getByTestId("service-choices").getByRole("button",{name:/Full wash/}).first().click();
  else if(await page.locator("#preset").count())await page.locator("#preset").selectOption(preset.id);
- page.once("dialog",d=>void d.accept());
  await page.getByRole("button",{name:"Register car",exact:true}).click();
+ await page.getByTestId("registration-confirm").click();
  await page.getByText("Car registered successfully.",{exact:true}).waitFor();
  const getRows=()=>page.evaluate(async()=>{const req=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);return new Promise((resolve,reject)=>{req.onsuccess=()=>{const d=req.result,g=d.transaction("records","readonly").objectStore("records").getAll();g.onsuccess=()=>{d.close();resolve(g.result);};g.onerror=()=>reject(g.error);};req.onerror=()=>reject(req.error);});});
  const before=await getRows();assert.equal(before.length,1);assert.ok(before[0].cipher.length>0);assert.equal(accepted.size,0);

@@ -196,5 +196,9 @@
   "payroll.monthReconcile": "Monthly balances could not be reconciled; use the system total balance.",
   "payroll.monthDetails": "Month details",
   "payroll.monthArchive": "Previous months",
-  "payroll.archiveNote": "Automatically archived for display; this is not payment or final financial approval."
+  "payroll.archiveNote": "Automatically archived for display; this is not payment or final financial approval.",
+  "reg.confirmTitle": "Confirm car registration",
+  "reg.groupConfirmTitle": "Confirm {n} cars",
+  "reg.cancelConfirm": "Cancel",
+  "reg.acceptConfirm": "Confirm registration"
 }
