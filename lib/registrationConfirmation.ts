@@ -1,5 +1,5 @@
 "use client";
-export type RegistrationConfirmation={dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string};
+export type RegistrationConfirmation={variant?:"expense";dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string};
 export function confirmRegistration(copy:RegistrationConfirmation):Promise<boolean>{
  if(document.querySelector('[data-registration-confirm]'))return Promise.resolve(false);
  return new Promise(resolve=>{
@@ -7,14 +7,15 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   const dialog=document.createElement("dialog");
   dialog.setAttribute("data-registration-confirm","");
   dialog.setAttribute("aria-labelledby","registration-confirm-title");
-  dialog.setAttribute("aria-modal","true");dialog.dir=copy.dir;
+  dialog.setAttribute("aria-modal","true");dialog.setAttribute("role","dialog");dialog.dir=copy.dir;
+  const expense=copy.variant==="expense";
   dialog.style.cssText="position:fixed;inset:0;margin:auto;width:min(92vw,410px);max-height:85dvh;overflow:auto;padding:24px;box-sizing:border-box;border:1px solid var(--border,#dbe3ed);border-radius:24px;background:var(--surface,#fff);color:var(--text,#172337);box-shadow:0 24px 80px #0004;font:inherit;text-align:start";
   const style=document.createElement("style");style.textContent="dialog[data-registration-confirm]::backdrop{background:rgba(15,23,42,.52);backdrop-filter:blur(3px)}";dialog.append(style);
-  const mark=document.createElement("div");mark.textContent="✓";mark.style.cssText="margin:0 auto 12px;width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#e3f2eb;color:#257553;font-size:28px;font-weight:800";dialog.append(mark);
+  const mark=document.createElement("div");mark.textContent=expense?"−":"✓";mark.style.cssText="margin:0 auto 12px;width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#e3f2eb;color:#257553;font-size:28px;font-weight:800";if(expense){mark.style.background="#fbe9e5";mark.style.color="#a54636";}dialog.append(mark);
   const heading=document.createElement("h2");heading.id="registration-confirm-title";heading.textContent=copy.title;heading.style.cssText="font-size:21px;font-weight:800;text-align:center;margin:0 0 16px";dialog.append(heading);
   const hero=document.createElement("div");hero.style.cssText="padding:16px;border-radius:16px;background:var(--surface-2,var(--surface2,#f0f5f9));text-align:center;margin-bottom:12px";
   const label=document.createElement("div");label.textContent=copy.totalLabel;label.style.cssText="font-size:13px;opacity:.8";
-  const total=document.createElement("strong");total.dir="ltr";total.textContent=copy.total;total.style.cssText="display:block;font-size:36px;font-weight:850;margin-top:5px;color:var(--text,#172337)";hero.append(label,total);dialog.append(hero);
+  const total=document.createElement("strong");total.dir="ltr";total.textContent=copy.total;total.style.cssText="display:block;font-size:36px;font-weight:850;margin-top:5px;color:var(--text,#172337)";if(expense){hero.style.background="#fbe9e5";label.style.color="#79382e";total.style.color="#a54636";}hero.append(label,total);dialog.append(hero);
   for(const [label,value,method] of copy.rows){
    const line=document.createElement("div");line.dataset.testid="confirmation-payment-row";
    if(method)line.dataset.method=method;
@@ -28,12 +29,12 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
     for(const d of paths[method]){const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p);}
     name.append(svg);
    }
-   name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir="ltr";amount.textContent=value;amount.style.cssText="font-size:20px;font-weight:850;white-space:nowrap";line.append(name,amount);dialog.append(line);
+   name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir=expense?"auto":"ltr";amount.textContent=value;amount.style.cssText=expense?"font-size:16px;font-weight:750;overflow-wrap:anywhere;min-width:0;max-width:65%;text-align:end":"font-size:20px;font-weight:850;white-space:nowrap";line.append(name,amount);dialog.append(line);
   }
   const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
   cancel.type=accept.type="button";cancel.textContent=copy.cancel;accept.textContent=copy.accept;
-  cancel.dataset.testid="registration-cancel";accept.dataset.testid="registration-confirm";
+  cancel.dataset.testid=expense?"expense-confirmation-cancel":"registration-cancel";accept.dataset.testid=expense?"expense-confirmation-accept":"registration-confirm";
   cancel.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,var(--surface2,#f3f6fa));color:var(--text,#172337);font:inherit;font-weight:700";
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
   actions.append(accept,cancel);dialog.append(actions);

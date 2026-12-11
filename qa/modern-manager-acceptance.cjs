@@ -12,7 +12,7 @@ const {createHash}=require("node:crypto");
  const user={id,aud:"authenticated",role:"authenticated",email:"qa@example.invalid",app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
  const session={access_token:jwt,refresh_token:"qa-only",expires_at:exp,expires_in:7200,token_type:"bearer",user};
  await context.addInitScript(s=>localStorage.setItem("sb-placeholder-auth-token",JSON.stringify(s)),session);
- const page=await context.newPage();let errors=[];
+ const page=await context.newPage();let errors=[];const expenseWrites=[];
  const snapshots={},timings={};
  const capture=async(name,locator)=>{if(!process.env.CLEAN_CORE_PARITY)return;await locator.waitFor({state:"visible"});await page.evaluate(()=>document.fonts.ready);const shot=await locator.screenshot({animations:"disabled",caret:"hide"});snapshots[name]=createHash("sha256").update(shot).digest("hex");};page.on("pageerror",e=>errors.push(e.message));
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh"}).format(new Date());
@@ -28,6 +28,7 @@ const {createHash}=require("node:crypto");
  await page.route("https://placeholder.supabase.co/**",async route=>{
   const req=route.request(),u=new URL(req.url());if(req.method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
   if(u.pathname==="/auth/v1/user")return route.fulfill({headers:cors,json:user});
+  if(req.method()==="POST"&&u.pathname==="/rest/v1/expenses"){expenseWrites.push(req.postDataJSON());return route.fulfill({status:201,headers:cors,body:""});}
   if(req.method()!=="GET"&&req.method()!=="HEAD")return route.fulfill({status:403,headers:cors,json:{message:"synthetic reads only"}});
   const table=u.pathname.split("/").pop();let rows=table==="expenses"?expenses:table==="entries"?(oilFixture?[entry,{...entry,id:"33333333-3333-4333-8333-333333333334",cash_paid:20,gross:20,collection_source:"oil_invoice"}]:[entry]):table==="entry_presets"?[preset]:table==="carwash_days"?[{business_date:today,status:"open"},{business_date:yesterday,status:"approved"}]:table==="crew_shift_bonuses"?[{id:payroll.bonuses[0].id,shift_date:today,amount:30,reason:"مكافأة اختبار",created_at:new Date().toISOString(),deleted_at:null}]:[];
   return route.fulfill({headers:{...cors,"content-range":rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0"},json:rows});
@@ -61,8 +62,7 @@ const {createHash}=require("node:crypto");
   assert.equal(await page.locator("[data-testid=payment-method-choices] [data-method=mixed]").count(),0);
   await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="payment-method-choices"]');if(!el)return false;const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+2;});
   assert.equal(await page.getByTestId("registration-action-dock").evaluate(el=>getComputedStyle(el).position),"static");
-  const choices=page.getByTestId("payment-method-choices");const cash=await choices.locator('[data-method=cash]').boundingBox(),card=await choices.locator('[data-method=card]').boundingBox(),oil=await choices.locator('[data-method=oil]').boundingBox();
-  assert.ok(Math.abs(cash.y-card.y)<2&&oil.y>cash.y&&oil.width>cash.width*1.8);
+  const choices=page.getByTestId("payment-method-choices");await page.waitForFunction(()=>{const grid=document.querySelector('[data-testid="payment-method-choices"]');if(!grid)return false;const [cash,card,oil]=["cash","card","oil"].map(m=>grid.querySelector("[data-method="+m+"]")?.getBoundingClientRect());return !!(cash&&card&&oil&&Math.abs(cash.y-card.y)<2&&oil.y>cash.y&&oil.width>cash.width*1.8);});
   assert.equal(await choices.locator('[data-method=oil]').evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 244, 232)");
   await choices.locator('[data-method=oil]').click();await page.getByTestId("registration-action-dock").getByRole("button",{name:"تسجيل السيارة",exact:true}).click();
   const dialog=page.getByRole("dialog");await dialog.waitFor();assert.match(await dialog.innerText(),/20/);assert.equal(await dialog.locator('[data-method=oil] svg').count(),1);await page.getByTestId("registration-cancel").click();
@@ -81,7 +81,14 @@ const {createHash}=require("node:crypto");
   await page.getByRole("button",{name:"إغلاق",exact:true}).click();await page.getByRole("dialog").waitFor({state:"hidden"});
  }
 
- await go("expenses",page.getByRole("button",{name:"إضافة مصروف",exact:true}));await page.getByRole("button",{name:"إضافة مصروف",exact:true}).click();await page.getByRole("dialog",{name:"تسجيل مصروف"}).waitFor();await page.getByRole("button",{name:"إغلاق",exact:true}).click();
+ await go("expenses",page.getByRole("button",{name:"إضافة مصروف",exact:true}));await page.getByRole("button",{name:"إضافة مصروف",exact:true}).click();await page.getByRole("dialog",{name:"تسجيل مصروف"}).waitFor();
+ if(!process.env.CLEAN_CORE_PARITY){
+  const form=page.getByRole("dialog",{name:"تسجيل مصروف"});await form.getByRole("button",{name:"كهرباء",exact:true}).click();await form.getByLabel("المبلغ (ر.س)",{exact:true}).fill("123.45");await form.getByLabel("طريقة دفع المصروف").selectOption("bank");
+  await form.getByRole("button",{name:"حفظ المصروف",exact:true}).click();const confirm=page.getByRole("dialog",{name:"تأكيد تسجيل المصروف"});await confirm.waitFor();assert.match(await confirm.innerText(),/123\.45/);assert.match(await confirm.innerText(),/كهرباء/);assert.match(await confirm.innerText(),/تحويل/);assert.equal(expenseWrites.length,0);
+  await page.getByTestId("expense-confirmation-cancel").click();assert.equal(expenseWrites.length,0);assert.equal(await form.getByLabel("المبلغ (ر.س)",{exact:true}).inputValue(),"123.45");
+  await form.getByRole("button",{name:"حفظ المصروف",exact:true}).click();await confirm.waitFor();await page.keyboard.press("Escape");await confirm.waitFor({state:"hidden"});assert.equal(expenseWrites.length,0);await form.waitFor();
+  await form.getByRole("button",{name:"حفظ المصروف",exact:true}).click();await confirm.waitFor();await page.getByTestId("expense-confirmation-accept").click();await form.waitFor({state:"hidden"});assert.equal(expenseWrites.length,1);assert.equal(expenseWrites[0].amount,123.45);assert.equal(expenseWrites[0].payment_source,"bank");console.log("Expense confirmation: cancel and Escape preserve form, accept inserts exactly once");
+ }else await page.getByRole("button",{name:"إغلاق",exact:true}).click();
  await page.getByRole("dialog").waitFor({state:"hidden"});
  assert.equal(await page.getByTestId("expense-section-tabs").getByRole("button").count(),2);
  const expenseTabs=page.getByTestId("expense-section-tabs");await capture("expense-tabs",expenseTabs);const widths=await expenseTabs.getByRole("button").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().width));assert.ok(Math.abs(widths[0]-widths[1])<2);const occupied=widths.reduce((s,n)=>s+n,0),available=(await expenseTabs.boundingBox()).width;assert.ok(occupied>available*.90,"expense tabs must fill the two-column grid");

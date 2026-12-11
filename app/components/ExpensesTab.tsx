@@ -1,5 +1,6 @@
 "use client";
 import {Modal} from "./Modal";
+import {confirmRegistration} from "@/lib/registrationConfirmation";
 import {ExpenseCategoryDetail} from "./ExpenseCategoryDetail";
 import {Droplets,Package,Wrench,Receipt,Plus} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -71,6 +72,7 @@ export function ExpensesTab(){
  const [customLabel,setCustomLabel]=useState("");
  const [showOtherType,setShowOtherType]=useState(false);
  const [submitting,setSubmitting]=useState(false);
+ const submitLock=useRef(false);
  const [showExpenseForm,setShowExpenseForm]=useState(false);
  const [categoryFilter,setCategoryFilter]=useState("");
  const [loaded,setLoaded]=useState(false);
@@ -141,6 +143,7 @@ export function ExpensesTab(){
  }
  async function submit(e:React.FormEvent){
   e.preventDefault();
+  if(submitLock.current)return;
   const value=Number(amount);
   if(!paymentSource){showToast("اختر طريقة دفع المصروف.","warning");return;}
   if(!expenseType){showToast("اختر المصروف.","warning");return;}
@@ -166,8 +169,18 @@ export function ExpensesTab(){
    payment_source:paymentSource,recognition_kind:"operating",
    client_mutation_id:crypto.randomUUID()
   };
-  setSubmitting(true);
+  submitLock.current=true;setSubmitting(true);
   try{
+   const source=SOURCE_LABELS.find(item=>item.value===paymentSource)?.label||paymentSource;
+   const rows:Parameters<typeof confirmRegistration>[0]["rows"]=[
+    ["نوع المصروف",canonicalExpenseType(expenseType,fullNotes)],
+    ["طريقة الدفع",source,paymentSource==="cash"?"cash":paymentSource==="network"?"card":undefined],
+    ["تاريخ المصروف",expenseDate],
+    ...(supplier.trim()?[["المورد",supplier.trim()] as [string,string]]:[]),
+    ...(fullNotes?[["التفاصيل",fullNotes] as [string,string]]:[]),
+    ...(receipt?[["الإيصال","صورة مرفقة"] as [string,string]]:[])
+   ];
+   if(!await confirmRegistration({variant:"expense",dir:"rtl",title:"تأكيد تسجيل المصروف",totalLabel:"مبلغ المصروف",total:formatCurrency(value),rows,cancel:"رجوع للتعديل",accept:"تأكيد الحفظ"}))return;
    let receiptPath=uploadedReceipt.current?.file===receipt?uploadedReceipt.current.path:null;
    if(receipt&&!receiptPath){
     if(!navigator.onLine){showToast("اتصل بالإنترنت لرفع صورة الإيصال.","warning");return;}
@@ -200,7 +213,7 @@ export function ExpensesTab(){
    setSelectedMonth(expenseDate.slice(0,7));
    resetForm();
    window.dispatchEvent(new Event("carwash:data-changed"));
-  }finally{setSubmitting(false);}
+  }finally{submitLock.current=false;setSubmitting(false);}
  }
  async function removeExpense(exp:Expense){
   if(exp.crew_business_date||exp.salary_worker_id){

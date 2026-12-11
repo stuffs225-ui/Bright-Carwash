@@ -27,6 +27,8 @@ export function Modal({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const dialog=dialogRef.current;
+      // Native confirmation owns Escape/Tab while it is above this portal.
+      if(document.querySelector("dialog[data-registration-confirm][open]"))return;
       if(!dialog?.getClientRects().length)return;
       const dialogs=document.querySelectorAll('[role="dialog"][aria-modal="true"]');
       if(dialogs[dialogs.length-1]!==dialog)return;
