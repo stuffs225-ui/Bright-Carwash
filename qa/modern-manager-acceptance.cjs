@@ -65,7 +65,7 @@ const assert=require("node:assert/strict");
  await page.getByRole("dialog").waitFor({state:"hidden"});
  assert.equal(await page.getByTestId("expense-section-tabs").getByRole("button").count(),2);
  assert.equal(await page.getByTestId("expense-section-tabs").getByRole("button",{name:"مراجعة المصروفات"}).count(),0);
- await page.getByText("توزيع المصروفات حسب النوع",{exact:true}).click();
+ await page.locator("summary").filter({hasText:"توزيع المصروفات حسب النوع"}).click();
  await page.getByRole("button",{name:"تفاصيل مصروفات أخرى",exact:true}).click();
  const cd=page.getByTestId("expense-category-detail");
  await cd.waitFor();
