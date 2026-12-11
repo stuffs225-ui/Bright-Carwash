@@ -181,5 +181,18 @@
   "payroll.open": "Day not yet approved",
   "payroll.cash": "Cash",
   "payroll.bank": "Transfer",
-  "payroll.more": "Show more"
+  "payroll.more": "Show more",
+  "payroll.currentMonth": "Current month",
+  "payroll.monthWages": "Wash wages",
+  "payroll.monthBonuses": "Bonuses",
+  "payroll.carry": "Balance brought forward",
+  "payroll.monthEndBalance": "Period-end balance",
+  "payroll.monthEarned": "Earned this month",
+  "payroll.monthPaid": "Received this month",
+  "payroll.totalOutstanding": "Total outstanding balance",
+  "payroll.carryNote": "Includes any balance carried forward from earlier months.",
+  "payroll.monthReconcile": "Monthly balances could not be reconciled; use the system total balance.",
+  "payroll.monthDetails": "Month details",
+  "payroll.monthArchive": "Previous months",
+  "payroll.archiveNote": "Automatically archived for display; this is not payment or final financial approval."
 }

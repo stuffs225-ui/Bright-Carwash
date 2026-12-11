@@ -181,5 +181,18 @@
   "payroll.open": "اليوم غير معتمد",
   "payroll.cash": "نقدًا",
   "payroll.bank": "تحويل",
-  "payroll.more": "عرض المزيد"
+  "payroll.more": "عرض المزيد",
+  "payroll.currentMonth": "الشهر الحالي",
+  "payroll.monthWages": "أجور الغسيل",
+  "payroll.monthBonuses": "المكافآت",
+  "payroll.carry": "الرصيد المرحّل",
+  "payroll.monthEndBalance": "رصيد نهاية الفترة",
+  "payroll.monthEarned": "مستحقات الشهر",
+  "payroll.monthPaid": "المستلم خلال الشهر",
+  "payroll.totalOutstanding": "الرصيد الإجمالي المتبقي",
+  "payroll.carryNote": "يشمل أي رصيد مرحّل من الشهور السابقة.",
+  "payroll.monthReconcile": "تعذر مطابقة الأرصدة الشهرية؛ الرصيد الإجمالي من النظام هو المرجع.",
+  "payroll.monthDetails": "تفاصيل الشهر",
+  "payroll.monthArchive": "أرشيف الشهور السابقة",
+  "payroll.archiveNote": "أرشفة العرض تلقائيًا؛ لا تعني سداد المستحقات أو اعتمادًا ماليًا نهائيًا."
 }

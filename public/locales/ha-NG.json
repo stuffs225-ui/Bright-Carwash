@@ -181,5 +181,18 @@
   "payroll.open": "Ba a amince da ranar ba tukuna",
   "payroll.cash": "Kuɗi hannu",
   "payroll.bank": "Canja kuɗi",
-  "payroll.more": "Nuna ƙari"
+  "payroll.more": "Nuna ƙari",
+  "payroll.currentMonth": "Watan yanzu",
+  "payroll.monthWages": "Kuɗin wanke mota",
+  "payroll.monthBonuses": "Karin kuɗi",
+  "payroll.carry": "Ragowar kuɗin baya",
+  "payroll.monthEndBalance": "Ragowar ƙarshen lokaci",
+  "payroll.monthEarned": "Kuɗin aikin watan",
+  "payroll.monthPaid": "Kuɗin da aka karɓa a watan",
+  "payroll.totalOutstanding": "Jimillar ragowar kuɗi",
+  "payroll.carryNote": "Ya haɗa da ragowar kuɗin watannin baya.",
+  "payroll.monthReconcile": "Ba a daidaita lissafin watanni ba; a duba jimillar ragowar kuɗi.",
+  "payroll.monthDetails": "Bayanin watan",
+  "payroll.monthArchive": "Watannin baya",
+  "payroll.archiveNote": "An adana bayanai ta atomatik; ba yana nufin an biya kuɗi ba."
 }

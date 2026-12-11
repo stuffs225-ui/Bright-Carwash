@@ -5,12 +5,8 @@ import {supabase} from "@/lib/supabaseClient";
 import {CrewCorrectionDialog,type CrewCorrectionItem} from "./CrewCorrectionDialog";
 import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
 
-type Statement={
- startsOn:string; opening:number; earned:number; paid:number; balance:number;
- wages?:number; bonusTotal?:number; bonuses?:{id:string;date:string;amount:number;reason:string;at:string;paid?:number}[];
- days:{date:string;cars:number;earned:number;status:string}[];
- payments:{id:string;date:string;cash:number;bank:number;at:string;note?:string}[];
-};
+import {WorkerMonthlyPayroll} from "./WorkerMonthlyPayroll";
+import type {PayrollStatement as Statement} from "@/lib/payrollMonths";
 
 export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOnly=false}:{
  token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;readOnly?:boolean;
@@ -113,7 +109,8 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
    </label>
    <button className="btn-primary" disabled={busy||opening===""}>اعتماد الرصيد وبدء الكشف</button>
   </form>}
-  {statement&&<>
+  {statement&&!manager&&<WorkerMonthlyPayroll statement={statement} locale={locale}/>}
+  {statement&&manager&&<>
    <p className="txt-muted text-sm">{t("payroll.since")} {workerDate(statement.startsOn,locale)} · {t("payroll.opening")} {workerMoney(statement.opening)}</p>
    <div className="modern-payroll-balance" data-negative={statement.balance<0}>
     <span>{statement.balance<0&&locale==="ar"?"زيادة في الصرف":t("payroll.balance")}</span>
