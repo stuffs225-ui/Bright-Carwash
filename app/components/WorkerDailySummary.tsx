@@ -21,6 +21,8 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
  const snapshot=useRef<{days:OpenDay[];matched:string[];today:string;todayAcceptsLocal:boolean}>({days:[],matched:[],today:"",todayAcceptsLocal:true});
  const overlay=useRef(new Map<string,QueuedWorkerRecord>());
  const revision=useRef(0);
+ const lastOutbox=useRef(outboxKey);
+ useEffect(()=>{if(lastOutbox.current!==outboxKey){lastOutbox.current=outboxKey;overlay.current.clear();snapshot.current={days:[],matched:[],today:"",todayAcceptsLocal:true};++revision.current;setDays([]);}},[outboxKey]);
  const refresh=useCallback(async()=>{
   const rev=++revision.current;
   let local:QueuedWorkerRecord[]=[];

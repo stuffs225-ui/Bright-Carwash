@@ -67,6 +67,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const localOverlay=useRef(new Map<string,QueuedWorkerRecord>());
  const [localRows,setLocalRows]=useState<QueuedWorkerRecord[]>([]);
  const [openDates,setOpenDates]=useState<string[]>([]);
+ const lastOutbox=useRef(outboxKey);
+ useEffect(()=>{if(lastOutbox.current!==outboxKey){lastOutbox.current=outboxKey;localOverlay.current.clear();setLocalRows([]);setOpenDates([]);setSummary(null);setCars([]);++revision.current;}},[outboxKey]);
  const refreshLocal=useCallback(async()=>{if(outboxKey)try{for(const row of await listWorkerRecords(outboxKey))localOverlay.current.set(row.id,row);}catch{}},[outboxKey]);
  const publishLocal=useCallback((matched?:string[])=>{if(matched)for(const id of matched)localOverlay.current.delete(id);setLocalRows([...localOverlay.current.values()]);},[]);
  const [summaryError,setSummaryError]=useState("");

@@ -22,6 +22,10 @@ const assert=require("node:assert/strict");
  page=await context.newPage();await page.goto(url);
  await page.getByRole("heading",{name:/Register cars/}).waitFor();
  await page.getByRole("button",{name:"Small car",exact:true}).click();
+ // The browser may reuse the application shell and hashed assets instead of
+ // the public fallback; both must support durable offline registration.
+ if(await page.getByTestId("service-choices").count())await page.getByTestId("service-choices").getByRole("button",{name:/Full wash/}).first().click();
+ else if(await page.locator("#preset").count())await page.locator("#preset").selectOption(preset.id);
  await page.getByRole("button",{name:"Register car",exact:true}).click();
  await page.getByText("Car registered successfully.",{exact:true}).waitFor();
  const getRows=()=>page.evaluate(async()=>{const req=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);return new Promise((resolve,reject)=>{req.onsuccess=()=>{const d=req.result,g=d.transaction("records","readonly").objectStore("records").getAll();g.onsuccess=()=>{d.close();resolve(g.result);};g.onerror=()=>reject(g.error);};req.onerror=()=>reject(req.error);});});
