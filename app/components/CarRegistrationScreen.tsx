@@ -253,7 +253,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     service:manualMode?manualService.trim():preset?.service_type||"",
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
-  const id=crypto.randomUUID(); // Each car always receives its own immutable idempotency key.
+  if(!window.confirm(tt("reg.confirm",{amount:price.toFixed(2)+" SAR",cash:c.toFixed(2)+" SAR",card:d.toFixed(2)+" SAR"})))return;
+  const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString()};
   savingNow.current=true;setBusy(true);
   try{

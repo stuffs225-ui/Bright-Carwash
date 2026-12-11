@@ -56,6 +56,7 @@ const assert=require("node:assert/strict");
  assert.equal(await page.getByLabel("Price for this car (SAR)").inputValue(),"55");
  assert.equal(await page.getByLabel("Cash amount").inputValue(),"20");
  assert.equal(await page.getByLabel("POS amount").inputValue(),"35");
+ page.once("dialog",d=>void d.accept());
  await page.getByRole("button",{name:"Register car",exact:true}).click();
  await page.getByText("Car registered successfully.",{exact:true}).waitFor();
  const rows=await page.evaluate(async()=>{

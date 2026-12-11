@@ -278,6 +278,7 @@
   if(/^05[0-9]{8}$/.test(phone))phone="+966"+phone.slice(1);
   if(phone&&!/^\+9665[0-9]{8}$/.test(phone)){notify("error.phone",true);return;}
   const addonsSelected=Array.from($("addons").querySelectorAll("input:checked")).map(x=>x.dataset.addon);
+  if(!window.confirm(t("reg.confirm",{amount:net.toFixed(2)+" SAR",cash:cash.toFixed(2)+" SAR",card:card.toFixed(2)+" SAR"})))return;
   const payload={
    presetId:manualMode?"":$("preset").value,
    addons:addonsSelected,cash,card,discount:discountValue,notes:$("notes").value.trim(),

@@ -37,6 +37,7 @@ export function BulkCarRegistration({presets,locale,format,save}:{
   e.preventDefault();
   if(locked.current)return;
   if(!valid){setError(labels.invalid);return;}
+  if(!window.confirm(workerText(locale,"reg.confirmGroup",{n:rows.length,amount:format(total)})))return;
   locked.current=true;setBusy(true);setError("");
   try{
    const recordedAt=new Date().toISOString();
