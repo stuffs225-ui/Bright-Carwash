@@ -53,7 +53,7 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
  },[active,refresh]);
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale}>
   <div className="flex flex-wrap justify-between items-center gap-2">
-   <h2 className="section-title mb-0">{tt("days.title")}</h2>
+   <h2 className="section-title compact-manager-heading mb-0">{tt("days.title")}</h2>
   </div>
   {error&&<p role="status" className="txt-warning text-sm">{workerMessage(locale,error,"error.summary")} — {tt("days.lastData")}</p>}
   {days.length===0&&!loading?<p className="txt-muted text-sm">{tt("days.none")}</p>:null}

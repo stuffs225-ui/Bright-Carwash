@@ -884,3 +884,35 @@ html[data-worker-lang-pending="1"] .worker-screen { visibility: hidden; }
 .crew-section-tabs button svg{width:23px;height:23px;flex-shrink:0}
 .carwash-inner-tabs.crew-section-tabs button.active{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 .crew-section-tabs button span{overflow-wrap:normal}
+
+/* Compact manager interface; financial calculations unchanged. */
+.compact-manager-heading{font-size:clamp(1rem,3.8vw,1.23rem);line-height:1.4}
+.carwash-inner-tabs.crew-section-tabs.two-section-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.revenue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+@media(min-width:768px){.revenue-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.revenue-card.metric-card{display:flex;flex-direction:column;gap:10px;padding:14px 12px;text-align:start;min-width:0;border-radius:16px;border:1px solid var(--border);min-height:116px}
+.revenue-card-head,.revenue-card-foot{display:flex;justify-content:space-between;align-items:center;gap:5px;width:100%}
+.revenue-card .metric-label{font-size:.85rem;font-weight:700}
+.revenue-card .metric-value{font-size:clamp(1rem,4.7vw,1.55rem);font-variant-numeric:tabular-nums;align-self:flex-start;overflow-wrap:anywhere;line-height:1.4}
+.revenue-card-foot{font-size:.72rem;color:var(--text-2);border-top:1px solid var(--border);padding-top:7px;margin-top:auto}
+.period-overview{display:flex;flex-direction:column;gap:5px;padding:16px;border-radius:14px;background:var(--tone-blue-bg);color:var(--tone-blue-fg);text-align:center;font-size:.9rem}
+.period-overview strong{font-size:1.65rem;font-variant-numeric:tabular-nums}
+.period-day-card{display:block;width:100%;text-align:start;border:1px solid var(--border);border-radius:14px;padding:12px;background:var(--surface);color:var(--text)}
+.period-day-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}
+.period-day-head small{display:block;color:var(--text-2);font-size:.75rem;margin-top:4px}
+.period-day-revenue{font-size:1.1rem;color:var(--tone-emerald-fg);white-space:nowrap}
+.period-day-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+.period-day-grid>span{display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--surface-2);border-radius:8px;font-size:.72rem;color:var(--text-2)}
+.period-day-grid strong{font-size:.86rem;color:var(--text);text-align:start}
+.period-day-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:9px;font-size:.75rem;color:var(--text-2)}
+.period-day-foot>span:last-child{color:var(--primary);font-weight:700}
+.expense-section-summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font-size:.94rem;font-weight:700}
+.expense-section-summary::-webkit-details-marker{display:none}
+.expense-section-summary svg{width:22px;height:22px;color:var(--primary);flex-shrink:0}
+.expense-section-summary small{display:block;color:var(--text-2);font-size:.73rem;font-weight:400;margin-top:3px}
+.expense-chevron{margin-inline-start:auto;color:var(--text-2);transition:transform .15s}
+details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)}
+.expense-type-row{padding:10px 2px;font-size:.88rem}
+.expense-type-track{height:6px;margin-top:8px;background:var(--surface-3);border-radius:8px;overflow:hidden}
+.expense-type-track>span{display:block;height:100%;background:var(--primary);border-radius:8px}
+.expense-record-card{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);font-size:.9rem}

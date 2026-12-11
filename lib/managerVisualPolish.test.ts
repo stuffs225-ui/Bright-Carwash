@@ -1,0 +1,4 @@
+import {readFileSync} from "node:fs";
+import {describe,it,expect} from "vitest";
+const read=(p:string)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+describe("manager polish and safe allocation correction",()=>{it("requires a qualified allocation delete",()=>{expect(read("review/financial-integrity/crew-correction.candidate.sql")).toContain("delete from public.carwash_crew_bonus_allocations a where a.bonus_id is not null and a.payout_id is not null");});it("removes duplicate daily report but keeps alerts",()=>{const s=read("app/components/AnalysisTab.tsx");expect(s).not.toContain("summary={ownerSummary}");expect(s).toContain("<AlertsTab isOwner/>");expect(s).toContain("period-day-card");});it("aligns expense and settlement tabs",()=>{for(const n of ["ExpensesHub","SettlementHub"])expect(read("app/components/"+n+".tsx")).toContain("crew-section-tabs");});});

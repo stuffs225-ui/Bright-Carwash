@@ -467,26 +467,19 @@ export function AnalysisTab() {
    }
    return [...map.values()].sort((a,b)=>b.date.localeCompare(a.date));
   },[periodEntries,periodExpenses]);
-  const summaryDate=riyadhDayKey(new Date());
-  const summaryEntries=allEntries.filter(e=>riyadhDayKey(new Date(e.occurred_at))===summaryDate);
-  const summaryExpenses=allExpenses.filter(e=>riyadhDayKey(new Date(e.occurred_at))===summaryDate);
-  const ownerSummary={date:summaryDate,cars:summaryEntries.length,
-   cash:summaryEntries.reduce((n,e)=>n+Number(e.cash_paid),0),card:summaryEntries.reduce((n,e)=>n+Number(e.card_paid),0),
-   revenue:summaryEntries.reduce((n,e)=>n+Number(e.gross),0),expenses:summaryExpenses.reduce((n,e)=>n+Number(e.amount),0),
-   crew:crewAccrual(summaryEntries)};
   if(!historyReady||loading)return <section className="card text-center py-6" role="status"><p>{historyError?"تعذر تحميل الأرقام المالية.":"جارٍ تجهيز الأرقام المالية..."}</p>{historyError&&<button type="button" className="btn-secondary mt-3" onClick={()=>{setLoading(true);setHistoryError(false);void loadHistory();}}>إعادة المحاولة</button>}</section>;
   return (
     <div className="space-y-6">
-      <AlertsTab isOwner summary={ownerSummary}/>
       {historyError&&<p className="txt-warning text-xs" role="status">تعذر التحديث؛ المعروض آخر بيانات ناجحة.</p>}
       {historyError&&<button className="btn-secondary" onClick={()=>void loadHistory()}>إعادة التحديث</button>}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <section className="revenue-grid" aria-label="الإيرادات حسب الفترة">
         <QuickCard label="إيرادات اليوم" net={quickGlance.today.revenue} sub={`${quickGlance.today.cars} سيارة`} tone="blue" onClick={() => setActivePeriod("today")} />
         <QuickCard label="إيرادات الأسبوع" net={quickGlance.week.revenue} sub={`${quickGlance.week.cars} سيارة`} tone="emerald" onClick={() => setActivePeriod("week")} />
         <QuickCard label="إيرادات الشهر" net={quickGlance.month.revenue} sub={`${quickGlance.month.cars} سيارة`} tone="purple" onClick={() => setActivePeriod("month")} />
         <QuickCard label="إيرادات السنة" net={quickGlance.year.revenue} sub={`${quickGlance.year.cars} سيارة`} tone="indigo" onClick={() => setActivePeriod("year")} />
       </section>
 
+      <AlertsTab isOwner/>
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="metric-card tone-cyan">
           <span className="metric-label">هامش النتيجة المسجلة — سنوي</span>
@@ -590,12 +583,12 @@ export function AnalysisTab() {
               data={{
                 labels: bucketedTrend.map((d) => d.date),
                 datasets: [
-                  { label: "الإيرادات", data: bucketedTrend.map((d) => d.revenue), borderColor: "#059669", backgroundColor: "rgba(5,150,105,.12)", tension: 0.25 },
-                  { label: "المصروفات", data: bucketedTrend.map((d) => d.expenses), borderColor: "#dc2626", backgroundColor: "rgba(220,38,38,.10)", tension: 0.25 },
-                  { label: "النتيجة المالية المسجلة", data: bucketedTrend.map((d) => d.net), borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,.10)", tension: 0.25 },
+                  { label: "الإيرادات", data: bucketedTrend.map((d) => d.revenue), borderColor: "#059669", backgroundColor: "rgba(5,150,105,.12)", tension: 0.32, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5, pointBackgroundColor: "#fff", pointBorderWidth: 2 },
+                  { label: "المصروفات", data: bucketedTrend.map((d) => d.expenses), borderColor: "#dc2626", backgroundColor: "rgba(220,38,38,.10)", tension: 0.32, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5, pointBackgroundColor: "#fff", pointBorderWidth: 2 },
+                  { label: "النتيجة المالية المسجلة", data: bucketedTrend.map((d) => d.net), borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,.10)", tension: 0.32, borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 5, pointBackgroundColor: "#fff", pointBorderWidth: 2 },
                 ],
               }}
-              options={{ responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom" } } }}
+              options={{ responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom", labels:{usePointStyle:true,boxWidth:8,padding:16,font:{size:11}} },tooltip:{padding:12,cornerRadius:10} },scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:10}}},y:{border:{display:false},grid:{color:"rgba(148,163,184,.18)"},ticks:{maxTicksLimit:6,font:{size:10}}}} }}
             />
           </div>
         </section>
@@ -671,7 +664,7 @@ export function AnalysisTab() {
                     { label: "النتيجة المسجلة", data: last12Months.map((r) => r.net), backgroundColor: "#2563eb" },
                   ],
                 }}
-                options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { y: { beginAtZero: true } } }}
+                options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position:"bottom",labels:{usePointStyle:true,boxWidth:8} },tooltip:{padding:12,cornerRadius:10} }, scales: { x:{grid:{display:false},ticks:{font:{size:11}}}, y: { beginAtZero: true,border:{display:false},grid:{color:"rgba(148,163,184,.18)"},ticks:{maxTicksLimit:5} } } }}
               />
             </div>
             <div className="overflow-x-auto">
@@ -742,16 +735,19 @@ export function AnalysisTab() {
        <Modal title={`تفاصيل ${periodLabels[activePeriod]} — الإيرادات والمصروفات`}
         onClose={()=>{setActivePeriod(null);setActivePeriodDay(null);setExpandedEntry(null);}}>
         {!activePeriodDay?<div className="space-y-2">
-         <p className="txt-muted text-sm">عدد الأيام: {periodDays.length}</p>
+         <div className="period-overview"><span>إجمالي الإيرادات</span><strong dir="ltr">{formatCurrency(quickGlance[activePeriod].revenue)}</strong><small>{quickGlance[activePeriod].cars} سيارة · {periodDays.length} يوم مسجل</small></div>
          {periodDays.length===0?<p className="txt-muted">لا توجد عمليات في هذه الفترة.</p>:
           periodDays.map(day=><button key={day.date} type="button"
-           className="w-full text-start rounded-xl border p-3"
-           style={{borderColor:"var(--border)",background:"var(--surface-2)"}}
+           className="period-day-card"
            onClick={()=>{setActivePeriodDay(day.date);setExpandedEntry(null);}}>
-           <strong>{arabicDate(day.date)}</strong>
-           <span className="mt-1 block text-lg font-bold">{day.cars.length} سيارة · {formatCurrency(day.cash+day.card)}</span>
-           <p className="txt-muted text-sm mt-1">نقدًا {formatCurrency(day.cash)} · شبكة {formatCurrency(day.card)} · مستحقات الفريق {formatCurrency(crewAccrual(day.cars))}</p>
-           <p className="txt-muted text-sm mt-1">المصروفات {formatCurrency(day.spent)} · {operatingResult(day.revenue,day.spent).label} {displaySar(day.revenue-day.spent)}</p>
+           <span className="period-day-head"><span><strong>{arabicDate(day.date)}</strong><small>{day.cars.length} سيارة</small></span><strong className="period-day-revenue" dir="ltr">{formatCurrency(day.cash+day.card)}</strong></span>
+           <span className="period-day-grid">
+            <span>نقد<strong dir="ltr">{formatCurrency(day.cash)}</strong></span>
+            <span>شبكة<strong dir="ltr">{formatCurrency(day.card)}</strong></span>
+            <span>مستحقات الفريق<strong dir="ltr">{formatCurrency(crewAccrual(day.cars))}</strong></span>
+            <span>المصروفات<strong dir="ltr">{formatCurrency(day.spent)}</strong></span>
+           </span>
+           <span className="period-day-foot"><span>{operatingResult(day.revenue,day.spent).label} <bdi>{displaySar(day.revenue-day.spent)}</bdi></span><span>عرض العمليات ‹</span></span>
           </button>)}
         </div>:
         <div className="space-y-3">
@@ -765,7 +761,7 @@ export function AnalysisTab() {
             <span>{formatCurrency(entry.gross)}</span>
            </summary>
            <p className="txt-muted text-sm mt-2">الوقت: {new Date(entry.occurred_at).toLocaleTimeString("ar-SA-u-nu-latn",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit"})}</p>
-           <p className="txt-muted text-sm">كاش {formatCurrency(entry.cash_paid)} · شبكة {formatCurrency(entry.card_paid)} · خصم {formatCurrency(Number(entry.discount_amount||0))}</p>
+           <p className="txt-muted text-sm">{[Number(entry.cash_paid)>0&&"نقد "+formatCurrency(entry.cash_paid),Number(entry.card_paid)>0&&"شبكة "+formatCurrency(entry.card_paid),Number(entry.discount_amount||0)>0&&"خصم "+formatCurrency(Number(entry.discount_amount))].filter(Boolean).join(" · ")}</p>
            <p className="txt-muted text-xs mt-2">المرجع: {entry.id} {entry.notes?" — "+entry.notes:""}</p>
           </details>)}
           <p className="font-semibold mt-3">المصروفات الأصلية</p>
@@ -794,20 +790,20 @@ function QuickCard({
  const status=operatingResult(net,0);
  return <button type="button" onClick={onClick}
   aria-label={`${label}: ${result?status.label+" ":""}${displaySar(net)}. ${sub}`}
-  className={`metric-card tone-${tone} w-full`}>
-  <span className="metric-label">{label}</span>
-  <strong className={`metric-value ${net<0?"txt-expense":""}`}>
+  className={`metric-card revenue-card tone-${tone} w-full`}>
+  <span className="revenue-card-head"><span className="metric-label">{label}</span><span aria-hidden="true">‹</span></span>
+  <strong dir="ltr" className={`metric-value ${net<0?"txt-expense":""}`}>
    {result?status.label+" ":""}{displaySar(net)}
   </strong>
-  <span className="text-xs txt-muted mt-1">{sub}</span>
+  <span className="revenue-card-foot"><span>{sub}</span><span>التفاصيل</span></span>
  </button>;
 }
 
 function BreakdownBar({ rows, color }: { rows: { label: string; value: number }[]; color: string }) {
   return (
     <Bar
-      data={{ labels: rows.map((r) => r.label), datasets: [{ label: "القيمة", data: rows.map((r) => r.value), backgroundColor: color, borderColor: color, borderWidth: 1 }] }}
-      options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, scales: { y: { beginAtZero: true } } }}
+      data={{ labels: rows.map((r) => r.label), datasets: [{ label: "القيمة", data: rows.map((r) => r.value), backgroundColor: color, borderColor: color, borderWidth: 0, borderRadius: 7, maxBarThickness: 38 }] }}
+      options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position:"bottom",labels:{usePointStyle:true,boxWidth:8} },tooltip:{padding:12,cornerRadius:10} }, scales: { x:{grid:{display:false},ticks:{font:{size:11}}}, y: { beginAtZero: true,border:{display:false},grid:{color:"rgba(148,163,184,.18)"},ticks:{maxTicksLimit:5} } } }}
     />
   );
 }
@@ -817,9 +813,9 @@ function BreakdownDoughnut({ rows }: { rows: { label: string; value: number }[] 
     <Doughnut
       data={{
         labels: rows.map((r) => r.label),
-        datasets: [{ data: rows.map((r) => r.value), backgroundColor: rows.map((_, i) => PALETTE[i % PALETTE.length]), borderColor: "#fff", borderWidth: 2 }],
+        datasets: [{ data: rows.map((r) => r.value), backgroundColor: rows.map((_, i) => PALETTE[i % PALETTE.length]), borderColor: "#fff", borderWidth: 3, borderRadius: 6, spacing: 2 }],
       }}
-      options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }}
+      options={{ responsive: true, maintainAspectRatio: false, cutout:"70%", plugins: { legend: { position: "bottom", labels:{usePointStyle:true,boxWidth:8,padding:14,font:{size:11}} },tooltip:{padding:12,cornerRadius:10} } }}
     />
   );
 }

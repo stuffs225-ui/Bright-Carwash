@@ -253,7 +253,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale} data-testid="today-operations-center">
   <button type="button" className="w-full flex items-center justify-between text-start gap-2"
    aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
-   <span className="section-title mb-0">{tt("ready.title")}</span>
+   <span className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{tt("ready.title")}</span>
    <span className="txt-muted">{open?tt("ready.hide"):tt("ready.show")}</span>
   </button>
   {summary&&<div className="space-y-3" data-testid="today-status-summary">

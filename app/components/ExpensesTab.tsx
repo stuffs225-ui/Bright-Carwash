@@ -328,17 +328,18 @@ export function ExpensesTab(){
     </div>
    </div>}
    <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
-    <summary className="font-semibold cursor-pointer">توزيع المصروفات حسب النوع</summary>
+    <summary className="expense-section-summary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg><span>توزيع المصروفات حسب النوع<small>عرض توزيع إجمالي الشهر</small></span><span className="expense-chevron">⌄</span></summary>
     <div className="space-y-2 mt-3">
      {Object.entries(current?.types||{}).sort((a,b)=>b[1]-a[1]).map(([name,value])=>
-      <div key={name} className="flex items-center justify-between gap-2 border-b py-2">
-       <span>{name}</span><strong dir="ltr">{formatCurrency(value)}</strong>
+      <div key={name} className="expense-type-row">
+       <div className="flex items-center justify-between gap-2"><span>{name}</span><strong dir="ltr">{formatCurrency(value)}</strong></div>
+       <div className="expense-type-track"><span style={{width:Math.max(0,Math.min(100,(current?.total||0)>0?value/current!.total*100:0))+"%"}}/></div>
       </div>)}
      {!current&&<p className="txt-muted">لا توجد مصروفات لهذا الشهر.</p>}
     </div>
    </details>
    <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
-    <summary className="font-semibold cursor-pointer">سجل المصروفات ({current?.entries.length||0})</summary>
+    <summary className="expense-section-summary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 13l3 3 5-6"/></svg><span>سجل المصروفات<small>{current?.entries.length||0} عملية مسجلة</small></span><span className="expense-chevron">⌄</span></summary>
     <div className="space-y-3 mt-3">
      {(current?.entries.length||0)>8&&<input type="search" aria-label="البحث في المصروفات"
       placeholder="بحث عن مصروف..." value={search}
@@ -373,7 +374,7 @@ function ExpenseItem({expense,types,editing,onEdit,onCancel,onSave,onDelete}:{
   if(error||!data?.signedUrl){showToast("تعذر عرض الإيصال.","error");return;}
   setReceiptUrl(data.signedUrl);
  }
- return <div className="border-b pb-3 space-y-2" style={{borderColor:"var(--border)"}}>
+ return <div className="expense-record-card space-y-2">
   {!editing?<div className="flex justify-between items-start gap-3">
    <div className="min-w-0">
     <strong className="block">{canonicalExpenseType(expense.expense_type,expense.notes)}</strong>
