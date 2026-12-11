@@ -1026,3 +1026,20 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
 .modern-ledger-dot[data-out="true"]{background:var(--primary)}
 @media(prefers-reduced-motion:no-preference){.modern-skeleton-grid span{animation:modern-skeleton 1.5s ease-in-out infinite alternate}@keyframes modern-skeleton{to{opacity:.45}}}
 @media(prefers-reduced-motion:reduce){.modern-skeleton-grid span{animation:none!important}}
+
+.modern-reconcile{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+.modern-reconcile table{width:100%;border-collapse:collapse;font-size:.76rem;white-space:nowrap}
+.modern-reconcile td,.modern-reconcile th{padding:11px 6px;text-align:center;border-bottom:1px solid var(--border)}
+.modern-reconcile thead{background:var(--surface-3)}
+.modern-reconcile td[data-mismatch="true"]{color:var(--expense);background:var(--tone-red-bg);font-weight:750}
+.modern-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.modern-calendar button{min-width:0;min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);font-size:.84rem;line-height:1.1;padding:4px;color:var(--text)}
+.modern-calendar button small{display:block;font-size:.67rem;margin-top:4px}
+.modern-calendar button[data-status="approved"]{background:var(--tone-green-bg);color:var(--tone-green-fg)}
+.modern-calendar button[data-status="awaiting_owner"]{background:var(--tone-amber-bg);color:var(--tone-amber-fg)}
+.modern-calendar button[aria-pressed="true"]{outline:2px solid var(--primary);outline-offset:-2px}
+.modern-calendar button:disabled{opacity:.6}
+.modern-weekday{font-size:.68rem;text-align:center;color:var(--text-2)}
+.modern-month-status{padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:.9rem;font-weight:700}
+.modern-month-status[data-status="approved"]{color:var(--cash)}
+.modern-archive-grid button{min-height:48px}

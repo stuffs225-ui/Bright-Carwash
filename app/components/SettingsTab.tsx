@@ -173,6 +173,7 @@ export function SettingsTab({section="general"}:{section?:"general"|"services"|"
             {backupStatus?.coverageVerified&&<p className="txt-cash text-sm mt-3">
              تغطية الجداول المحفوظة: {backupStatus.coveredTableCount} من {backupStatus.expectedTableCount}. يتطلب إثبات الاستعادة اختبارًا مستقلًا.
             </p>}
+            {backupStatus&&<div className="modern-mini-stat"><span>الاستعادة الفعلية في قاعدة مستقلة</span><strong>غير مثبتة في هذا الكشف</strong><small>الحفظ وفحص الملف المشفر لا يساويان تجربة استعادة حقيقية.</small></div>}
             {backupStatus?.lastVerifiedAt&&<p className="txt-muted text-sm mt-3">
              آخر تحقق من سلامة الملف المشفر: {new Date(backupStatus.lastVerifiedAt).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh"})}
              {backupStatus.lastVerifiedMatchesChecksum?" (بصمة مطابقة)":" (أُنشئت نسخة أحدث؛ يلزم إعادة التحقق)"}

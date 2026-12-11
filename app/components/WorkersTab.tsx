@@ -47,6 +47,8 @@ export function WorkersTab(){
  }),[balances]);
  const list=balances.filter(b=>b.worker.active&&b.worker.name.includes(filter.trim()));
  const archived=balances.filter(b=>!b.worker.active);
+ const [showZero,setShowZero]=useState(false);
+ const visibleWorkers=list.filter(b=>showZero||b.balance!==0);
  const active=workers.find(w=>w.id===activeId)||null;
  async function removeArchived(id:string){
   if(removing||!confirm("حذف العامل المؤرشف؟ لا يمكن حذف عامل مرتبط بسجل مالي أو مصروف."))return;
@@ -117,10 +119,12 @@ export function WorkersTab(){
    </div>}
    {workers.length>5&&<input type="search" aria-label="البحث عن عامل"
     placeholder="ابحث عن عامل" value={filter} onChange={e=>setFilter(e.target.value)}/>}
+   <div className="modern-section-head text-xs"><span>الحسابات الفردية</span><label><input type="checkbox" checked={showZero} onChange={e=>setShowZero(e.target.checked)}/> عرض الحسابات المتوازنة ({list.filter(b=>b.balance===0).length})</label></div>
    <div className="space-y-2">
     {loading&&!loaded?<p className="txt-muted">جارٍ تحميل العمال...</p>:
      list.length===0?<p className="txt-muted">{filter?"لا يوجد عامل بهذا الاسم.":"لا يوجد عمال مسجلون."}</p>:
-     list.map(b=><div key={b.worker.id}
+     visibleWorkers.length===0?<p className="txt-muted text-sm">كل الحسابات متوازنة. فعّل خيار العرض لمراجعتها.</p>:
+     visibleWorkers.map(b=><div key={b.worker.id}
       className="w-full rounded-xl border px-3 py-3 flex items-center justify-between gap-3 text-start"
       style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>
       <button type="button" className="min-w-0 flex-1 text-start flex items-center justify-between gap-2"

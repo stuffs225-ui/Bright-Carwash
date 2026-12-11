@@ -1,4 +1,5 @@
 "use client";
+import {AppearanceInitializer} from "./components/AppearanceSettings";
 import {startTransition,useCallback,useEffect,useState} from "react";
 import dynamic from "next/dynamic";
 import {AuthGate,type AppIdentity} from "./components/AuthGate";
@@ -93,6 +94,7 @@ function CarwashApp({identity}:{identity:AppIdentity}){
  },[enter,tab]);
  return <ErrorBoundary>
   <ErrorMonitor/>
+  <AppearanceInitializer/>
   <div className="app-shell" dir="rtl">
    <header className="app-header carwash-compact-header">
     <h1 className="text-2xl sm:text-3xl font-extrabold">مغسلة سيارتك اللامعة</h1>

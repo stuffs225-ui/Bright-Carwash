@@ -15,7 +15,9 @@ export function ReorderableTabs<T extends string>({items,active,onSelect,storage
  useEffect(()=>{
   let saved:unknown=null;try{saved=JSON.parse(localStorage.getItem(storageKey)||"null");}catch{}
   setOrder(restoreTabOrder(defaults,saved));setDrag(null);gesture.current=null;clear();
-  return()=>{clear();gesture.current=null;};
+  const reset=()=>{clear();gesture.current=null;setDrag(null);setOrder(defaults);setNotice("");};
+  window.addEventListener("carwash:reset-tab-order",reset);
+  return()=>{clear();gesture.current=null;window.removeEventListener("carwash:reset-tab-order",reset);};
  // Identity of the stable IDs, not the icon elements, defines this group.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[storageKey,signature]);

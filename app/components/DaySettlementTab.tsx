@@ -27,6 +27,8 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const [now,setNow]=useState(new Date());
  const [days,setDays]=useState<Day[]>([]);
  const [selected,setSelected]=useState("");
+ const [calendarMonth,setCalendarMonth]=useState(()=>riyadhDayKey(new Date()).slice(0,7));
+ useEffect(()=>{if(selected)setCalendarMonth(selected.slice(0,7));},[selected]);
  const initialDeepLinkHandled=useRef(false);
  const detailsRef=useRef<HTMLDivElement>(null);
  const scrollToDayRef=useRef(false);
@@ -410,7 +412,12 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
         onChange={e=>setPosActual(e.target.value)}/>
       </label>
      </div>
-     <div className="grid grid-cols-2 gap-3 text-sm">
+     <div className="modern-reconcile" data-testid="modern-reconciliation">
+      <table><thead><tr><th>الدفع</th><th>المسجل</th><th>الفعلي</th><th>الفرق</th></tr></thead><tbody>
+       {[{label:"نقد",recorded:totals.cash,actual:cashActual,diff:cashDiff},{label:"شبكة",recorded:totals.card,actual:posActual,diff:cardDiff}].map(r=><tr key={r.label}><th>{r.label}</th><td>{formatCurrency(r.recorded)}</td><td>{r.actual.trim()&&Number.isFinite(Number(r.actual))?formatCurrency(Number(r.actual)):"—"}</td><td data-mismatch={r.diff!==null&&r.diff!==0}>{r.diff===null?"—":formatCurrency(r.diff)}</td></tr>)}
+      </tbody></table>
+     </div>
+     <div className="grid grid-cols-2 gap-3 text-sm sr-only">
       <div className={cashDiff!==null&&cashDiff!==0?"rounded-xl border-2 border-red-600 p-3":"rounded-xl border p-3"}>
        <span className="block txt-muted">فرق النقد</span>
        <strong>{cashDiff===null?"—":formatCurrency(cashDiff)}</strong>
@@ -467,6 +474,17 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
       <button className="btn-primary w-full" type="button" disabled={busy} onClick={()=>void managerApproveDifference()}>اعتماد فرق اليوم كمدير</button>}
     </section>}
   </div>}
+  <section className="card space-y-3" aria-label="تقويم الموازنات">
+   <div className="modern-section-head"><h3 className="subsection-title mb-0">تقويم الموازنات</h3><input aria-label="شهر التقويم" type="month" value={calendarMonth} max={riyadhDayKey(now).slice(0,7)} onChange={e=>{if(/^\d{4}-\d{2}$/.test(e.target.value))setCalendarMonth(e.target.value)}} className="max-w-40"/></div>
+   <p className="txt-muted text-xs">✓ معتمد · ! بانتظار الاعتماد · ○ غير معتمد · — لا يوجد سجل</p>
+   <div className="modern-calendar" dir="rtl">
+    {["أحد","اثن","ثلا","أرب","خمي","جمع","سبت"].map(d=><span className="modern-weekday" key={d}>{d}</span>)}
+    {Array.from({length:new Date(calendarMonth+"-01T12:00:00Z").getUTCDay()},(_,i)=><span key={"blank"+i}/>)}
+    {Array.from({length:new Date(Date.UTC(Number(calendarMonth.slice(0,4)),Number(calendarMonth.slice(5,7)),0)).getUTCDate()},(_,i)=>{
+    const date=calendarMonth+"-"+String(i+1).padStart(2,"0"),d=days.find(x=>x.business_date===date);
+    return <button type="button" key={date} data-status={d?.status||"missing"} aria-pressed={selected===date} aria-label={date+" "+(d?.status==="approved"?"معتمد":d?.status==="awaiting_owner"||d?.reported?"بانتظار الاعتماد":d?"غير معتمد":"لا يوجد سجل")} disabled={!d||busy||!!reportCorrection} onClick={()=>selectDay(date)}>{i+1}<small>{d?.status==="approved"?"✓":d?.status==="awaiting_owner"||d?.reported?"!":d?"○":"—"}</small></button>;
+   })}</div>
+  </section>
   <section className="card" data-testid="settlement-archive">
    <details>
     <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-3 py-1">
@@ -481,7 +499,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
         <span>{month.label}</span>
         <span className="txt-muted text-sm">{month.days.length} يوم</span>
        </summary>
-       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 modern-archive-grid">
         {month.days.map(day=><button type="button" key={day.business_date}
          className={selected===day.business_date?"btn-primary text-right p-3":"btn-secondary text-right p-3"}
          data-testid="settlement-archive-day"

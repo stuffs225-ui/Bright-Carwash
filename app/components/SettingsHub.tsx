@@ -1,4 +1,5 @@
 "use client";
+import {AppearanceSettings} from "./AppearanceSettings";
 import {ThemeSwitch} from "./ModeSwitch";
 import {Bell,CarFront,ChevronLeft,ClipboardCheck,DatabaseBackup,Link2,Package,Settings2,Smartphone,Users} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
@@ -105,10 +106,7 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
     </div>
    </section>)}
    {visible.length===0&&<p role="status" className="card txt-muted text-sm">لم نجد إعدادًا بهذا الاسم.</p>}
-   {!search.trim()&&<section className="card flex items-center justify-between gap-3 flex-wrap">
-    <h3 className="text-sm font-bold">مظهر الواجهة</h3>
-    <ThemeSwitch/>
-   </section>}
+   {!search.trim()&&<section className="card space-y-3"><div className="modern-section-head"><h3 className="subsection-title mb-0">المظهر والتخصيص</h3><ThemeSwitch/></div><AppearanceSettings/></section>}
   </>}
   {section==="workers"&&<WorkerDirectorySettings focusWorkerId={focusWorker} startQuickAdd={quickAdd}/>}
   {section==="services"&&<SettingsTab section="services"/>}

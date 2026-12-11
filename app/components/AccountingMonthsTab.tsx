@@ -73,7 +73,7 @@ export function AccountingMonthsTab(){
         <ArabicMonthField value={period} onChange={setPeriod} ariaLabel="الشهر المحاسبي" />
       </label>
       {error&&<p className="txt-danger">{error}</p>}
-      <p className="font-bold">حالة الشهر: {month?.status==="approved"?"معتمد":month?.status==="reopened"?"أعيد فتحه":"غير معتمد"} — الإصدار {month?.version||0}</p>
+      <p className="modern-month-status" data-status={month?.status||"open"}>حالة الشهر: {month?.status==="approved"?"معتمد":month?.status==="reopened"?"أعيد فتحه":"غير معتمد"} — الإصدار {month?.version||0}</p>
       {month?.status==="approved"?<>
         <label className="form-label">سبب إعادة فتح الشهر
           <textarea rows={3} value={reason} onChange={e=>setReason(e.target.value)} placeholder="سبب تسجيل مصروف لاحق أو تصحيح بيانات..." />
@@ -87,7 +87,7 @@ export function AccountingMonthsTab(){
       <h2 className="section-title">سجل إصدارات التقرير المعتمدة</h2>
       {versions.length===0?<p className="txt-muted">لا توجد إصدارات معتمدة بعد.</p>:
       <div className="space-y-3">{versions.map(x=><details key={x.version} className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
-        <summary className="cursor-pointer font-bold">إصدار {x.version} — {new Date(x.approved_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})}</summary>
+        <summary className="cursor-pointer font-bold">إصدار {x.version} {x.version===1?"· الأصلي":"· معدل"} — {new Date(x.approved_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})}</summary>
         <p className="txt-muted text-sm mt-3">سيارات: {x.snapshot.cars??0} · كاش: {formatCurrency(Number(x.snapshot.cash)||0)} · شبكة: {formatCurrency(Number(x.snapshot.card)||0)} · خصومات: {formatCurrency(Number(x.snapshot.discount)||0)} · مخصص الفريق: {formatCurrency(Number(x.snapshot.crew_provision)||0)} · مكافآت إضافية: {formatCurrency(Number(x.snapshot.crew_extra_bonuses)||0)} · مصروفات: {formatCurrency(Number(x.snapshot.expenses)||0)}</p>
       </details>)}</div>}
     </section>
