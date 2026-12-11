@@ -19,8 +19,8 @@ function confirmRegistration(copy){
   for(const [label,value,method] of copy.rows){
    const line=document.createElement("div");line.dataset.testid="confirmation-payment-row";
    if(method)line.dataset.method=method;
-   const color=method==="cash"?"var(--cash,#287957)":method==="card"?"var(--card,#7950ac)":"var(--tone-blue-fg,#456182)";
-   const bg=method==="cash"?"var(--tone-green-bg,#eaf6ef)":method==="card"?"var(--tone-purple-bg,#f3eefb)":"var(--tone-blue-bg,#edf2f8)";
+   const color=method==="cash"?"var(--cash,#287957)":method==="card"?"var(--card,#7950ac)":method==="oil"?"#a3541f":"var(--tone-blue-fg,#456182)";
+   const bg=method==="cash"?"var(--tone-green-bg,#eaf6ef)":method==="card"?"var(--tone-purple-bg,#f3eefb)":method==="oil"?"#fff4e8":"var(--tone-blue-bg,#edf2f8)";
    line.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 10px;margin-top:8px;border-radius:14px;background:"+bg+";color:"+color;
    const name=document.createElement("span");name.style.cssText="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:750;min-width:0";
    if(method){
@@ -91,7 +91,6 @@ function confirmRegistration(copy){
  };
  function redrawLabels(){
   // Changing language must never reset a manually split cash/POS payment.
-  const oldCash=$("cash")?.value,oldCard=$("card")?.value;
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
   if(workerMode)document.title=t("reg.title");
@@ -105,9 +104,6 @@ function confirmRegistration(copy){
    btn.setAttribute("aria-pressed",String(btn.getAttribute("data-locale")===lang));
   if(lastNotice)notify(lastNotice.key,lastNotice.error,lastNotice.vars);
   drawPresets();drawAddons();update();
-  if(method==="mixed"&&oldCash!==undefined&&oldCard!==undefined){
-   $("cash").value=oldCash;$("card").value=oldCard;
-  }
   if($("count"))void refresh().catch(()=>{});
  }
  async function changeLang(next,save=true){
@@ -215,8 +211,7 @@ function confirmRegistration(copy){
   $("total").textContent=money(Math.max(0,total));
   if(method==="cash"||method==="oil"){$("cash").value=String(total);$("card").value="0";}
   else if(method==="card"){$("cash").value="0";$("card").value=String(total);}
-  else{const half=Math.round(total*50)/100;$("cash").value=String(half);
-   $("card").value=String(Math.round((total-half)*100)/100);}
+
  }
  function setManual(active){
   manualMode=active;
@@ -264,7 +259,7 @@ function confirmRegistration(copy){
    if(button.dataset.method==="oil"){if(!selectedPreset())return notify("reg.oilChoose",true);setManual(false);for(const box of $("addons").querySelectorAll("input"))box.checked=false;}
    method=button.dataset.method;
    $("addons").hidden=method==="oil";
-   $("mixed").hidden=method!=="mixed";
+
    for(const item of $("payment-method").querySelectorAll("button"))
     item.setAttribute("aria-pressed",String(item===button));
    update();

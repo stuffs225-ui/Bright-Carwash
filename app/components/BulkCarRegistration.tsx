@@ -1,5 +1,6 @@
 "use client";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
+import {PaymentIcon} from "./PaymentIcon";
 import {useRef,useState} from "react";
 import {workerCarName,workerServiceName,workerText,type WorkerLocale} from "@/lib/workerI18n";
 import type {WorkerCatalog,WorkerSubmission} from "@/lib/workerOfflineQueue";
@@ -31,14 +32,14 @@ export function BulkCarRegistration({presets,locale,format,save}:{
  const changes=(key:number,patch:Partial<Row>)=>setRows(old=>old.map(row=>row.key===key?{...row,...patch}:row));
  const valid=rows.every(row=>{
   const preset=pricing.get(row.preset);
-  return preset?.car_type===row.car&&(row.oil?cents(row.cash)===2000&&cents(row.card)===0:cents(row.cash)+cents(row.card)===cents(String(preset.amount))&&Number(preset.amount)>0);
+  return preset?.car_type===row.car&&(row.oil?cents(row.cash)===2000&&cents(row.card)===0:(cents(row.cash)===0||cents(row.card)===0)&&cents(row.cash)+cents(row.card)===cents(String(preset.amount))&&Number(preset.amount)>0);
  });
  const total=rows.reduce((sum,row)=>sum+(cents(row.cash)||0)+(cents(row.card)||0),0)/100;
  async function submit(e:React.FormEvent){
   e.preventDefault();
   if(locked.current)return;
   if(!valid){setError(labels.invalid);return;}
-  if(!await confirmRegistration({dir:locale==="ar"?"rtl":"ltr",title:workerText(locale,"reg.groupConfirmTitle",{n:rows.length}),totalLabel:t("reg.total"),total:format(total),rows:[[t("reg.cash"),format(rows.reduce((sum,row)=>sum+cents(row.cash),0)/100),"cash"],[t("reg.pos"),format(rows.reduce((sum,row)=>sum+cents(row.card),0)/100),"card"],...(rows.some(row=>row.oil)?[[t("reg.oil"),format(rows.filter(row=>row.oil).length*20),"oil"] as [string,string,"oil"]]:[])],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({dir:locale==="ar"?"rtl":"ltr",title:workerText(locale,"reg.groupConfirmTitle",{n:rows.length}),totalLabel:t("reg.total"),total:format(total),rows:[[t("reg.cash"),format(rows.reduce((sum,row)=>sum+(row.oil?0:cents(row.cash)),0)/100),"cash"],[t("reg.pos"),format(rows.reduce((sum,row)=>sum+cents(row.card),0)/100),"card"],...(rows.some(row=>row.oil)?[[t("reg.oil"),format(rows.filter(row=>row.oil).length*20),"oil"] as [string,string,"oil"]]:[])],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
   locked.current=true;setBusy(true);setError("");
   try{
    const recordedAt=new Date().toISOString();
@@ -66,10 +67,14 @@ export function BulkCarRegistration({presets,locale,format,save}:{
      <option value="">{labels.choose}</option>{presets.filter(p=>p.car_type===row.car).map(p=><option key={p.id} value={p.id}>{workerServiceName(locale,p.service_type)} · {format(p.amount)}</option>)}
     </select></label>
    </div>
-   {row.preset&&<button type="button" className={row.oil?"btn-primary w-full":"btn-secondary w-full"} aria-pressed={row.oil} onClick={()=>changes(row.key,row.oil?{oil:false,cash:String(pricing.get(row.preset)?.amount||0),card:"0"}:{oil:true,cash:"20",card:"0"})}>{t("reg.oil")}{row.oil?" ✓":""}</button>}
-   {row.preset&&<div className="grid grid-cols-2 gap-2">
-    <label className="form-label">{t("reg.cashAmount")}<input type="number" inputMode="decimal" min="0" step=".01" readOnly={row.oil} value={row.cash} onChange={e=>changes(row.key,{cash:e.target.value})}/></label>
-    <label className="form-label">{t("reg.posAmount")}<input type="number" inputMode="decimal" min="0" step=".01" readOnly={row.oil} value={row.card} onChange={e=>changes(row.key,{card:e.target.value})}/></label>
+   {row.preset&&<div className="payment-choice-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}} role="group" aria-label={t("reg.payment")} data-testid="bulk-payment-choices">
+    {(["cash","card","oil"] as const).map(method=>{
+     const selected=method==="oil"?row.oil:!row.oil&&(method==="card"?Number(row.card)>0:Number(row.cash)>0);
+     return <button type="button" key={method} className="payment-choice" data-method={method} aria-pressed={selected} style={method==="oil"?{"--pay-ink":"#a3541f","--pay-bg":"#ffe8d2",gridColumn:"1 / -1",background:selected?"#ffe8d2":"#fff4e8",color:"#a3541f",borderColor:selected?"#a3541f":"#e5b990",minHeight:64,flexDirection:"row"} as React.CSSProperties:undefined}
+      onClick={()=>{const amount=String(pricing.get(row.preset)?.amount||0);changes(row.key,{oil:method==="oil",cash:method==="oil"?"20":method==="cash"?amount:"0",card:method==="card"?amount:"0"});}}>
+       <PaymentIcon method={method}/><span>{t(method==="cash"?"reg.cash":method==="card"?"reg.pos":"reg.oil")}</span>
+     </button>;
+    })}
    </div>}
    <details><summary className="cursor-pointer text-sm">{t("reg.notes")}</summary><input aria-label={t("reg.notes")} maxLength={500} value={row.notes} onChange={e=>changes(row.key,{notes:e.target.value})}/></details>
    {rows.length>1&&<button type="button" className="btn-secondary" onClick={()=>setRows(old=>old.filter(x=>x.key!==row.key))}>{labels.remove}</button>}

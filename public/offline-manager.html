@@ -19,6 +19,10 @@ button[aria-pressed=true]{background:var(--blue);color:white}button[aria-pressed
 #addons label{padding:7px 0;margin:0}.total{background:var(--surface2);padding:12px;border-radius:12px;font-size:20px;font-weight:800;margin-top:12px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media(max-width:480px){body{padding:10px}.card{padding:14px}.choice{gap:5px}.choice button{padding:8px}}
+
+#payment-method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#payment-method [data-method="oil"]{grid-column:1/-1;background:#fff4e8;color:#a3541f;border:1px solid #e5b990}
+#payment-method [data-method="oil"][aria-pressed="true"]{background:#ffe8d2;color:#a3541f;border:2px solid #a3541f}
 </style></head><body><main>
 <section class="card"><h1>🚗 تسجيل السيارات</h1><p class="muted">مغسلة سيارتك اللامعة</p>
 
@@ -30,10 +34,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <label>طريقة الدفع</label><div class="choice" id="payment-method">
 <button type="button" data-method="cash" aria-pressed="true">كاش</button>
 <button type="button" data-method="card" aria-pressed="false">شبكة</button>
-<button type="button" data-method="mixed" aria-pressed="false">مختلط</button>
 <button type="button" data-method="oil" aria-pressed="false" data-i18n="reg.oil">🛢️ فاتورة الزيت</button></div>
-<div id="mixed" hidden><label for="cash">كاش</label><input id="cash" type="number" inputmode="decimal" min="0" step=".01"/>
-<label for="card">شبكة</label><input id="card" type="number" inputmode="decimal" min="0" step=".01"/></div>
+<input id="cash" type="hidden" value="0"/><input id="card" type="hidden" value="0"/>
 <div class="total">الإجمالي: <span id="total"></span></div>
 <details><summary>معلومات إضافية (اختيارية)</summary>
 <label for="notes">ملاحظات</label><input id="notes" maxlength="500"/>

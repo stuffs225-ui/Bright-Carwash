@@ -238,14 +238,14 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
     <div className="space-y-2">{visibleCars.map(car=>{
      const method:PaymentMethod=car.collectionSource==="oil_invoice"?"oil":Number(car.cash)>0&&Number(car.card)>0?"mixed":Number(car.card)>0?"card":"cash";
      const payLabel=tt(method==="oil"?"reg.oil":method==="mixed"?"reg.mixed":method==="card"?"reg.pos":"reg.cash");
-     const payColor=method==="cash"?"var(--cash)":method==="card"?"var(--card)":"var(--tone-blue-fg)";
+     const payColor=method==="cash"?"var(--cash)":method==="card"?"var(--card)":method==="oil"?"#a3541f":"var(--tone-blue-fg)";
      const name=<><strong className="text-sm">{workerCarName(locale,car.carType)} · {workerServiceName(locale,car.serviceType)}</strong><span className="txt-muted text-xs" style={{whiteSpace:"nowrap"}}><bdi dir="ltr">{car.date.slice(5)} · {workerTime(car.occurredAt,locale)}</bdi></span></>;
-     return <div key={car.id} className="modern-car-record rounded-xl border" style={{borderColor:"var(--border)",background:"var(--surface-2)",padding:"9px 10px"}}>
+     return <div key={car.id} className="modern-car-record rounded-xl border" data-collection-source={car.collectionSource==="oil_invoice"?"oil_invoice":"direct"} style={{borderColor:method==="oil"?"#e5b990":"var(--border)",background:method==="oil"?"#fff4e8":"var(--surface-2)",color:method==="oil"?"#713d1c":undefined,padding:"9px 10px"}}>
       {manager?<button type="button" className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>{name}</button>:<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">{name}</div>}
       <div className="flex items-center gap-2 mt-1">
        <div data-testid="car-payment-compact" data-method={method} className="flex items-center justify-between flex-1 min-w-0 gap-2" style={{color:payColor}}>
         <span className="flex items-center gap-1 font-bold text-sm"><span style={{display:"inline-block",width:32,height:28,flexShrink:0}}><PaymentIcon method={method}/></span>{payLabel}</span>
-        <strong data-testid="car-total" dir="ltr" style={{fontSize:"1.15rem",fontWeight:850,color:"var(--text)",whiteSpace:"nowrap"}}>{formatCurrency(Number(car.cash)+Number(car.card))}</strong>
+        <strong data-testid="car-total" dir="ltr" style={{fontSize:"1.15rem",fontWeight:850,color:method==="oil"?"#a3541f":"var(--text)",whiteSpace:"nowrap"}}>{formatCurrency(Number(car.cash)+Number(car.card))}</strong>
        </div>
        <details className="shrink-0" style={{position:"relative"}}>
         <summary className="cursor-pointer list-none flex items-center justify-center rounded-lg" style={{width:44,height:44,color:"var(--text-2)"}} aria-label={tt("ready.photoOptional")} title={tt("ready.photoOptional")} data-testid="car-photo-toggle">

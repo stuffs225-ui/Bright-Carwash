@@ -36,6 +36,10 @@ html[data-worker-locale-pending="1"] body{visibility:hidden}
 html[dir="ltr"] select,html[dir="ltr"] input{direction:ltr}
 button,summary{font-family:inherit}
 @media(max-width:480px){body{padding:10px}.card{padding:14px}.choice{gap:5px}.choice button{padding:8px}}
+
+#payment-method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#payment-method [data-method="oil"]{grid-column:1/-1;background:#fff4e8;color:#a3541f;border:1px solid #e5b990}
+#payment-method [data-method="oil"][aria-pressed="true"]{background:#ffe8d2;color:#a3541f;border:2px solid #a3541f}
 </style></head><body><main>
 <section class="card">
  <header style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -80,15 +84,9 @@ button,summary{font-family:inherit}
  <div class="choice" id="payment-method">
   <button type="button" data-method="cash" aria-pressed="true" data-i18n="reg.cash">Tsabar kuɗi</button>
   <button type="button" data-method="card" aria-pressed="false" data-i18n="reg.pos">Kati / POS</button>
-  <button type="button" data-method="mixed" aria-pressed="false" data-i18n="reg.mixed">Biya a haɗe</button>
-<button type="button" data-method="oil" aria-pressed="false" data-i18n="reg.oil">🛢️ فاتورة الزيت</button>
+  <button type="button" data-method="oil" aria-pressed="false" data-i18n="reg.oil">🛢️ فاتورة الزيت</button>
  </div>
- <div id="mixed" hidden>
-  <label for="cash" data-i18n="reg.cashAmount">Kuɗin hannu</label>
-  <input id="cash" type="number" inputmode="decimal" min="0" step=".01"/>
-  <label for="card" data-i18n="reg.posAmount">Kuɗin POS</label>
-  <input id="card" type="number" inputmode="decimal" min="0" step=".01"/>
- </div>
+ <input id="cash" type="hidden" value="0"/><input id="card" type="hidden" value="0"/>
  <div class="total"><span data-i18n="offline.total">Jimilla</span>: <span id="total"></span></div>
  <details><summary data-i18n="reg.info">Ƙarin bayani (zaɓi ne)</summary>
   <label for="notes" data-i18n="reg.notes">Bayanan kula</label><input id="notes" maxlength="500" data-i18n-placeholder="reg.notesHint"/>

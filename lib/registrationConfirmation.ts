@@ -18,8 +18,8 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   for(const [label,value,method] of copy.rows){
    const line=document.createElement("div");line.dataset.testid="confirmation-payment-row";
    if(method)line.dataset.method=method;
-   const color=method==="cash"?"var(--cash,#287957)":method==="card"?"var(--card,#7950ac)":"var(--tone-blue-fg,#456182)";
-   const bg=method==="cash"?"var(--tone-green-bg,#eaf6ef)":method==="card"?"var(--tone-purple-bg,#f3eefb)":"var(--tone-blue-bg,#edf2f8)";
+   const color=method==="cash"?"var(--cash,#287957)":method==="card"?"var(--card,#7950ac)":method==="oil"?"#a3541f":"var(--tone-blue-fg,#456182)";
+   const bg=method==="cash"?"var(--tone-green-bg,#eaf6ef)":method==="card"?"var(--tone-purple-bg,#f3eefb)":method==="oil"?"#fff4e8":"var(--tone-blue-bg,#edf2f8)";
    line.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 10px;margin-top:8px;border-radius:14px;background:"+bg+";color:"+color;
    const name=document.createElement("span");name.style.cssText="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:750;min-width:0";
    if(method){
