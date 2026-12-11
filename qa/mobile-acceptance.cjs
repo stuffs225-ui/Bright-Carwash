@@ -30,9 +30,9 @@ const assert=require('node:assert/strict');
    if(body.op==='share_opened')car.status='ready';
    if(body.op==='delivered'){deliveryWrites++;await new Promise(resolve=>setTimeout(resolve,250));car.status='delivered';}
     // Reproduce slow refresh after delivery acknowledgement.
-    if(body.op==='list'&&car.status==='delivered')await new Promise(resolve=>setTimeout(resolve,500));
+    if((body.op==='list'||body.op==='daily_list')&&car.status==='delivered')await new Promise(resolve=>setTimeout(resolve,500));
    if(body.op!=='today_summary')
-    json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
+    json=(body.op==='list'||body.op==='daily_list')?{cars:[car],todaySummary:{ok:true,today,counts:{washing:1,ready:0,delivered:0},cars:1,cash:25,card:0,crew:10,truncated:false},readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
   }
   await route.fulfill({json});
  });
@@ -102,11 +102,11 @@ const assert=require('node:assert/strict');
  checks.push('Recent successful service is preselected with current official price');
  await page.getByTestId('today-status-summary').waitFor();
  const todayCenter=page.getByTestId('today-status-summary');
- assert.equal(await todayCenter.locator('button').count(),3,
-  'Current-day center must show total cars and two clickable delivery statuses');
+ assert.equal(await todayCenter.locator('button').count(),1,
+  'Current-day center shows only total cars');
  assert.equal(await todayCenter.getByTestId('collection-summary').count(),1,
   'Combined collection totals must stay visible');
- checks.push('Current-day operations center renders tappable car statuses');
+ checks.push('Current-day collection summary has no delivery states');
  await context.setOffline(true);
  await page.getByRole('button',{name:'كاش',exact:true}).click();
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
@@ -118,37 +118,11 @@ const assert=require('node:assert/strict');
  await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,2);assert.equal(writes,2);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await page.waitForTimeout(300);assert.equal(writes,2);checks.push('Reconnect and repeated online event do not duplicate');
- const operationsToggle=page.getByTestId('today-operations-center').locator(':scope > button[aria-expanded]');
- await operationsToggle.waitFor();
- if(await operationsToggle.getAttribute('aria-expanded')!=='true')await operationsToggle.click();
- assert.equal(await operationsToggle.getAttribute('aria-expanded'),'true');
- const actions=page.getByTestId('direct-ready-actions');
- await actions.waitFor();
- assert.equal(await actions.getByRole('button').count(),2,'Only Share and Delivered are direct options');
- assert.equal(await page.getByRole('button',{name:/إبلاغ بالجاهزية/}).count(),0);
- assert.equal(await page.getByRole('button',{name:/إضافة خصم/}).count(),0);
- const popupWait=page.waitForEvent('popup');
- await actions.getByRole('button',{name:'مشاركة',exact:true}).click();
- const opened=await popupWait;
- await opened.waitForLoadState();
- const parsed=new URL(opened.url());
- assert.equal(parsed.hostname,'wa.me');
- assert.equal(parsed.pathname,'/966500000000');
- assert.match(parsed.searchParams.get('text')||'',/سيارتك جاهزة/);
- await page.getByText(/تم تسجيل محاولة مشاركة الجاهزية/).waitFor();
- await opened.close();
- checks.push('Share directly opens selected customer WhatsApp with Arabic text and logs only attempt');
- const dialogs=[];page.on('dialog',d=>{dialogs.push(d.type());void d.dismiss()});
- await actions.getByRole('button',{name:'تم التسليم',exact:true}).click();
- assert.equal(await actions.getByRole('button',{name:'تم التسليم',exact:true}).isDisabled(),true,
-  'Pending delivery must not be submitted again before acknowledgement');
- await page.getByText('تم توثيق التسليم.',{exact:true}).waitFor();
- assert.deepEqual(dialogs,[],'Delivery must not trigger a confirmation popup');
- assert.equal(await page.getByTestId('direct-ready-actions').count(),0);
- await page.waitForTimeout(650);
- assert.equal(await page.getByTestId('direct-ready-actions').count(),0,'Refresh must not restore delivery actions');
- assert.equal(deliveryWrites,1,'Delivery must be acknowledged exactly once');
- checks.push('Delivered directly; actions disappear on acknowledgement even with a slow refresh');
+ assert.equal(await page.getByTestId('modern-car-status').count(),0);
+ assert.equal(await page.getByRole('button',{name:'تم التسليم',exact:true}).count(),0);
+ assert.equal(await page.getByTestId('today-operations-center').locator('.modern-car-record').count(),1);
+ assert.equal(deliveryWrites,0);
+ checks.push('Today car list visible by default; no delivery state or action');
  console.log(JSON.stringify({browser:(process.env.BROWSER||'chromium')+' iPhone 13 emulation',checks,uniqueOperations:recorded.size,recordRequests:writes},null,2));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

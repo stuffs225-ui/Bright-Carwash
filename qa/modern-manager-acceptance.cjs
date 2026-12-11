@@ -30,7 +30,7 @@ const assert=require("node:assert/strict");
   const u=new URL(route.request().url());let data={};
   if(u.pathname.endsWith("/catalog"))data={label:"QA",presets:[preset],addons:[],discountLimit:0,manualServiceEnabled:true};
   if(u.pathname.endsWith("/summary"))data={today,days:[{date:today,status:"open",cars:1,cash:25,card:0,crew:10,undelivered:0}]};
-  if(u.pathname.endsWith("/active"))data={ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,carsList:[],truncated:false};
+  if(u.pathname.endsWith("/active"))data={ok:true,cars:[],todaySummary:{ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,truncated:false}};
   if(u.pathname.endsWith("/payroll")){
    data={statement:payroll};
    if(route.request().postDataJSON()?.token==="qa-worker-only"){
