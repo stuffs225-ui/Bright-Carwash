@@ -1,5 +1,6 @@
 "use client";
 import {Modal} from "./Modal";
+import {ExpenseCategoryDetail} from "./ExpenseCategoryDetail";
 import {Droplets,Package,Wrench,Receipt,Plus} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
@@ -34,6 +35,7 @@ export function ExpensesTab(){
  const [expenseTypes,setExpenseTypes]=useState<{name:string;color:string}[]>([]);
  const [expenses,setExpenses]=useState<Expense[]>([]);
  const [selectedMonth,setSelectedMonth]=useState("");
+ const [detailCategory,setDetailCategory]=useState<string|null>(null);
  const [expenseType,setExpenseType]=useState("");
  const [amount,setAmount]=useState("");
  const [autoMaterial,setAutoMaterial]=useState<ReturnType<typeof quickMaterialId>>();
@@ -229,6 +231,7 @@ export function ExpensesTab(){
    <div><span className="txt-muted text-xs">إجمالي الفترة المختارة</span><strong className="modern-big-number" dir="ltr">{loaded?formatCurrency(current?.total||0):"—"}</strong></div>
    <button type="button" className="btn-primary modern-icon-button" onClick={()=>setShowExpenseForm(true)}><Plus size={18}/> إضافة مصروف</button>
   </section>
+  {detailCategory&&activeMonth&&<ExpenseCategoryDetail key={detailCategory+activeMonth} category={detailCategory} initialMonth={activeMonth} expenses={expenses} onClose={()=>setDetailCategory(null)}/>}
   {showExpenseForm&&<Modal title="تسجيل مصروف" onClose={()=>{if(!submitting)setShowExpenseForm(false);}}>
    <form className="space-y-4" onSubmit={e=>void submit(e)}>
     <div>
@@ -334,13 +337,13 @@ export function ExpensesTab(){
     </div>
    </div>}
    <details className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
-    <summary className="expense-section-summary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg><span>توزيع المصروفات حسب النوع<small>عرض توزيع إجمالي الشهر</small></span><span className="expense-chevron">⌄</span></summary>
+    <summary className="expense-section-summary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg><span>توزيع المصروفات حسب النوع<small>اضغط على النوع لعرض عملياته</small></span><span className="expense-chevron">⌄</span></summary>
     <div className="space-y-2 mt-3">
      {Object.entries(current?.types||{}).sort((a,b)=>b[1]-a[1]).map(([name,value])=>
-      <div key={name} className="expense-type-row">
-       <div className="flex items-center justify-between gap-2"><span>{name}</span><strong dir="ltr">{formatCurrency(value)}</strong></div>
-       <div className="expense-type-track"><span style={{width:Math.max(0,Math.min(100,(current?.total||0)>0?value/current!.total*100:0))+"%"}}/></div>
-      </div>)}
+      <button key={name} type="button" className="expense-type-row w-full text-start rounded-lg focus-visible:outline focus-visible:outline-2" data-testid="expense-category-row" aria-label={"تفاصيل "+name} onClick={()=>setDetailCategory(name)}>
+       <span className="flex items-center justify-between gap-2"><span>{name}</span><span className="flex items-center gap-2"><strong dir="ltr">{formatCurrency(value)}</strong><span aria-hidden="true">‹</span></span></span>
+       <span className="expense-type-track block"><span style={{width:Math.max(0,Math.min(100,(current?.total||0)>0?value/current!.total*100:0))+"%"}}/></span>
+      </button>)}
      {!current&&<p className="txt-muted">لا توجد مصروفات لهذا الشهر.</p>}
     </div>
    </details>
