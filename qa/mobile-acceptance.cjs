@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
  await page.route('**/api/worker-links/**',async route=>{
   const url=route.request().url(),body=route.request().postDataJSON();let json={};
   if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset],addons:[],discountLimit:10,manualServiceEnabled:true};
-  else if(url.endsWith('/summary'))json={days:[{date:today,status:'open',cars:recorded.size,cash:25*recorded.size,card:0,crew:10*recorded.size}],today};
+  else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',cars:recorded.size,cash:25*recorded.size,card:0,crew:10*recorded.size}],today};
   else if(url.endsWith('/record')){writes++;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
   else if(url.endsWith('/active')){
    if(body.op==='today_summary')json={ok:true,today,counts:{washing:car.status==='washing'?1:0,

@@ -1,0 +1,5 @@
+import {describe,it,expect} from "vitest";import {mergeLocalDayTotals,type OperationalDay} from "./localDayTotals";import type {QueuedWorkerRecord} from "./workerOfflineQueue";
+const date="2026-12-11";
+const row=(id:string,cash:number,card:number):QueuedWorkerRecord=>({id,createdAt:date+"T10:00:00Z",payload:{presetId:"p",addons:[],cash,card,discount:0,notes:"",customerPhone:null,whatsappConsent:false,mutationId:id,recordedAt:date+"T10:00:00Z"}});
+const base:OperationalDay={date,status:"open",cars:1,cash:10,card:15,crew:10,undelivered:1};
+describe("ordinary local + server day totals",()=>{it("adds one mixed payment exactly once and excludes a server-confirmed ID",()=>{const a=row("already",10,15),b=row("new",5,10);expect(mergeLocalDayTotals([base],[a,b,b],["already"],date)[0]).toMatchObject({cars:2,cash:15,card:25,crew:15});expect(base.cars).toBe(1);});it("does not add local rows to submitted or past absent days",()=>{expect(mergeLocalDayTotals([{...base,submitted:true}],[row("a",10,15)],[],date)[0].cars).toBe(1);expect(mergeLocalDayTotals([],[row("a",10,15)],[],"2026-12-12")).toEqual([]);});});

@@ -444,7 +444,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   </form>}
   {safeToken&&!invalid&&<ReadyCarsPanel active={active} token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}
   {safeToken&&!invalid&&<WorkerDailySummary active={active} token={manager?undefined:token}
-   manager={manager} locale={locale} refreshKey={summaryVersion} queued={queued} onOpenDay={onOpenDay}/>}
+   manager={manager} locale={locale} refreshKey={summaryVersion} queued={queued} outboxKey={outboxKey} onOpenDay={onOpenDay}/>}
   </div>
  </main>;
 }

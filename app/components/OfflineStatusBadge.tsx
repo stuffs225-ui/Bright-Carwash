@@ -38,14 +38,14 @@ export function OfflineStatusBadge() {
     };
   }, []);
 
-  if (online && pending === 0 && !syncError) return null;
+  if (!syncError) return null;
 
   return (
     <div
       className="fixed bottom-4 left-4 z-[1500] rounded-xl px-4 py-2.5 font-bold text-sm shadow-lg"
       style={{ backgroundColor: online ? "#d97706" : "#dc2626", color: "white" }}
     >
-      {syncError ? `⚠️ ${pending} سجل بانتظار المراجعة: ${syncError}` : online ? `⏳ ${pending} عملية بانتظار الرفع...` : "🔴 غير متصل بالإنترنت — التسجيل يحفظ محلياً"}
+      {"تعذر إكمال بعض العمليات. راجع البيانات قبل الاعتماد."}
     </div>
   );
 }

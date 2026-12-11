@@ -1,5 +1,8 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {listWorkerRecords,type QueuedWorkerRecord} from "@/lib/workerOfflineQueue";
+import {mergeLocalDayTotals,type OperationalDay} from "@/lib/localDayTotals";
+import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {supabase} from "@/lib/supabaseClient";
 import {WorkerDayReport} from "./WorkerDayReport";
 import {dayIsFinished} from "@/lib/carwashCalendarDay";
@@ -7,15 +10,25 @@ import {workerText,workerMessage,workerDate,workerDirection,type WorkerLocale} f
 
 import {CollectionSummary} from "./CollectionSummary";
 
-type OpenDay={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean};
-type Props={token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;queued?:number;active?:boolean;onOpenDay?:(day:string)=>void};
+type OpenDay=OperationalDay;
+type Props={token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;queued?:number;outboxKey?:string;active?:boolean;onOpenDay?:(day:string)=>void};
 const dateLabel=(date:string,locale:WorkerLocale)=>workerDate(date,locale);
-export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0,queued=0,active=true,onOpenDay}:Props){
+export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0,queued=0,outboxKey="",active=true,onOpenDay}:Props){
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
  const [days,setDays]=useState<OpenDay[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
+ const snapshot=useRef<{days:OpenDay[];matched:string[]}>({days:[],matched:[]});
+ const overlay=useRef(new Map<string,QueuedWorkerRecord>());
+ const revision=useRef(0);
  const refresh=useCallback(async()=>{
+  const rev=++revision.current;
+  let local:QueuedWorkerRecord[]=[];
+  if(outboxKey){try{local=await listWorkerRecords(outboxKey);}catch{/* authoritative server summary still available */}}
+  if(rev!==revision.current)return;
+  for(const row of local)overlay.current.set(row.id,row);
+  const render=()=>setDays(mergeLocalDayTotals(snapshot.current.days,[...overlay.current.values()],snapshot.current.matched,riyadhDayKey(new Date())));
+  if(!navigator.onLine){render();setLoading(false);return;}
   try{
    const headers:Record<string,string>={"content-type":"application/json"};
    if(manager){
@@ -24,16 +37,22 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
     headers.authorization="Bearer "+session.access_token;
    }
    const response=await fetch("/api/worker-links/summary",{
-    method:"POST",headers,body:JSON.stringify(token?{token}:{}),
+    method:"POST",headers,body:JSON.stringify({...token?{token}:{},registrationIds:[...overlay.current.keys()].slice(0,1000)}),
     cache:"no-store",credentials:"same-origin"
    });
    const json=await response.json().catch(()=>({}));
    if(!response.ok)throw Error(json.error||"تعذر تحميل الملخص");
-   setDays(json.days||[]);setError("");
-  }catch(e){setError(e instanceof Error?e.message:"تعذر تحديث الملخص");}
-  finally{setLoading(false);}
- },[token,manager]);
- useEffect(()=>{void refresh();},[refresh,refreshKey]);
+   if(rev!==revision.current)return;
+   if(!Array.isArray(json.days))throw Error("تعذر تحميل الملخص");
+   // Legacy synthetic fixtures have no matches; only the new endpoint can merge.
+   const matched=Array.isArray(json.matchedRegistrationIds)?json.matchedRegistrationIds:[];
+   snapshot.current={days:json.days,matched};
+   if(Array.isArray(json.matchedRegistrationIds)){for(const id of matched)overlay.current.delete(id);}else overlay.current.clear();
+   render();setError("");
+  }catch(e){if(rev===revision.current){render();if(navigator.onLine)setError(e instanceof Error?e.message:"تعذر تحديث الملخص");}}
+  finally{if(rev===revision.current)setLoading(false);}
+ },[token,manager,outboxKey]);
+ useEffect(()=>{void refresh();},[refresh,refreshKey,queued]);
  useEffect(()=>{
   const onDelivery=()=>{void refresh();};
   window.addEventListener("carwash:delivery-saved",onDelivery);

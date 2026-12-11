@@ -13,9 +13,12 @@ export async function POST(request:Request){
  try{
   assertDedicatedCarwashDatabase();
   if(!requestIsSameOrigin(request))return deny(403,"طلب غير مسموح");
-  if(Number(request.headers.get("content-length")||"0")>2048)return deny(400,"طلب كبير");
+  if(Number(request.headers.get("content-length")||"0")>65536)return deny(400,"طلب كبير");
   const body=await request.json().catch(()=>null);
   const token=body?.token;
+  const candidates=body?.registrationIds??[];
+  if(!Array.isArray(candidates)||candidates.length>1000||candidates.some((x:unknown)=>typeof x!=="string"||!/^[a-f0-9-]{36}$/i.test(x)))return deny(400,"معرفات التسجيل غير صحيحة");
+  const requested=new Set<string>(candidates),matched=new Set<string>();
   const admin=createAdminClient();
   if(typeof token==="string"&&token){
    if(!validCapability(token))return deny(403,"رابط غير صالح");
@@ -56,13 +59,14 @@ export async function POST(request:Request){
    const batch=dates.slice(start,start+40);
    for(let from=0;;from+=500){
     const {data,error}=await admin.from("entries")
-     .select("id,business_date,cash_paid,card_paid")
+     .select("id,business_date,cash_paid,card_paid,client_mutation_id")
      .is("deleted_at",null).in("business_date",batch)
      .order("id",{ascending:true}).range(from,from+499);
     if(error)return deny(503,"تعذر تلخيص التسجيلات");
     for(const row of data||[]){
      const day=byDay.get(row.business_date);
      if(!day)continue;
+     if(row.client_mutation_id&&requested.has(row.client_mutation_id))matched.add(row.client_mutation_id);
      day.cars++;
      if(day.date>=CREW_PAYROLL_START)day.crew+=vehicleCrewWage(row.cash_paid,row.card_paid);
      day.cash+=cents(row.cash_paid);
@@ -87,7 +91,7 @@ export async function POST(request:Request){
   const submitted=new Set((reports.data||[]).map(r=>r.business_date));
   for(const day of days)day.submitted=submitted.has(day.date);
   return NextResponse.json({
-   ok:true,days:days.sort((a,b)=>b.date.localeCompare(a.date)),
+   ok:true,matchedRegistrationIds:[...matched],days:days.sort((a,b)=>b.date.localeCompare(a.date)),
    today,crewRatePerCar:10,crewRateAtFifteen:5,sharedTeam:true,
    note:"مخصص جماعي للفريق: 5 ريالات للسيارة بقيمة 15 ريالًا، و10 ريالات لبقية السيارات."
   },{headers:NO_STORE});
