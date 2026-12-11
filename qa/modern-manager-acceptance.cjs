@@ -53,7 +53,21 @@ const {createHash}=require("node:crypto");
  await page.goto("http://localhost:3000/qa-modern-manager");
  await page.getByTestId("registration-action-dock").waitFor();
  await page.getByTestId("quick-vehicle-services").getByRole("button").first().click();
- const paymentCount=await page.getByTestId("payment-method-choices").getByRole("button").count();assert.equal(paymentCount,3);if(!process.env.CLEAN_CORE_PARITY)assert.equal(await page.locator("[data-testid=payment-method-choices] [data-method=mixed]").count(),0);
+ const paymentCount=await page.getByTestId("payment-method-choices").getByRole("button").count();assert.equal(paymentCount,3);
+ if(!process.env.CLEAN_CORE_PARITY){
+  assert.equal(await page.getByTestId("quick-vehicle-services").count(),0);
+  assert.equal(await page.locator("[data-testid=payment-method-choices] [data-method=mixed]").count(),0);
+  await page.getByTestId("car-type-choices").getByRole("button",{name:"سيارة صغيرة",exact:true}).click();
+  await page.getByTestId("service-choices").getByRole("button",{name:/غسيل كامل/}).first().click();
+  await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="payment-method-choices"]');if(!el)return false;const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+2;});
+  assert.equal(await page.getByTestId("registration-action-dock").evaluate(el=>getComputedStyle(el).position),"static");
+  const choices=page.getByTestId("payment-method-choices");const cash=await choices.locator('[data-method=cash]').boundingBox(),card=await choices.locator('[data-method=card]').boundingBox(),oil=await choices.locator('[data-method=oil]').boundingBox();
+  assert.ok(Math.abs(cash.y-card.y)<2&&oil.y>cash.y&&oil.width>cash.width*1.8);
+  assert.equal(await choices.locator('[data-method=oil]').evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 244, 232)");
+  await choices.locator('[data-method=oil]').click();await page.getByTestId("registration-action-dock").getByRole("button",{name:"تسجيل السيارة",exact:true}).click();
+  const dialog=page.getByRole("dialog");await dialog.waitFor();assert.match(await dialog.innerText(),/20/);assert.equal(await dialog.locator('[data-method=oil] svg').count(),1);await page.getByTestId("registration-cancel").click();
+  console.log("Manager and worker share compact registration, auto-scroll, three tenders and orange oil confirmation");
+ }
  await go("dashboard",page.getByRole("button",{name:/إيرادات اليوم/}));await page.getByTestId("executive-analytics").waitFor();const dashboardTabs=page.getByTestId("dashboard-section-tabs");assert.equal(await dashboardTabs.getByRole("button").count(),4);await capture("dashboard-tabs",dashboardTabs);await dashboardTabs.getByRole("button",{name:"الأداء والتحليلات",exact:true}).click();await page.getByText("مقارنة الفترات",{exact:true}).waitFor();assert.equal(await page.getByTestId("dashboard-overview").count(),0);await dashboardTabs.getByRole("button",{name:"الربحية والتكاليف",exact:true}).click();await page.getByLabel("شهر التحليل المالي").waitFor();await page.getByText("نقطة التعادل",{exact:true}).click();await page.getByLabel("الثابت شهريًا").fill("9000");await dashboardTabs.getByRole("button",{name:"التقارير والسجل",exact:true}).click();await page.getByTestId("dashboard-reports").waitFor();await page.getByRole("button",{name:"⬇ تصدير Excel",exact:true}).waitFor();assert.equal(await page.getByTestId("executive-analytics").count(),0);await dashboardTabs.getByRole("button",{name:"الربحية والتكاليف",exact:true}).click();await page.getByText("نقطة التعادل",{exact:true}).click();assert.equal(await page.getByLabel("الثابت شهريًا").inputValue(),"9000");await dashboardTabs.getByRole("button",{name:"نظرة عامة",exact:true}).click();await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
  assert.equal(await page.getByRole("checkbox").count(),4);
  await page.getByRole("button",{name:"تخصيص البطاقات"}).click();

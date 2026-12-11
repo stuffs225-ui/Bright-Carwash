@@ -81,7 +81,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [summaryVersion,setSummaryVersion]=useState(0);
  const [error,setError]=useState("");
  const paymentSection=useRef<HTMLDivElement>(null);
- function revealPayment(){if(manager)return;requestAnimationFrame(()=>{paymentSection.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});});}
+ function revealPayment(){requestAnimationFrame(()=>{paymentSection.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});});}
  const syncActive=useRef(false);
  const savingNow=useRef(false);
  const retryAfter=useRef(0);
@@ -193,8 +193,6 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const otherCarTypes=Array.from(new Set((catalog?.presets||[]).map(p=>p.car_type)))
   .filter(name=>!carChoices.some(c=>c.name===name));
  const filteredPresets=recommendedForCar(catalog?.presets||[],carType,recentByCar);
- const quickPresets=carChoices.flatMap(({name})=>
-  recommendedForCar(catalog?.presets||[],name,recentByCar).slice(0,1));
  const serviceSuggestions=Array.from(new Set((catalog?.presets||[]).map(p=>p.service_type)));
  function chooseCarType(name:string,chosenPreset?:string){
   setShowServiceChoices(chosenPreset===undefined);
@@ -266,8 +264,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  }
  return <main className="worker-screen min-h-screen px-3 sm:px-4 py-6 max-w-3xl mx-auto space-y-4"
   dir={workerDirection(locale)} lang={locale}>
-  <header className="card flex flex-wrap items-center justify-between gap-2" style={manager?undefined:{padding:10}}>
-   <h1 style={manager?undefined:{fontSize:"1rem"}} className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
+  <header className="card flex flex-wrap items-center justify-between gap-2" style={{padding:10}}>
+   <h1 style={{fontSize:"1rem"}} className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
    {!manager&&<div className="flex gap-1 rounded-xl border p-1 text-xs" dir="ltr"
     role="group" aria-label="Language">
     {(["ha-NG","en","ar"] as const).map(choice=><button key={choice} type="button"
@@ -285,7 +283,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   </nav>}
   {!manager&&safeToken&&!invalid&&!loading&&<div hidden={view!=="payroll"}><CrewPayroll token={token} locale={locale} refreshKey={summaryVersion} onNewActivity={notifyPayroll}/></div>}
   <div hidden={view==="payroll"&&!invalid} className="space-y-4">
-  {!loading&&!invalid&&catalog&&(manager||bulk)&&<button type="button" className="btn-secondary"
+  {!loading&&!invalid&&catalog&&bulk&&<button type="button" className="btn-secondary"
    aria-pressed={bulk} disabled={busy} onClick={()=>setBulk(value=>!value)}>{bulkRegistrationLabel(locale,bulk)}</button>}
   {loading?<section className="card text-center">{tt("reg.loading")}</section>:
    invalid?<section className="card"><p className="txt-danger">{workerMessage(locale,invalid,"error.invalidLink")}</p>
@@ -300,20 +298,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4 modern-registration">
    {status&&<p className="rounded-lg p-3 text-sm modern-success" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
-   {manager&&quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
-    <h2 className="form-label">{tt("reg.quickServices")}</h2>
-    <div className="grid grid-cols-2 gap-2">
-     {quickPresets.map(item=><button type="button" key={item.id}
-      className={(presetId===item.id&&!manualMode?"btn-primary":"btn-secondary")+" modern-quick-service text-start"}
-      aria-pressed={presetId===item.id&&!manualMode}
-      onClick={()=>chooseCarType(item.car_type,item.id)}>
-      <span className="block text-sm">{workerCarName(locale,item.car_type)} · {workerServiceName(locale,item.service_type)}</span>
-      <strong dir="ltr">{money(Number(item.amount))}</strong>
-     </button>)}
-    </div>
-   </div>}
    <div className="space-y-3">
-    <div className="flex items-center justify-between gap-2"><h2 className="form-label">{tt("reg.vehicle")}</h2>{!manager&&catalog&&<button type="button" className="btn-secondary text-xs" style={{minHeight:44,padding:"6px 10px"}} disabled={busy} onClick={()=>setBulk(true)}>{bulkRegistrationLabel(locale,false)}</button>}</div>
+    <div className="flex items-center justify-between gap-2"><h2 className="form-label">{tt("reg.vehicle")}</h2>{catalog&&<button type="button" className="btn-secondary text-xs" style={{minHeight:44,padding:"6px 10px"}} disabled={busy} onClick={()=>setBulk(true)}>{bulkRegistrationLabel(locale,false)}</button>}</div>
     <div className="grid grid-cols-3 gap-2" data-testid="car-type-choices">
      {carChoices.map(choice=><button type="button" key={choice.name}
       aria-pressed={carType===choice.name}
@@ -367,7 +353,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      </label>
      <label className="form-label">{manager?"السعر لهذه السيارة (ر.س)":tt("reg.manualPrice")}
       <input type="number" inputMode="decimal" min=".01" max="5000" step=".01"
-       value={manualPrice} onChange={e=>setManualPrice(e.target.value)} onKeyDown={e=>{if(!manager&&e.key==="Enter"){e.preventDefault();e.currentTarget.blur();revealPayment();}}}/>
+       value={manualPrice} onChange={e=>setManualPrice(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();revealPayment();}}}/>
      </label>
     </div>}
    </div>}
@@ -422,7 +408,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
 
     </div>
    </details>
-   <div className="modern-action-dock" style={manager?undefined:{position:"static"}} data-testid="registration-action-dock">
+   <div className="modern-action-dock" style={{position:"static"}} data-testid="registration-action-dock">
     <div className="modern-dock-total"><span>{tt("reg.total")}</span><strong dir="ltr">{preset||manualMode?money(Math.max(0,price)):"—"}</strong></div>
     <button className="btn-primary" type="submit" disabled={busy||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
    </div>

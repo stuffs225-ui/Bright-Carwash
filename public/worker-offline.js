@@ -251,7 +251,7 @@ function confirmRegistration(copy){
   if(manualMode&&$("manual-price")&&selectedPreset())
    $("manual-price").value=String(selectedPreset().amount);
   update();
-  if(workerMode&&selectedPreset())$("payment-method").scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  if(selectedPreset())$("payment-method").scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
  });
  if($("manual-price"))$("manual-price").addEventListener("input",update);
  for(const button of $("payment-method").querySelectorAll("button")){
