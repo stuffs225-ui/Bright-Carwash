@@ -47,7 +47,7 @@ export function WorkerMonthlyPayroll({statement,locale}:{statement:PayrollStatem
   <details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">{t("payroll.monthDetails")}</summary>{details(active)}</details>
   {archive.length>0&&<section className="space-y-2" aria-label={t("payroll.monthArchive")}><h3 className="font-bold">{t("payroll.monthArchive")}</h3>
    <p className="txt-muted text-xs">{t("payroll.archiveNote")}</p>
-   {archive.map(m=><div className="rounded-xl border p-3" key={m.key}><button type="button" className="w-full flex justify-between gap-2 items-center text-start" aria-expanded={selected===m.key} onClick={()=>setSelected(s=>s===m.key?null:m.key)}><span><strong>{name(m.key)}</strong><small className="block txt-muted">{t("payroll.monthPaid")}: {workerMoney(m.paid)}</small></span><span aria-hidden="true">{selected===m.key?"−":"+"}</span></button>{selected===m.key&&details(m)}</div>)}
+   {archive.map(m=><div className="rounded-xl border p-3" key={m.key}><button type="button" className="w-full flex justify-between gap-2 items-center text-start" aria-expanded={selected===m.key} onClick={()=>setSelected(s=>s===m.key?null:m.key)}><span><strong>{name(m.key)}</strong>{statement.closeStatus?.some(x=>x.period===m.key&&x.status==="approved"&&statement.closedMonths?.some(s=>s.period===m.key&&s.version===x.version))&&<small className="block txt-cash">{locale==="ar"?"كشف معتمد":locale==="en"?"Approved statement":"An amince da bayanin"}</small>}<small className="block txt-muted">{t("payroll.monthPaid")}: {workerMoney(m.paid)}</small></span><span aria-hidden="true">{selected===m.key?"−":"+"}</span></button>{selected===m.key&&details(m)}</div>)}
   </section>}
  </div>;
 }

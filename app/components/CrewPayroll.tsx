@@ -7,7 +7,7 @@ import {CrewCorrectionDialog,type CrewCorrectionItem} from "./CrewCorrectionDial
 import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
 
 import {WorkerMonthlyPayroll} from "./WorkerMonthlyPayroll";
-import type {PayrollStatement as Statement} from "@/lib/payrollMonths";
+import {payrollMonths,riyadhPayrollMonth,type PayrollStatement as Statement} from "@/lib/payrollMonths";
 
 export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOnly=false}:{
  token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;readOnly?:boolean;
@@ -23,6 +23,9 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
  const [bank,setBank]=useState("");
  const [note,setNote]=useState("");
  const [limit,setLimit]=useState(7);
+ const [closeBusy,setCloseBusy]=useState(false);
+ const [workerNotice,setWorkerNotice]=useState("");
+ const seen=useRef<Set<string>|null>(null);
  const [correction,setCorrection]=useState<CrewCorrectionItem|null>(null);
  const requestId=useRef<{id:string;payload:string}>();
  const saving=useRef(false);
@@ -41,6 +44,11 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     throw Error();
    }
    const result=await res.json();
+   if(!manager&&result.statement){
+    const ids=new Set<string>([...(result.statement.payments||[]).map((p:{id:string})=>"p:"+p.id),...(result.statement.bonuses||[]).filter(isVisibleCrewBonus).map((b:{id:string})=>"b:"+b.id)]);
+    if(seen.current&&[...ids].some(id=>!seen.current!.has(id)))setWorkerNotice(locale==="ar"?"تم تسجيل دفعة أو مكافأة جديدة. راجع كشف الحساب.":locale==="en"?"A new payment or bonus was recorded. Check your statement.":"An rubuta sabon biya ko karin kuɗi. Duba bayanan kuɗi.");
+    seen.current=ids;
+   }
    setStatement(result.statement);
    setError("");
   }catch{setError(workerText(locale,"payroll.loadError"));}
@@ -93,6 +101,17 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     "تعذر تأكيد العملية. راجع الكشف وأعد المحاولة بنفس المبلغ عند الحاجة.");
   }finally{saving.current=false;setBusy(false);}
  }
+ async function closeMonth(period:string){
+  if(closeBusy||!manager||readOnly||!confirm("اعتماد كشف أجور "+period+" وحفظ نسخة تاريخية دون صرف أي مبلغ؟"))return;
+  setCloseBusy(true);setError("");
+  try{
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session)throw Error();
+   const res=await fetch("/api/worker-links/payroll",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:JSON.stringify({closePeriod:period}),cache:"no-store"});
+   if(!res.ok)throw Error();
+   setNotice("تم اعتماد كشف الشهر وحفظ نسخة منه.");await refresh();
+  }catch{setError("تعذر اعتماد كشف الشهر. تحقق من اعتماد الموازنة ومطابقة الأرصدة.");}finally{setCloseBusy(false);}
+ }
  return <section className="card space-y-4" aria-labelledby="crew-payroll-title">
   <div className="flex justify-between items-center gap-2">
    <h2 id="crew-payroll-title" className="section-title mb-0">{t("payroll.title")}</h2>
@@ -100,6 +119,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
   </div>
   {error&&<p className="txt-danger" role="alert">{error}</p>}
   {notice&&<p role="status" className="txt-cash">{notice}</p>}
+  {workerNotice&&<div role="status" className="rounded-xl border p-3"><p>{workerNotice}</p><button className="btn-secondary" onClick={()=>setWorkerNotice("")}>{locale==="ar"?"تم الاطلاع":locale==="en"?"Dismiss":"Na gani"}</button></div>}
   {statement===undefined&&!error&&<p role="status">{t("reg.loading")}</p>}
   {statement===null&&<p className="txt-muted">{t("payroll.unconfigured")}</p>}
   {manager&&!readOnly&&statement===null&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
@@ -123,6 +143,9 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     <div className="rounded-xl border p-3">{bonusLabels.wages}<strong className="block" dir="ltr">{workerMoney(statement.wages??statement.earned)}</strong></div>
     <div className="rounded-xl border p-3">{bonusLabels.bonus}<strong className="block" dir="ltr">{workerMoney(statement.bonusTotal??0)}</strong></div>
    </div>
+   {!readOnly&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">إقفال كشوف أجور الشهور</summary><p className="text-xs txt-muted mt-2">اعتماد كشف شهر مكتمل بعد اعتماد موازنته. تحفظ كل نسخة ولا يصرف أي مبلغ أو يصفر الرصيد.</p>
+   {payrollMonths(statement,riyadhPayrollMonth()).months.filter(m=>m.key<riyadhPayrollMonth()).map(m=>{const state=statement.closeStatus?.find(x=>x.period===m.key),snap=statement.closedMonths?.find(x=>x.period===m.key&&x.version===state?.version);return <div className="border-b py-2" key={m.key}><div className="flex justify-between gap-2"><strong>{m.key}</strong><span>{snap&&state?.status==="approved"?"معتمد":state?.status==="approved"?"جاهز للاعتماد":"بانتظار اعتماد الموازنة"}</span></div><p className="text-sm">المستحق {workerMoney(m.earned)} · المستلم {workerMoney(m.paid)} · المتبقي {workerMoney(m.balance)}</p>{!snap&&state?.status==="approved"&&<button className="btn-primary mt-2" disabled={closeBusy} onClick={()=>void closeMonth(m.key)}>اعتماد كشف الشهر</button>}{statement.closedMonths?.filter(x=>x.period===m.key).sort((a,b)=>b.version-a.version).map(x=><details key={x.version} className="mt-2"><summary>النسخة {x.version} — {workerMoney(x.balance)}</summary><p className="text-sm">المستحق {workerMoney(x.earned)} · نقد {workerMoney(x.cash)} · تحويل {workerMoney(x.bank)}</p></details>)}</div>})}</details>}
+   {!readOnly&&statement.correctionsReady!==undefined&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">سجل التصحيحات المالية — لا يضاف إلى الإجماليات</summary>{!statement.correctionsReady?<p className="txt-muted">تعذر قراءة سجل التصحيحات.</p>:!statement.corrections?.length?<p className="txt-muted">لا توجد تصحيحات.</p>:statement.corrections.map(x=><details key={x.id} className="border-b py-2"><summary>{x.kind==="bonus"?"مكافأة":"صرف"} — {x.void?"إلغاء":"تعديل"} · {x.period}</summary><p className="text-sm">{x.reason} · {new Date(x.at).toLocaleString("ar-SA",{timeZone:"Asia/Riyadh"})}</p><pre className="text-xs overflow-x-auto whitespace-pre-wrap">{JSON.stringify({before:x.before,after:x.after},null,2)}</pre></details>)}</details>}
    {manager&&!readOnly&&statement.balance>0&&<button type="button" className="btn-primary w-full" onClick={()=>setShowPay(true)}>صرف مستحقات الفريق</button>}
    {manager&&!readOnly&&showPay&&<Modal title="صرف مستحقات الفريق" onClose={()=>{if(!busy)setShowPay(false);}}><form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="flex justify-between gap-2 items-center">

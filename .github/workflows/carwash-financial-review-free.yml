@@ -89,6 +89,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f qa/crew_correction_fixture.sql
             psql -v ON_ERROR_STOP=1 -f review/financial-integrity/crew-correction.candidate.sql
             psql -v ON_ERROR_STOP=1 -f qa/crew_correction_e2e.sql
+            psql -v ON_ERROR_STOP=1 -f review/financial-integrity/payroll-month-close-v3.candidate.sql
+            psql -v ON_ERROR_STOP=1 -f qa/payroll_month_close_v3_e2e.sql
             psql -v ON_ERROR_STOP=1 -f review/financial-integrity/archived-worker-removal.sql
             psql -v ON_ERROR_STOP=1 -f qa/archived_worker_removal_e2e.sql
           '

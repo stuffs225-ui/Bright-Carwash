@@ -1,5 +1,9 @@
 // Calendar-month presentation only. The authoritative balance remains the existing payroll RPC.
 export type PayrollStatement={
+ closeStatus?:{period:string;status:string;version:number}[];
+ closedMonths?:{period:string;version:number;opening:number;earned:number;paid:number;cash:number;bank:number;balance:number;closedAt:string}[];
+ corrections?:{id:string;at:string;kind:string;reason:string;void:boolean;period:string;before?:unknown;after?:unknown}[];
+ correctionsReady?:boolean;
  startsOn:string; opening:number; earned:number; paid:number; balance:number;
  wages?:number; bonusTotal?:number; bonuses?:{id:string;date:string;amount:number;reason:string;at:string;paid?:number}[];
  days:{date:string;cars:number;earned:number;status:string}[];
