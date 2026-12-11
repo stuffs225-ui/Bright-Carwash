@@ -494,7 +494,7 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
   const totalsFor=(days:typeof periodDays)=>days.reduce((s,d)=>({cars:s.cars+d.cars.length,cash:s.cash+d.cash,card:s.card+d.card,revenue:s.revenue+d.revenue,spent:s.spent+d.spent,crew:s.crew+crewAccrual(d.cars)}),{cars:0,cash:0,card:0,revenue:0,spent:0,crew:0});
   const monthName=(key:string)=>new Date(key+"-01T12:00:00+03:00").toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{month:"long",year:"numeric",timeZone:"Asia/Riyadh"});
   function closePeriod(){setActivePeriod(null);setActivePeriodDay(null);setActivePeriodMonth(null);setHistoryScope(null);setExpandedEntry(null);}
-  function openDayHistory(date:string){setHistoryScope("filtered");setActivePeriodDay(date);setActivePeriodMonth(null);}
+  function openDayHistory(date:string){setHistoryScope("all");setActivePeriodDay(date);setActivePeriodMonth(null);}
   function openMonthHistory(month:string){setHistoryScope("all");setActivePeriodMonth(month);setActivePeriodDay(null);}
   const periodSummary=(days:typeof periodDays,label:string)=>{
    const s=totalsFor(days);
@@ -790,7 +790,7 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
         </div>:
         <div className="space-y-3">
          <button type="button" className="btn-secondary"
-          onClick={()=>{setActivePeriodDay(null);setExpandedEntry(null);}}>الرجوع إلى أيام الفترة</button>
+          onClick={()=>{if(historyScope&&!activePeriod&&!activePeriodMonth){closePeriod();return;}setActivePeriodDay(null);setExpandedEntry(null);}}>{historyScope&&!activePeriod&&!activePeriodMonth?"الرجوع إلى التحليلات":"الرجوع إلى أيام الفترة"}</button>
          {periodSummary(selectedDays,"ملخص اليوم")}
          {onOpenDay&&<button type="button" className="btn-primary w-full" onClick={()=>{const date=activePeriodDay;closePeriod();onOpenDay(date);}}>فتح اليومية وإدارة السيارات</button>}
          <h3 className="subsection-title">السيارات المسجلة</h3>

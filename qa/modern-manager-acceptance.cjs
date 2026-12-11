@@ -48,6 +48,15 @@ const assert=require("node:assert/strict");
  assert.equal(await page.getByRole("checkbox").count(),4);
  await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
  await page.getByRole("button",{name:/إيرادات اليوم/}).click();await page.getByRole("dialog").waitFor();await page.getByRole("button",{name:"إغلاق",exact:true}).click();
+ for(const [label,summary] of [["الأسبوع","ملخص الأسبوع"],["الشهر","ملخص الشهر"],["السنة","ملخص السنة"]]){
+  await page.getByRole("button",{name:new RegExp("إيرادات "+label)}).click();
+  await page.getByTestId("period-summary").getByRole("heading",{name:summary,exact:true}).waitFor();
+  if(label==="السنة"){await page.getByRole("button",{name:/عرض أيام الشهر/}).first().click();await page.getByTestId("period-summary").getByRole("heading",{name:"ملخص الشهر",exact:true}).waitFor();}
+  await page.getByRole("button",{name:/عرض العمليات/}).first().click();
+  await page.getByTestId("period-summary").getByRole("heading",{name:"ملخص اليوم",exact:true}).waitFor();
+  await page.getByRole("button",{name:"إغلاق",exact:true}).click();
+ }
+
  await go("expenses",page.getByRole("button",{name:"إضافة مصروف",exact:true}));await page.getByRole("button",{name:"إضافة مصروف",exact:true}).click();await page.getByRole("dialog",{name:"تسجيل مصروف"}).waitFor();await page.getByRole("button",{name:"إغلاق",exact:true}).click();
  await page.getByTestId("expense-section-tabs").getByRole("button",{name:"المخزون والمواد"}).click();await page.getByRole("heading",{name:"توقع نفاد المواد"}).waitFor();
  await page.getByTestId("expense-section-tabs").getByRole("button",{name:"مراجعة المصروفات"}).click();await page.getByTestId("expense-review-panel").waitFor();
