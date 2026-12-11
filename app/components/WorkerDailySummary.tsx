@@ -6,7 +6,7 @@ import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {supabase} from "@/lib/supabaseClient";
 import {WorkerDayReport} from "./WorkerDayReport";
 import {dayIsFinished} from "@/lib/carwashCalendarDay";
-import {workerText,workerMessage,workerDate,workerDirection,type WorkerLocale} from "@/lib/workerI18n";
+import {workerText,workerMessage,workerDate,workerDirection,workerMoney,type WorkerLocale} from "@/lib/workerI18n";
 
 import {CollectionSummary} from "./CollectionSummary";
 
@@ -87,6 +87,7 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
    </summary>
    <div className="mt-3">
     <CollectionSummary cars={day.cars} cash={day.cash} card={day.card} crew={day.crew} locale={locale}/>
+    {!!day.oilCars&&<p className="mt-2 text-sm font-bold" data-testid="oil-worker-day">{tt("reg.oil")} · {tt("days.carUnit",{n:day.oilCars})} · {workerMoney(day.oilCash??0)}</p>}
    </div>
 
    {!manager&&!!token&&dayIsFinished(day.date)&&day.status==="open"&&!day.submitted&&<WorkerDayReport date={day.date} token={token} manager={manager} locale={locale} queued={queued} onSent={()=>{setDays(old=>old.map(d=>d.date===day.date?{...d,submitted:true}:d));void refresh();}}/>}

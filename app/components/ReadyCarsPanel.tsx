@@ -12,7 +12,7 @@ import {formatCurrency} from "@/lib/business";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
  status:"washing"|"ready"|"delivered";photoAvailable:boolean;readyAt:string|null;
- deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean};
+ deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean;collectionSource?:string|null};
 type Status="washing"|"ready"|"delivered";
 type TodaySummary={today:string;cars:number;cash:number;card:number;crew:number;
  counts:Record<Status,number>;truncated:boolean;updatedAt:string;archived?:boolean;acceptsLocal?:boolean;matchedRegistrationIds?:string[]};
@@ -246,7 +246,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
        <p className="txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></p>
       </div>}
      </div>
-     <div className="modern-car-payment"><strong dir="ltr">{formatCurrency(Number(car.cash)+Number(car.card))}</strong><span>{[Number(car.cash)>0&&tt("reg.cash")+" "+formatCurrency(Number(car.cash)),Number(car.card)>0&&tt("reg.pos")+" "+formatCurrency(Number(car.card))].filter(Boolean).join(" · ")}</span></div>
+     <div className="modern-car-payment">{car.collectionSource==="oil_invoice"&&<span className="font-bold txt-cash">{tt("reg.oil")}</span>}<strong dir="ltr">{formatCurrency(Number(car.cash)+Number(car.card))}</strong><span>{[Number(car.cash)>0&&tt("reg.cash")+" "+formatCurrency(Number(car.cash)),Number(car.card)>0&&tt("reg.pos")+" "+formatCurrency(Number(car.card))].filter(Boolean).join(" · ")}</span></div>
      {car.consent&&car.phone&&<button type="button" className="btn-secondary w-full" disabled={car.localOnly||!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>}
       {preparedPhoto?.id===car.id?
        <button type="button" className="btn-secondary w-full" disabled={!!busy}

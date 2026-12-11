@@ -1,6 +1,6 @@
 import {riyadhDayKey,vehicleCrewWage,CREW_PAYROLL_START} from "./carwashCalendarDay";
 import type {QueuedWorkerRecord} from "./workerOfflineQueue";
-export type OperationalDay={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean};
+export type OperationalDay={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean;oilCars?:number;oilCash?:number};
 /** The matching IDs were collected from the exact rows used in the server totals.
  * A lost upload receipt therefore cannot count the same sale twice. */
 export function mergeLocalDayTotals(days:readonly OperationalDay[],rows:readonly QueuedWorkerRecord[],matched:readonly string[],today:string,todayAcceptsLocal=true):OperationalDay[]{
@@ -17,6 +17,7 @@ export function mergeLocalDayTotals(days:readonly OperationalDay[],rows:readonly
   if(!day||day.status!=="open"||day.submitted)continue;
   seen.add(row.id);day.cars++;day.cash=(Math.round(day.cash*100)+Math.round(row.payload.cash*100))/100;
   day.card=(Math.round(day.card*100)+Math.round(row.payload.card*100))/100;
+  if(row.payload.collectionSource==="oil_invoice"){day.oilCars=(day.oilCars??0)+1;day.oilCash=(Math.round((day.oilCash??0)*100)+Math.round(row.payload.cash*100))/100;}
   if(date>=CREW_PAYROLL_START)day.crew+=vehicleCrewWage(row.payload.cash,row.payload.card);
   day.undelivered++;
  }

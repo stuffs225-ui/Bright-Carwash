@@ -16,6 +16,7 @@ import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {MetricCard} from "./MetricCard";
 import {ArchiveMonthSummary} from "./ArchiveMonthSummary";
 import type {Entry} from "@/lib/types";
+import {oilInvoiceTotals,directCash} from "@/lib/oilInvoice";
 
 type WorkerReport={business_date:string;actual_cash:number;actual_card:number;terminal_total:number;report_object_path:string;imageUrl:string;submitted_at:string};
 type Day={business_date:string;status:"open"|"awaiting_owner"|"approved";approved_at:string|null;approved_by:string|null;historical_approved?:boolean;reported?:boolean};
@@ -73,6 +74,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const archiveMonths=useMemo(()=>settlementArchiveMonths(days),[days]);
  const archivedCount=days.length-attentionDays.length;
  const totals=useMemo(()=>calendarDayTotals(rows),[rows]);
+ const oil=useMemo(()=>oilInvoiceTotals(rows),[rows]);
  const cashDiff=cashActual.trim()?toMoney(Number(cashActual)-totals.cash):null;
  const cardDiff=posActual.trim()?toMoney(Number(posActual)-totals.card):null;
  const workerCardDiff=reportForDay?toMoney(Number(reportForDay.actual_card)-totals.card):null;
@@ -359,13 +361,14 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
      onCars={()=>setFilter("all")} onTotal={()=>setFilter("all")} onCash={()=>setFilter("cash")}
      onCard={()=>setFilter("card")} onCrew={()=>setFilter("crew")}
      cashDifference={cashMismatch} cardDifference={networkMismatch}/>
+     {oil.cars>0&&<div className="mt-3 rounded-xl border p-3 space-y-2" data-testid="oil-day-breakdown" style={{background:"var(--surface-2)",borderColor:"var(--border)"}}><h4 className="font-bold">تفصيل مصادر النقد</h4><div className="flex justify-between"><span>نقد من العملاء</span><strong>{formatCurrency(directCash(totals.cash,oil.cash))}</strong></div><div className="flex justify-between"><span>فاتورة الزيت · {oil.cars} سيارة</span><strong>{formatCurrency(oil.cash)}</strong></div><div className="flex justify-between border-t pt-2"><span>إجمالي النقد (شامل الزيت)</span><strong>{formatCurrency(totals.cash)}</strong></div><p className="txt-muted text-xs">فاتورة الزيت جزء من النقد وليست إيرادًا إضافيًا.</p></div>}
      {selected>=CREW_PAYROLL_START&&<p className="txt-muted text-sm mt-3">صرف المستحقات من صفحة العمال ← أجور الفريق.</p>}
     <details className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
      <summary className="cursor-pointer font-semibold">العمليات ({rows.length})</summary>
      <div className="mt-3 space-y-2">{rows.map(e=>
       <div key={e.id} className="flex items-center gap-2 border-b py-2">
        <button type="button" className="flex-1 min-w-0 flex justify-between text-start items-center gap-2 py-2 link-inline" onClick={()=>setDetail(e)}>
-        <span>{e.car_type} · {e.service_type}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
+        <span>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block txt-muted">فاتورة الزيت</small>}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
        </button>
       </div>)}</div>
     </details>
@@ -524,7 +527,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    {filtered.length===0&&<p className="txt-muted">لا توجد عمليات مطابقة لهذا العرض.</p>}
    {filtered.map(e=><div key={e.id} className="flex items-center gap-2 border-b py-2">
     <button type="button" className="flex-1 min-w-0 text-start" onClick={()=>{setFilter(null);setDetail(e);}}>
-     <strong>{e.car_type} · {e.service_type}</strong><span className="block txt-muted text-xs">{[Number(e.cash_paid)>0&&"نقد "+formatCurrency(e.cash_paid),Number(e.card_paid)>0&&"شبكة "+formatCurrency(e.card_paid),filter==="crew"&&"مستحق الفريق "+formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))].filter(Boolean).join(" · ")}</span>
+     <strong>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block txt-muted">فاتورة الزيت</small>}</strong><span className="block txt-muted text-xs">{[Number(e.cash_paid)>0&&"نقد "+formatCurrency(e.cash_paid),Number(e.card_paid)>0&&"شبكة "+formatCurrency(e.card_paid),filter==="crew"&&"مستحق الفريق "+formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))].filter(Boolean).join(" · ")}</span>
     </button>
    </div>)}
   </Modal>}
@@ -536,6 +539,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
      <span className="block text-xs mt-1">{new Date(detail.occurred_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</span>
     </div>
     <div className="rounded-xl border divide-y px-3" style={{borderColor:"var(--border)"}}>
+     {detail.collection_source==="oil_invoice"&&<p className="font-bold txt-cash">فاتورة الزيت — تحصيل نقدي</p>}
      {Number(detail.cash_paid)>0&&<div className="flex justify-between py-3"><span>نقد</span><strong dir="ltr">{formatCurrency(detail.cash_paid)}</strong></div>}
      {Number(detail.card_paid)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card_paid)}</strong></div>}
      {Number(detail.discount_amount||0)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount_amount||0)}</strong></div>}

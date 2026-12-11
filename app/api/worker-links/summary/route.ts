@@ -7,7 +7,7 @@ import {CREW_PAYROLL_START,riyadhDayKey,vehicleCrewWage} from "@/lib/carwashCale
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const deny=(status:number,error:string)=>NextResponse.json({error},{status,headers:NO_STORE});
-type Day={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean};
+type Day={date:string;status:"open"|"awaiting_owner";cars:number;cash:number;card:number;crew:number;undelivered:number;submitted?:boolean;oilCars?:number;oilCash?:number};
 const cents=(v:unknown)=>Math.round((Number(v)||0)*100);
 export async function POST(request:Request){
  try{
@@ -59,7 +59,7 @@ export async function POST(request:Request){
    const batch=dates.slice(start,start+40);
    for(let from=0;;from+=500){
     const {data,error}=await admin.from("entries")
-     .select("id,business_date,cash_paid,card_paid,client_mutation_id")
+     .select("id,business_date,cash_paid,card_paid,client_mutation_id,collection_source")
      .is("deleted_at",null).in("business_date",batch)
      .order("id",{ascending:true}).range(from,from+499);
     if(error)return deny(503,"تعذر تلخيص التسجيلات");
@@ -70,6 +70,7 @@ export async function POST(request:Request){
      day.cars++;
      if(day.date>=CREW_PAYROLL_START)day.crew+=vehicleCrewWage(row.cash_paid,row.card_paid);
      day.cash+=cents(row.cash_paid);
+     if(row.collection_source==="oil_invoice"){day.oilCars=(day.oilCars??0)+1;day.oilCash=(day.oilCash??0)+cents(row.cash_paid);}
      day.card+=cents(row.card_paid);
     }
     if((data||[]).length<500)break;
@@ -79,6 +80,7 @@ export async function POST(request:Request){
   for(const day of days){
    day.cash=Math.round(day.cash)/100;
    day.card=Math.round(day.card)/100;
+   if(day.oilCash!==undefined)day.oilCash/=100;
 
   }
   // Count delivery status in Postgres so no active car can be silently omitted.
