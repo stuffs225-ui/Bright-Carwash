@@ -13,9 +13,6 @@ type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:str
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
  status:"washing"|"ready"|"delivered";photoAvailable:boolean;readyAt:string|null;
  deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean};
-const STATUS_KEYS={washing:"ready.washing",delivered:"ready.delivered"} as const;
-type CarFilter="all"|keyof typeof STATUS_KEYS;
-const displayStatus=(status:Car["status"])=>status==="delivered"?"delivered":"washing";
 type Status="washing"|"ready"|"delivered";
 type TodaySummary={today:string;cars:number;cash:number;card:number;crew:number;
  counts:Record<Status,number>;truncated:boolean;updatedAt:string;archived?:boolean;acceptsLocal?:boolean;matchedRegistrationIds?:string[]};
@@ -48,15 +45,11 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  token?:string;manager?:boolean;locale?:WorkerLocale;refreshKey?:number;active?:boolean;outboxKey?:string;queued?:number;presets?:WorkerCatalog["presets"]
 }){
  const tt=(key:Parameters<typeof workerText>[1],vars?:Record<string,string|number>)=>workerText(locale,key,vars);
- const [open,setOpen]=useState(false);
+ const [open,setOpen]=useState(true);
  const [cars,setCars]=useState<Car[]>([]);
  const [readyMessage,setReadyMessage]=useState("");
  const [busy,setBusy]=useState("");
- const [bulkBusy,setBulkBusy]=useState(false);
- const bulkInProgress=useRef(false);
  const [preparedPhoto,setPreparedPhoto]=useState<{id:string;file:File}|null>(null);
- const pending=useRef(new Set<string>());
- const [pendingCount,setPendingCount]=useState(0);
  const revision=useRef(0);
  const summaryRead=useRef(0);
  const listRead=useRef(0);
@@ -72,8 +65,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const refreshLocal=useCallback(async()=>{if(outboxKey)try{for(const row of await listWorkerRecords(outboxKey))localOverlay.current.set(row.id,row);}catch{}},[outboxKey]);
  const publishLocal=useCallback((matched?:string[])=>{if(matched)for(const id of matched)localOverlay.current.delete(id);setLocalRows([...localOverlay.current.values()]);},[]);
  const [summaryError,setSummaryError]=useState("");
- const [filter,setFilter]=useState<CarFilter>("all");
- const [scope,setScope]=useState<"today"|"unapproved">("today");
+
  const [deleting,setDeleting]=useState<Car|null>(null);
  const [detail,setDetail]=useState<Car|null>(null);
  const headers=useCallback(async(contentType=true)=>{
@@ -98,7 +90,6 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   return data;
  },[headers,token]);
  const loadSummary=useCallback(async()=>{
-  if(pending.current.size||bulkInProgress.current)return;
   const started=revision.current;
   const read=++summaryRead.current;
   const current=()=>started===revision.current&&read===summaryRead.current;
@@ -112,14 +103,13 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   }catch(e){if(current()){publishLocal();if(navigator.onLine)setSummaryError(e instanceof Error?e.message:"تعذر تحديث ملخص اليوم");}}
  },[call,refreshLocal,publishLocal]);
  const load=useCallback(async()=>{
-  if(pending.current.size||bulkInProgress.current)return;
   const started=revision.current;
   const read=++listRead.current;
   const current=()=>started===revision.current&&read===listRead.current;
   try{
    await refreshLocal();if(!current())return;
    if(!navigator.onLine){publishLocal();return;}
-   const data=await call("list",undefined,undefined,[...localOverlay.current.keys()].slice(0,1000));
+   const data=await call("daily_list",undefined,undefined,[...localOverlay.current.keys()].slice(0,1000));
    if(!current())return;
    setCars(data.cars||[]);
    setOpenDates(Array.isArray(data.openDates)?data.openDates:[]);
@@ -132,7 +122,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    setTruncated(!!data.truncated);
   }catch(e){if(current()){publishLocal();if(navigator.onLine)setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}}
  },[call,refreshLocal,publishLocal]);
- const refreshOperations=useCallback(()=>{if(open)void load();else void loadSummary();},[open,load,loadSummary]);
+ const refreshOperations=useCallback(()=>{void load();},[load]);
  useEffect(()=>{refreshOperations();},[refreshOperations,refreshKey,queued]);
  useEffect(()=>{
   if(!active)return;
@@ -149,35 +139,6 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   };
  },[active,refreshOperations]);
 
- function moveSummary(car:Car,from:Status,to:Status){
-  setSummary(previous=>{
-   if(!previous||previous.archived||previous.today!==car.date||previous.counts[from]<1)return previous;
-   const counts={...previous.counts};
-   counts[from]--;counts[to]++;
-   return {...previous,counts};
-  });
- }
- async function deliver(car:Car){
-  if(car.localOnly||bulkInProgress.current||busy===car.id||car.status==="delivered"||pending.current.has(car.id))return;
-  if(!navigator.onLine){setError(workerText("ar","ready.deliveryFailed"));return;}
-  pending.current.add(car.id);setPendingCount(pending.current.size);
-  revision.current++;
-  setError("");setNotice("");
-  try{
-   const result=await call("delivered",car.id);
-   if(result.ok!==true||result.status!=="delivered")throw Error("Delivery was not confirmed");
-   ++revision.current;
-   setCars(rows=>rows.map(row=>row.id===car.id?{...row,status:"delivered"}:row));
-   moveSummary(car,car.status,"delivered");
-   setNotice(workerText("ar","ready.savedDelivered"));
-   window.dispatchEvent(new Event("carwash:delivery-saved"));
-  }catch{
-   setError(workerText("ar","ready.deliveryFailed"));
-  }finally{
-   pending.current.delete(car.id);setPendingCount(pending.current.size);
-   if(pending.current.size===0)refreshOperations();
-  }
- }
  async function upload(car:Car,original:File){
   if(car.localOnly||busy)return;
   setBusy(car.id);setError("");setNotice("");
@@ -200,7 +161,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   finally{setBusy("");}
  }
  function share(car:Car){
-  if(car.localOnly||car.status==="delivered"||busy||pending.current.has(car.id))return;
+  if(car.localOnly||busy)return;
   setError("");setNotice("");
   const phone=(car.phone||"").replace(/\D/g,"");
   if(!/^9665\d{8}$/.test(phone)){
@@ -253,21 +214,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const currentSummary=serverSummary?.today===today?serverSummary:null;
  const localCars=localActiveCars(localRows,presets,today,currentSummary?.acceptsLocal??!currentSummary?.archived,openDates,truncated||!!currentSummary?.truncated);
  const summary=currentSummary?addLocalActiveTotals(currentSummary,localCars):localCars.some(c=>c.date===today)?addLocalActiveTotals({today,cars:0,cash:0,card:0,crew:0,counts:{washing:0,ready:0,delivered:0},truncated:false,updatedAt:""} satisfies TodaySummary,localCars):null;
- const remainingToday=(summary?.counts.washing||0)+(summary?.counts.ready||0);
- async function deliverToday(){
-  if(localCars.some(c=>c.date===today)||bulkInProgress.current||pending.current.size||!navigator.onLine||!summary||remainingToday<2)return;
-  bulkInProgress.current=true;setBulkBusy(true);setError("");++revision.current;
-  try{
-   const result=await call("deliver_all",undefined,summary.today);
-   if(result.ok!==true)throw Error("Delivery was not confirmed");
-   window.dispatchEvent(new Event("carwash:delivery-saved"));
-  }catch{setError(tt("ready.deliveryFailed"));}
-  finally{
-   bulkInProgress.current=false;setBulkBusy(false);refreshOperations();
-  }
- }
- const visibleCars=[...cars,...localCars].sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)).filter(c=>(scope==="unapproved"||c.date===today)&&
-  (filter==="all"||displayStatus(c.status)===filter));
+ const visibleCars=[...cars,...localCars].filter(c=>c.date===today).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt));
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale} data-testid="today-operations-center">
   <button type="button" className="w-full flex items-center justify-between text-start gap-2"
    aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
@@ -276,44 +223,14 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   </button>
   {summary&&<div className="space-y-3" data-testid="today-status-summary">
    <CollectionSummary cars={summary.cars} cash={summary.cash} card={summary.card} crew={summary.crew}
-    locale={locale} carsLabel={tt("ready.todayTotal")} carsSelected={open&&scope==="today"&&filter==="all"}
-    onCars={()=>{setFilter("all");setScope("today");setOpen(true);}}/>
-   <div className="grid grid-cols-2 gap-2">
-    {([{key:"washing",label:"ready.washing",count:remainingToday},
-      {key:"delivered",label:"ready.delivered",count:summary.counts.delivered}] as const).map(item=>
-     <button type="button" key={item.key} className="rounded-xl border p-2 text-center"
-      aria-pressed={open&&scope==="today"&&filter===item.key}
-      style={{borderColor:open&&scope==="today"&&filter===item.key?"var(--brand)":"var(--border)",background:"var(--surface-2)"}}
-      onClick={()=>{setFilter(item.key);setScope("today");setOpen(true);}}>
-      <strong className="block text-sm" dir="ltr">{item.count}</strong>
-      <span className="text-xs block">{tt(item.label)}</span>
-     </button>)}
-   </div>
+    locale={locale} carsLabel={tt("ready.todayTotal")} carsSelected={open}
+    onCars={()=>setOpen(true)}/>
    {summary.truncated&&<p className="txt-warning text-xs" role="status">{tt("ready.countsLimited")}</p>}
   </div>}
-  {(remainingToday>1||bulkBusy)&&<button type="button" className="btn-secondary w-full"
-   disabled={bulkBusy||pendingCount>0||!!busy||localCars.some(c=>c.date===today)} onClick={()=>void deliverToday()}>
-   {bulkBusy?tt("ready.savingDelivery"):tt("ready.deliverAllToday",{n:remainingToday})}
-  </button>}
   {summaryError&&<p className="txt-warning text-xs" role="status">{workerMessage(locale,summaryError,"error.cars")}</p>}
-  {pendingCount>0&&<p className="txt-muted text-sm" role="status">{tt("ready.savingDelivery")}</p>}
   {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error,"ready.deliveryFailed")}</p>}
   {notice&&<p className="txt-cash text-sm" role="status">{workerMessage(locale,notice,"ready.savedReady")}</p>}
   {open&&<>
-   <div className="flex flex-wrap gap-2">
-    <button type="button" className={scope==="today"?"btn-primary text-xs":"btn-secondary text-xs"}
-     onClick={()=>setScope("today")}>{tt("ready.todayOnly")}</button>
-    <button type="button" className={scope==="unapproved"?"btn-primary text-xs":"btn-secondary text-xs"}
-     onClick={()=>setScope("unapproved")}>{tt("ready.allUnapproved")}</button>
-   </div>
-   {scope==="unapproved"&&<div className="flex flex-wrap gap-1">
-    <button type="button" className={filter==="all"?"btn-primary text-xs":"btn-secondary text-xs"}
-     onClick={()=>setFilter("all")}>{tt("ready.statusAll")}</button>
-    {(["washing","delivered"] as const).map(status=>
-     <button key={status} type="button" className={filter===status?"btn-primary text-xs":"btn-secondary text-xs"}
-      onClick={()=>setFilter(status)}>{tt(STATUS_KEYS[status])}</button>)}
-   </div>}
-   <p className="txt-muted text-xs">{tt("ready.archived")}</p>
    {truncated&&<p className="txt-warning text-sm">{tt("ready.truncated")}</p>}
 
    {visibleCars.length===0?<p className="txt-muted text-sm">{tt("ready.statusMissing")}</p>:
@@ -328,16 +245,9 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
        <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
        <p className="txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></p>
       </div>}
-      <span className="modern-car-status" data-delivered={car.status==="delivered"}>{tt(STATUS_KEYS[displayStatus(car.status)])}</span>
      </div>
      <div className="modern-car-payment"><strong dir="ltr">{formatCurrency(Number(car.cash)+Number(car.card))}</strong><span>{[Number(car.cash)>0&&tt("reg.cash")+" "+formatCurrency(Number(car.cash)),Number(car.card)>0&&tt("reg.pos")+" "+formatCurrency(Number(car.card))].filter(Boolean).join(" · ")}</span></div>
-     {car.status!=="delivered"&&<>
-      <div className="grid grid-cols-2 gap-2" data-testid="direct-ready-actions">
-       <button type="button" className="btn-primary py-3"
-        disabled={car.localOnly||!!busy||pending.current.has(car.id)} onClick={()=>share(car)}>{tt("ready.share")}</button>
-       <button type="button" className="btn-secondary py-3"
-        disabled={car.localOnly||bulkBusy||busy===car.id||pending.current.has(car.id)} onClick={()=>void deliver(car)}>{tt("ready.markDelivered")}</button>
-      </div>
+     {car.consent&&car.phone&&<button type="button" className="btn-secondary w-full" disabled={car.localOnly||!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>}
       {preparedPhoto?.id===car.id?
        <button type="button" className="btn-secondary w-full" disabled={!!busy}
         onClick={()=>sharePhoto(car,preparedPhoto.file)}>{tt("ready.sharePhoto")}</button>:
@@ -355,7 +265,6 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
          }}/>
        </label>
       </details>
-     </>}
     </div>)}</div>}
 
   </>}
@@ -371,7 +280,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
      {Number(detail.card)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card)}</strong></div>}
      {Number(detail.discount)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount)}</strong></div>}
     </div>
-    <button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car-detail" disabled={detail.localOnly||bulkBusy||pendingCount>0||!!busy||!!deleting} onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>
+    <button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car-detail" disabled={detail.localOnly||!!busy||!!deleting} onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>
    </div>
   </Modal>}
   {manager&&deleting&&<DeleteVehicleDialog entry={{id:deleting.id,car_type:deleting.carType,service_type:deleting.serviceType,cash_paid:deleting.cash,card_paid:deleting.card}} onClose={()=>setDeleting(null)} onSaved={async()=>{++revision.current;setCars(rows=>rows.filter(row=>row.id!==deleting.id));setDeleting(null);await Promise.all([load(),loadSummary()]);window.dispatchEvent(new Event("carwash:data-changed"));setNotice("تم حذف السيارة وتحديث الحسابات.");}}/>}

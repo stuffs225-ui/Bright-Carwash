@@ -89,7 +89,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   unsealedDevices:incomplete.length,actualCash:cashActual,
   actualNetwork:posActual,cashMismatch,
   cardMismatch:cardDiff!==null&&cardDiff!==0,differenceReason:reason
- });
+ }).filter(check=>check.id!=="delivered");
  const pendingCloseChecks=closeChecks.filter(c=>c.state!=="passed");
  const readyToClose=pendingCloseChecks.length===0&&syncConfirmed;
 
@@ -382,7 +382,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
        </span>
       </div>
       {readyToClose?<p className="text-sm txt-cash">✓ اكتملت فحوص الواجهة؛ سيعيد الخادم التحقق عند الاعتماد.</p>:
-       pendingCloseChecks.filter(check=>check.id==="delivered"||check.id==="devices").map(check=><p key={check.id} className="text-xs txt-warning">
+       pendingCloseChecks.filter(check=>check.id==="devices").map(check=><p key={check.id} className="text-xs txt-warning">
         {check.state==="checking"?"⏳":"⚠️"} {check.label}: {check.message}
        </p>)}
       <details>
@@ -393,9 +393,6 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
         </p>)}</div>
       </details>
      </div>
-     {(pendingDeliveries??0)>0&&<p className="txt-muted text-sm">
-      عند اعتماد اليوم، سيُسجَّل تسليم السيارات المتبقية ({pendingDeliveries}).
-     </p>}
      <div className="grid grid-cols-2 gap-2 text-sm">
       <div className="rounded-xl border p-3">تحصيل السيارات نقدًا حسب التسجيل <strong className="block">{formatCurrency(totals.cash)}</strong></div>
       <div className="rounded-xl border p-3">المحصّل عبر الشبكة <strong className="block">{formatCurrency(totals.card)}</strong></div>

@@ -89,7 +89,6 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
     <CollectionSummary cars={day.cars} cash={day.cash} card={day.card} crew={day.crew} locale={locale}/>
    </div>
 
-   {(day.undelivered||0)>0&&<p className="txt-warning text-sm mt-2" role="status">{tt(dayIsFinished(day.date)?"days.pendingDeliveryOnClose":"days.pendingDelivery",{n:day.undelivered})}</p>}
    {!manager&&!!token&&dayIsFinished(day.date)&&day.status==="open"&&!day.submitted&&<WorkerDayReport date={day.date} token={token} manager={manager} locale={locale} queued={queued} onSent={()=>{setDays(old=>old.map(d=>d.date===day.date?{...d,submitted:true}:d));void refresh();}}/>}
    {manager&&onOpenDay&&dayIsFinished(day.date)&&<button type="button" className="btn-primary mt-3"
     onClick={()=>onOpenDay(day.date)}>فتح اعتماد هذا اليوم</button>}

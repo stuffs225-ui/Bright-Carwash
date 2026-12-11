@@ -64,6 +64,14 @@ export async function POST(request:Request){
    if(error)return reply(409,"تعذر تسليم سيارات اليوم");
    return NextResponse.json({ok:true,delivered:data},{headers:NO_STORE});
   }
+  if(operation==="daily_list"){
+   const rows:Array<{id:string;car_type:string;service_type:string;occurred_at:string;business_date:string;cash_paid:number;card_paid:number;discount_amount:number;customer_phone:string|null;whatsapp_consent:boolean;client_mutation_id?:string|null}>=[];
+   for(let from=0;from<5000;from+=500){const {data,error}=await admin.from("entries").select("id,car_type,service_type,occurred_at,business_date,cash_paid,card_paid,discount_amount,customer_phone,whatsapp_consent,client_mutation_id").eq("business_date",today).is("deleted_at",null).order("occurred_at",{ascending:false}).order("id",{ascending:false}).range(from,from+499);if(error)return reply(503,"تعذر قراءة سيارات اليوم");rows.push(...(data||[]));if((data||[]).length<500)break;}
+   const photos=new Set<string>();for(let i=0;i<rows.length;i+=150){const {data,error}=await admin.from("carwash_entry_readiness").select("entry_id,photo_path").in("entry_id",rows.slice(i,i+150).map(r=>r.id));if(error)return reply(503,"تعذر قراءة الصور");for(const r of data||[])if(r.photo_path)photos.add(r.entry_id);}
+   const current=await admin.from("carwash_days").select("status").eq("business_date",today).maybeSingle();if(current.error)return reply(503,"تعذر قراءة اليوم");
+   const cfg=await admin.from("settings").select("value").eq("key","whatsapp_ready_text").maybeSingle();
+   return NextResponse.json({ok:true,readyMessage:typeof cfg.data?.value==="string"?cfg.data.value:undefined,truncated:rows.length===5000,matchedRegistrationIds:matches(rows,requested),openDates:current.data?.status==="open"?[today]:[],todaySummary:operations(today,rows,new Map(),requested,rows.length===5000,current.data?.status==="approved",!current.data||current.data.status==="open"),cars:rows.map(r=>({id:r.id,carType:r.car_type,serviceType:r.service_type,date:r.business_date,occurredAt:r.occurred_at,cash:Number(r.cash_paid),card:Number(r.card_paid),discount:Number(r.discount_amount),phone:r.whatsapp_consent?r.customer_phone:null,consent:r.whatsapp_consent,photoAvailable:photos.has(r.id)}))},{headers:NO_STORE});
+  }
   if(operation==="list"){
    const {data:days,error:daysError}=await admin.from("carwash_days")
     .select("business_date,status").in("status",["open","awaiting_owner"])
