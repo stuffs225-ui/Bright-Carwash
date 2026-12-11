@@ -175,3 +175,13 @@ export async function deleteWorkerDraft(token:string):Promise<void>{
   await done;
  }finally{db.close();}
 }
+
+/** Never approve a day while locally stored registrations for the manager
+ * namespace are known. A different offline device cannot be inspected. */
+export async function hasPendingManagerRegistrations(userId:string,day:string):Promise<boolean>{
+ if(!/^[0-9a-f-]{36}$/i.test(userId))throw Error("Manager identity unavailable");
+ const namespace=userId.toLowerCase().replace(/-/g,"").padEnd(64,"0");
+ const rows=await listWorkerRecords(namespace);
+ const localDay=(s:string)=>{const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"});const p=f.formatToParts(new Date(s));return p.find(x=>x.type==="year")?.value+"-"+p.find(x=>x.type==="month")?.value+"-"+p.find(x=>x.type==="day")?.value;};
+ return rows.some(row=>!row.payload.recordedAt||localDay(row.payload.recordedAt)===day);
+}

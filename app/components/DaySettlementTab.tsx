@@ -1,4 +1,5 @@
 "use client";
+import {hasPendingManagerRegistrations} from "@/lib/workerOfflineQueue";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
 import {fetchAllRows} from "@/lib/fetchAll";
@@ -246,6 +247,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  }
  async function closeDay(){
   if(!current||current.status!=="open"||!dayIsFinished(selected,now)||busy)return;
+  try{const {data:{session}}=await supabase.auth.getSession();if(!session||await hasPendingManagerRegistrations(session.user.id,selected)){setError("لا يمكن اعتماد اليوم حتى تكتمل التسجيلات المحفوظة.");return;}}catch{setError("تعذر التحقق من اكتمال التسجيلات. حاول مرة أخرى.");return;}
   if(!syncConfirmed){setError("أكّد اكتمال المزامنة على جهاز العامل أولًا.");return;}
   if(incomplete.length){setError("لا يمكن اعتماد اليوم قبل مزامنة جميع الأجهزة المسجلة وإغلاقها.");return;}
   const actual=Number(cashActual),network=Number(posActual);
@@ -288,6 +290,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  }
  async function managerApproveDifference(){
   if(!canApproveVariance||current?.status!=="awaiting_owner")return;
+  try{const {data:{session}}=await supabase.auth.getSession();if(!session||await hasPendingManagerRegistrations(session.user.id,selected)){setError("لا يمكن اعتماد اليوم حتى تكتمل التسجيلات المحفوظة.");return;}}catch{setError("تعذر التحقق من اكتمال التسجيلات. حاول مرة أخرى.");return;}
   if(!confirm("اعتماد المدير فرق يوم "+selected+"؟"))return;
   setBusy(true);
   const {error}=await supabase.rpc("approve_carwash_day_difference",{p_date:selected});

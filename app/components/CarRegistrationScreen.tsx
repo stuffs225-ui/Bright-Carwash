@@ -157,7 +157,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      const response=await fetch("/api/worker-links/record",{
       method:"POST",headers:{"content-type":"application/json",...(manager?{authorization:"Bearer "+bearer}:{})},
       body:JSON.stringify({...row.payload,...(manager?{}:{token})}),cache:"no-store",
-      signal:AbortSignal.timeout(15000)
+      signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined
      });
      const receipt=await response.json().catch(()=>null);
      if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){

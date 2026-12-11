@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {createAdminClient} from "@/lib/supabaseAdmin";
-import {replayTimestamp} from "@/lib/workerSubmissionClock";
+import {replayTimestamp,submissionInServerRiyadhDay} from "@/lib/workerSubmissionClock";
 import {historicalOpenDayTimestamp} from "@/lib/historicalOpenDay";
 import {acceptsNewRegistrationDiscount} from "@/lib/priceGovernance";
 import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
@@ -49,7 +49,8 @@ export async function POST(request:Request){
   if(Number(request.headers.get("content-length")||"0")>8192)return reply(400,"طلب كبير جدًا");
   const body=await request.json().catch(()=>null);
   const viaWorker=validCapability(body?.token);
-  const recordedAt=replayTimestamp(body?.recordedAt,new Date());
+  const now=new Date();
+  const recordedAt=replayTimestamp(body?.recordedAt,now)??(typeof body?.recordedAt==="string"&&Date.parse(body.recordedAt)>now.getTime()&&submissionInServerRiyadhDay(body.recordedAt,now)?now.toISOString():null);
   const dated=body?.recordedAt!==undefined&&body?.recordedAt!==null;
   const historical=body?.historicalDay!==undefined;
   if(historical&&viaWorker)return reply(403,"إضافة يوم سابق للمدير فقط");

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="referrer" content="no-referrer"/>
-<title>تسجيل المدير دون إنترنت — مغسلة سيارتك اللامعة</title>
+<title>مغسلة سيارتك اللامعة</title>
 <style>
 :root{color-scheme:light;--bg:#f3f4f6;--surface:#fff;--surface2:#f8fafc;--text:#111827;--muted:#64748b;--border:#e2e8f0;--blue:#1d4ed8;--success:#047857}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b1220;--surface:#151f32;--surface2:#1b273d;--text:#e6edf7;--muted:#93a3ba;--border:#2a3a55;--blue:#2563eb;--success:#34d399}}
@@ -20,8 +20,8 @@ button[aria-pressed=true]{background:var(--blue);color:white}button[aria-pressed
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media(max-width:480px){body{padding:10px}.card{padding:14px}.choice{gap:5px}.choice button{padding:8px}}
 </style></head><body><main>
-<section class="card"><h1>🚗 تسجيل السيارات</h1><p class="muted">مغسلة سيارتك اللامعة — وضع الإدارة دون اتصال</p>
-<p>هذه صفحة تسجيل السيارات فقط، وليست لوحة الإدارة المالية. تُحفظ التسجيلات مشفرة على هذا الجهاز فقط. لا تُحتسب في لوحة المدير حتى تعود الشبكة وتنجح المزامنة.</p>
+<section class="card"><h1>🚗 تسجيل السيارات</h1><p class="muted">مغسلة سيارتك اللامعة</p>
+
 <div id="status" role="status"></div><div id="error" role="alert"></div>
 </section>
 <form class="card" id="form" hidden>
@@ -37,7 +37,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <details><summary>معلومات إضافية (اختيارية)</summary>
 <label for="notes">ملاحظات</label><input id="notes" maxlength="500"/>
 <label for="phone">رقم جوال العميل</label><input id="phone" type="tel" inputmode="tel" placeholder="05XXXXXXXX"/></details>
-<button id="save" type="submit">حفظ السيارة على هذا الجهاز</button>
-<p class="muted">يجب فتح صفحة الإدارة مرة واحدة بالإنترنت على هذا الجهاز لتجهيز نسخة التسجيل الآمن. الأسعار المخزنة مؤقتة وتخضع للتحقق من السيرفر. لا تحذف بيانات Safari قبل المزامنة.</p>
+<button id="save" type="submit">تسجيل السيارة</button>
+
 </form>
 </main><script src="/worker-offline.js" defer></script></body></html>
