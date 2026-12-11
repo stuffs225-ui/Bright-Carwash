@@ -1,4 +1,6 @@
 {
+  "reg.confirm": "A tabbatar da rajistar mota?\nJimilla: {amount}\nKuɗi: {cash}\nKati: {card}",
+  "reg.confirmGroup": "A tabbatar da rajistar motoci {n} da jimillar {amount}?",
   "reg.title": "🚗 Rijistar motoci",
   "reg.pending": "Ana jiran aiki ya daidaita: {n}",
   "reg.syncing": "Ana daidaitawa…",

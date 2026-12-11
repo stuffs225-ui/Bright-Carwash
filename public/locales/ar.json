@@ -1,4 +1,6 @@
 {
+  "reg.confirm": "تأكيد تسجيل السيارة؟\nالإجمالي: {amount}\nنقد: {cash}\nشبكة: {card}",
+  "reg.confirmGroup": "تأكيد تسجيل {n} سيارة بإجمالي {amount}؟",
   "reg.title": "🚗 تسجيل السيارات",
   "reg.pending": "عمليات بانتظار المزامنة: {n}",
   "reg.syncing": "جارٍ المزامنة",

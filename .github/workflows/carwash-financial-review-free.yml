@@ -1,7 +1,7 @@
 name: Carwash financial review - free synthetic checks
 on:
   push:
-    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211, chatgpt/bright-modern-v25]
+    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211, chatgpt/bright-modern-v25, chatgpt/bright-v3-registration-hotfix]
 permissions:
   contents: read
 jobs:
@@ -45,6 +45,7 @@ jobs:
           BROWSER=webkit node qa/tab-reorder-acceptance.cjs
           BROWSER=chromium node qa/modern-manager-acceptance.cjs
           BROWSER=webkit node qa/modern-manager-acceptance.cjs
+          node qa/worker-offline-locale-acceptance.cjs
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder-no-real-credentials

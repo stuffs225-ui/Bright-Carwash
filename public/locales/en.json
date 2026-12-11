@@ -1,4 +1,6 @@
 {
+  "reg.confirm": "Confirm car registration?\nTotal: {amount}\nCash: {cash}\nCard: {card}",
+  "reg.confirmGroup": "Confirm registration of {n} cars for {amount}?",
   "reg.title": "🚗 Register cars",
   "reg.pending": "Waiting to sync: {n}",
   "reg.syncing": "Syncing…",
