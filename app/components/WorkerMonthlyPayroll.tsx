@@ -1,4 +1,6 @@
 "use client";
+import {isVisibleCrewBonus} from "@/lib/crewBonusVisibility";
+
 import {useEffect,useState} from "react";
 import {payrollMonths,riyadhPayrollMonth,type PayrollStatement} from "@/lib/payrollMonths";
 import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
@@ -25,14 +27,14 @@ export function WorkerMonthlyPayroll({statement,locale}:{statement:PayrollStatem
    <div className="modern-mini-stat"><span>{t("payroll.cash")}</span>{money(m.cash)}</div>
    <div className="modern-mini-stat"><span>{t("payroll.bank")}</span>{money(m.bank)}</div>
   </div>
-  {reconciled&&<div className="grid grid-cols-2 gap-2"><div className="modern-mini-stat"><span>{t("payroll.carry")}</span>{money(m.opening)}</div><div className="modern-mini-stat"><span>{t("payroll.monthEndBalance")}</span>{money(m.balance)}</div></div>}
+  {reconciled&&<div className="grid grid-cols-2 gap-2">{m.opening!==0&&<div className="modern-mini-stat"><span>{t("payroll.carry")}</span>{money(m.opening)}</div>}<div className="modern-mini-stat"><span>{t("payroll.monthEndBalance")}</span>{money(m.balance)}</div></div>}
   <details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">{t("payroll.history")} ({m.payments.length})</summary>
    {m.payments.length===0?<p className="txt-muted mt-2">{t("payroll.empty")}</p>:<ul className="divide-y mt-2">{m.payments.map(p=><li key={p.id} className="py-2"><div className="flex justify-between gap-2"><span>{workerDate(p.date,locale)}</span>{money(Number(p.cash)+Number(p.bank))}</div><div className="text-sm txt-muted">{[Number(p.cash)>0&&t("payroll.cash")+" "+workerMoney(p.cash),Number(p.bank)>0&&t("payroll.bank")+" "+workerMoney(p.bank)].filter(Boolean).join(" · ")}</div></li>)}</ul>}
   </details>
   <details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">{t("payroll.daily")} ({m.days.length})</summary>
    {m.days.length===0?<p className="txt-muted mt-2">{t("payroll.empty")}</p>:<ul className="divide-y mt-2">{m.days.map(d=><li key={d.date} className="py-2 flex justify-between gap-2"><span>{workerDate(d.date,locale)}<small className="block txt-muted">{workerText(locale,"days.carUnit",{n:d.cars})}{d.status!=="approved"?" · "+t("payroll.open"):""}</small></span>{money(d.earned)}</li>)}</ul>}
   </details>
-  {m.bonuses.length>0&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">{t("payroll.monthBonuses")} ({m.bonuses.length})</summary><ul className="divide-y mt-2">{m.bonuses.map(b=><li key={b.id} className="py-2 flex justify-between gap-2"><span>{workerDate(b.date,locale)}</span>{money(b.amount)}</li>)}</ul></details>}
+  {m.bonuses.filter(isVisibleCrewBonus).length>0&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">{t("payroll.monthBonuses")} ({m.bonuses.filter(isVisibleCrewBonus).length})</summary><ul className="divide-y mt-2">{m.bonuses.filter(isVisibleCrewBonus).map(b=><li key={b.id} className="py-2 flex justify-between gap-2"><span>{workerDate(b.date,locale)}</span>{money(b.amount)}</li>)}</ul></details>}
  </div>;
  return <div className="space-y-3" data-testid="worker-monthly-payroll">
   <h3 className="font-bold">{t("payroll.currentMonth")} · {name(current)}</h3>

@@ -1,4 +1,5 @@
 "use client";
+import {isVisibleCrewBonus} from "@/lib/crewBonusVisibility";
 import {Modal} from "./Modal";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
@@ -111,7 +112,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
   </form>}
   {statement&&!manager&&<WorkerMonthlyPayroll statement={statement} locale={locale}/>}
   {statement&&manager&&<>
-   <p className="txt-muted text-sm">{t("payroll.since")} {workerDate(statement.startsOn,locale)} · {t("payroll.opening")} {workerMoney(statement.opening)}</p>
+   {Number(statement.opening)!==0&&<p className="txt-muted text-sm">{t("payroll.since")} {workerDate(statement.startsOn,locale)} · {t("payroll.opening")} {workerMoney(statement.opening)}</p>}
    <div className="modern-payroll-balance" data-negative={statement.balance<0}>
     <span>{statement.balance<0&&locale==="ar"?"زيادة في الصرف":t("payroll.balance")}</span>
     <strong dir="ltr">{workerMoney(statement.balance)}</strong>
@@ -140,7 +141,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
    </form></Modal>}
    {manager&&!readOnly&&<details className="rounded-xl border p-3 modern-disclosure" open><summary className="expense-section-summary">سجل الفريق الزمني</summary><div className="modern-timeline mt-3">{[
     ...statement.days.map(d=>({id:"day:"+d.date,date:d.date,at:d.date,label:"أجور السيارات",amount:d.earned,item:null as CrewCorrectionItem|null})),
-    ...(statement.bonuses||[]).map(b=>({id:"bonus:"+b.id,date:b.date,at:b.at,label:"مكافأة",amount:b.amount,item:{kind:"bonus",id:b.id,date:b.date,cash:b.amount,bank:0,note:b.reason,paid:b.paid} as CrewCorrectionItem})),
+    ...(statement.bonuses||[]).filter(isVisibleCrewBonus).map(b=>({id:"bonus:"+b.id,date:b.date,at:b.at,label:"مكافأة",amount:b.amount,item:{kind:"bonus",id:b.id,date:b.date,cash:b.amount,bank:0,note:b.reason,paid:b.paid} as CrewCorrectionItem})),
     ...statement.payments.map(p=>({id:"pay:"+p.id,date:p.date,at:p.at,label:"صرف",amount:-(p.cash+p.bank),item:p.id.startsWith("legacy:")?null:{kind:"payment",id:p.id,date:p.date,cash:p.cash,bank:p.bank,note:p.note} as CrewCorrectionItem}))
    ].sort((a,b)=>b.date.localeCompare(a.date)||b.at.localeCompare(a.at)).slice(0,limit).map(row=><div key={row.id} className="modern-ledger-row"><span className="modern-ledger-dot" data-out={row.amount<0}/><span className="flex-1">{row.label}<small>{workerDate(row.date,locale)}</small></span><strong dir="ltr">{row.amount>0?"+":""}{workerMoney(row.amount)}</strong>{row.item&&<button type="button" className="btn-secondary text-xs" onClick={()=>setCorrection(row.item)}>تفاصيل</button>}</div>)}</div></details>}
    <div className="grid gap-3 sm:grid-cols-2">
@@ -165,14 +166,14 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
      </ul>
     </section>
    </div>
-   {!!statement.bonuses?.length&&<section className="rounded-xl border p-3">
+   {!!statement.bonuses?.filter(isVisibleCrewBonus).length&&<section className="rounded-xl border p-3">
     <h3 className="font-bold mb-2">{bonusLabels.ledger}</h3>
-    <ul className="divide-y">{statement.bonuses.slice(0,limit).map(b=><li key={b.id} className="py-2 flex justify-between gap-2 text-sm">
+    <ul className="divide-y">{(statement.bonuses||[]).filter(isVisibleCrewBonus).slice(0,limit).map(b=><li key={b.id} className="py-2 flex justify-between gap-2 text-sm">
      {manager?<button type="button" className="flex-1 text-start" data-testid="crew-bonus-detail" onClick={()=>setCorrection({kind:"bonus",id:b.id,date:b.date,cash:b.amount,bank:0,note:b.reason,paid:b.paid})}>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></button>:<span>{workerDate(b.date,locale)} · {bonusLabels.bonus}<span className="block txt-muted">{b.reason}</span></span>}
      <span className="text-end"><strong dir="ltr">{workerMoney(b.amount)}</strong>{locale==="ar"&&b.paid!==undefined&&<span className="block txt-muted text-xs">{b.paid>=b.amount?"مصروفة":b.paid>0?"مصروفة جزئيًا: "+workerMoney(b.paid):"غير مصروفة"}</span>}</span>
     </li>)}</ul>
    </section>}
-   {(manager&&!readOnly?statement.days.length+statement.payments.length+(statement.bonuses?.length??0):Math.max(statement.days.length,statement.payments.length,statement.bonuses?.length??0))>limit&&
+   {(manager&&!readOnly?statement.days.length+statement.payments.length+(statement.bonuses?.filter(isVisibleCrewBonus).length??0):Math.max(statement.days.length,statement.payments.length,statement.bonuses?.filter(isVisibleCrewBonus).length??0))>limit&&
     <button type="button" className="btn-secondary" onClick={()=>setLimit(n=>n+14)}>{t("payroll.more")}</button>}
   </>}
   {manager&&correction&&<CrewCorrectionDialog item={correction} onClose={()=>setCorrection(null)} onSaved={async()=>{await refresh();setCorrection(null);setNotice("تم تصحيح القيد وتحديث الرصيد.");window.dispatchEvent(new Event("carwash:data-changed"));}}/>}

@@ -1,4 +1,6 @@
 "use client";
+import {isVisibleCrewBonus} from "@/lib/crewBonusVisibility";
+
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import {supabase} from "@/lib/supabaseClient";
@@ -30,7 +32,7 @@ export function CrewBonusesTab() {
       .select("id,shift_date,amount,reason,created_at,deleted_at")
       .order("created_at",{ascending:false}).limit(100);
     if(error) { setError("تعذر قراءة مكافآت الفريق: "+error.message);return; }
-    setItems((data||[]) as CrewBonus[]);setError("");setPaidById(null);
+    setItems(((data||[]) as CrewBonus[]).filter(isVisibleCrewBonus));setError("");setPaidById(null);
     const {data:{session}}=await supabase.auth.getSession();
     if(!session)return;
     try{const response=await fetch("/api/worker-links/payroll",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:"{}",cache:"no-store"});

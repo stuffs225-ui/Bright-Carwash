@@ -82,7 +82,7 @@ function bucketByGranularity(daily: DailyRow[], granularity: Granularity): Daily
   return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function AnalysisTab() {
+export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
   const now = new Date();
   const [startDate, setStartDate] = useState(riyadhDayKey(now).slice(0,7)+"-01");
   const [endDate, setEndDate] = useState(toInputDate(now));
@@ -108,6 +108,8 @@ export function AnalysisTab() {
   const [granularity, setGranularity] = useState<Granularity>("daily");
   const [activePeriod, setActivePeriod] = useState<"today" | "week" | "month" | "year" | null>(null);
   const [activePeriodDay,setActivePeriodDay]=useState<string|null>(null);
+  const [activePeriodMonth,setActivePeriodMonth]=useState<string|null>(null);
+  const [historyScope,setHistoryScope]=useState<"filtered"|"all"|null>(null);
   const [expandedEntry,setExpandedEntry]=useState<string|null>(null);
   const [presets, setPresets] = useState<EntryPreset[]>([]);
 
@@ -453,18 +455,22 @@ export function AnalysisTab() {
 
   const periodLabels: Record<string, string> = { today: "اليوم", week: "هذا الأسبوع", month: "هذا الشهر", year: "هذي السنة" };
   const periodEntries = useMemo(() => {
+    if(historyScope==="filtered")return entries;
+    if(historyScope==="all")return allEntries;
     if (!activePeriod) return [];
     const since = quickGlance[activePeriod].since;
     return allEntries
       .filter((e) => new Date(e.occurred_at) >= since)
       .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
-  }, [activePeriod, quickGlance, allEntries]);
+  }, [activePeriod, quickGlance, allEntries,historyScope,entries]);
 
   const periodExpenses=useMemo(()=>{
+   if(historyScope==="filtered")return expenses;
+   if(historyScope==="all")return allExpenses;
    if(!activePeriod)return [];
    const since=quickGlance[activePeriod].since;
    return allExpenses.filter(e=>new Date(e.occurred_at)>=since);
-  },[activePeriod,quickGlance,allExpenses]);
+  },[activePeriod,quickGlance,allExpenses,historyScope,expenses]);
   const periodDays=useMemo(()=>{
    const map=new Map<string,{date:string;cars:Entry[];expenses:Expense[];cash:number;card:number;revenue:number;spent:number}>();
    function day(date:string){
@@ -483,6 +489,19 @@ export function AnalysisTab() {
    }
    return [...map.values()].sort((a,b)=>b.date.localeCompare(a.date));
   },[periodEntries,periodExpenses]);
+  const selectedDays=periodDays.filter(d=>activePeriodDay?d.date===activePeriodDay:activePeriodMonth?d.date.startsWith(activePeriodMonth):true);
+  const monthlyGroups=Array.from(new Set(periodDays.map(d=>d.date.slice(0,7)))).map(month=>({month,days:periodDays.filter(d=>d.date.startsWith(month))}));
+  const totalsFor=(days:typeof periodDays)=>days.reduce((s,d)=>({cars:s.cars+d.cars.length,cash:s.cash+d.cash,card:s.card+d.card,revenue:s.revenue+d.revenue,spent:s.spent+d.spent,crew:s.crew+crewAccrual(d.cars)}),{cars:0,cash:0,card:0,revenue:0,spent:0,crew:0});
+  const monthName=(key:string)=>new Date(key+"-01T12:00:00+03:00").toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{month:"long",year:"numeric",timeZone:"Asia/Riyadh"});
+  function closePeriod(){setActivePeriod(null);setActivePeriodDay(null);setActivePeriodMonth(null);setHistoryScope(null);setExpandedEntry(null);}
+  function openDayHistory(date:string){setHistoryScope("filtered");setActivePeriodDay(date);setActivePeriodMonth(null);}
+  function openMonthHistory(month:string){setHistoryScope("all");setActivePeriodMonth(month);setActivePeriodDay(null);}
+  const periodSummary=(days:typeof periodDays,label:string)=>{
+   const s=totalsFor(days);
+   return <section className="rounded-xl border p-3 space-y-2" data-testid="period-summary"><h3 className="font-bold">{label}</h3><div className="period-overview"><span>إجمالي الإيرادات</span><strong dir="ltr">{formatCurrency(s.revenue)}</strong><small>{s.cars} سيارة · {days.length} يوم مسجل</small></div><div className="period-day-grid">
+   <span>نقد<strong dir="ltr">{formatCurrency(s.cash)}</strong></span><span>شبكة<strong dir="ltr">{formatCurrency(s.card)}</strong></span><span>مستحقات الفريق<strong dir="ltr">{formatCurrency(s.crew)}</strong></span><span>المصروفات المسجلة<strong dir="ltr">{formatCurrency(s.spent)}</strong></span></div>
+   <div className="period-day-foot"><span>النتيجة المالية المسجلة</span><strong>{operatingResult(s.revenue,s.spent).label} {displaySar(s.revenue-s.spent)}</strong></div></section>;
+  };
   if(!historyReady||loading)return <section className="card text-center py-6" role="status"><p>{historyError?"تعذر تحميل الأرقام المالية.":"جارٍ تجهيز الأرقام المالية..."}</p>{!historyError&&<div className="modern-skeleton-grid" aria-hidden="true">{[1,2,3,4].map(n=><span key={n}/>)}</div>}{historyError&&<button type="button" className="btn-secondary mt-3" onClick={()=>{setLoading(true);setHistoryError(false);void loadHistory();}}>إعادة المحاولة</button>}</section>;
   return (
     <div className="space-y-6">
@@ -499,15 +518,16 @@ export function AnalysisTab() {
         <div className="metric-card tone-cyan">
           <span className="metric-label">هامش النتيجة المسجلة — سنوي</span>
           <strong dir="ltr" className={`metric-value ${roi.yearly!==null&&roi.yearly<0?"txt-expense":""}`}>{displayPercent(roi.yearly)}</strong>
-          <span className="text-xs txt-muted mt-1">النتيجة المسجلة ÷ الإيرادات × 100</span>
+          <span className="text-xs txt-muted mt-1">كم ريالًا يتبقى من كل 100 ريال إيراد بعد المصروفات المسجلة.</span>
         </div>
         <div className="metric-card tone-amber">
           <span className="metric-label">هامش النتيجة المسجلة — شهري</span>
           <strong dir="ltr" className={`metric-value ${roi.monthly!==null&&roi.monthly<0?"txt-expense":""}`}>{displayPercent(roi.monthly)}</strong>
-          <span className="text-xs txt-muted mt-1">النتيجة المسجلة ÷ الإيرادات × 100</span>
+          <span className="text-xs txt-muted mt-1">كم ريالًا يتبقى من كل 100 ريال إيراد بعد المصروفات المسجلة.</span>
         </div>
       </section>
 
+      <details className="card text-sm"><summary className="font-bold cursor-pointer">ماذا يعني هامش النتيجة المسجلة؟</summary><p className="mt-2">إذا كانت الإيرادات 1,000 ريال والمصروفات المسجلة 700 ريال، فالنتيجة 300 ريال والهامش 30%. أي يتبقى 30 ريالًا من كل 100 ريال إيراد. الهامش السالب يعني أن المصروفات المسجلة تجاوزت الإيرادات. إذا لم توجد إيرادات فالنسبة غير متاحة.</p><p className="txt-muted mt-2">{OPERATING_RESULT_NOTE} هذا مؤشر للنتيجة المسجلة، وليس صافي ربح نهائيًا، ولا يغير النقد المحصل.</p></details>
       {/* فلاتر */}
       <section className="card no-print">
         <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
@@ -647,7 +667,7 @@ export function AnalysisTab() {
                   ) : (
                     [...analysis.daily].reverse().map((d) => (
                       <tr key={d.date}>
-                        <td data-label="التاريخ">{d.date}</td>
+                        <td data-label="التاريخ"><button type="button" className="btn-secondary" onClick={()=>openDayHistory(d.date)}>{arabicDate(d.date)} ‹</button></td>
                         <td data-label="السيارات">{d.cars}</td>
                         <td data-label="كاش">{formatCurrency(d.cash)}</td>
                         <td data-label="بطاقة">{formatCurrency(d.card)}</td>
@@ -693,7 +713,7 @@ export function AnalysisTab() {
                 <tbody>
                   {monthlyHistory.map((r) => (
                     <tr key={r.month}>
-                      <td data-label="الشهر">{r.month}</td>
+                      <td data-label="الشهر"><button type="button" className="btn-secondary" onClick={()=>openMonthHistory(r.month)}>{monthName(r.month)} ‹</button></td>
                       <td data-label="السيارات">{r.cars}</td>
                       <td data-label="الإيراد" className="txt-cash">{formatCurrency(r.revenue)}</td>
                       <td data-label="المصروفات" className="txt-expense">{formatCurrency(r.expenses)}</td>
@@ -749,13 +769,13 @@ export function AnalysisTab() {
         </Modal>
       )}
 
-      {activePeriod && (
-       <Modal title={`تفاصيل ${periodLabels[activePeriod]} — الإيرادات والمصروفات`}
-        onClose={()=>{setActivePeriod(null);setActivePeriodDay(null);setExpandedEntry(null);}}>
+      {(activePeriod||historyScope) && (
+       <Modal title={activePeriodDay?arabicDate(activePeriodDay):activePeriodMonth?monthName(activePeriodMonth):activePeriod?`تفاصيل ${periodLabels[activePeriod]} — الإيرادات والمصروفات`:"تفاصيل الفترة"} onClose={closePeriod}>
         {!activePeriodDay?<div className="space-y-2">
-         <div className="period-overview"><span>إجمالي الإيرادات</span><strong dir="ltr">{formatCurrency(quickGlance[activePeriod].revenue)}</strong><small>{quickGlance[activePeriod].cars} سيارة · {periodDays.length} يوم مسجل</small></div>
-         {periodDays.length===0?<p className="txt-muted">لا توجد عمليات في هذه الفترة.</p>:
-          periodDays.map(day=><button key={day.date} type="button"
+         {activePeriodMonth&&activePeriod==="year"&&<button type="button" className="btn-secondary" onClick={()=>setActivePeriodMonth(null)}>الرجوع إلى الشهور</button>}
+         {periodSummary(selectedDays,activePeriodMonth?"ملخص الشهر":activePeriod==="year"?"ملخص السنة":activePeriod==="week"?"ملخص الأسبوع":activePeriod==="month"?"ملخص الشهر":"ملخص اليوم")}
+         {selectedDays.length===0?<p className="txt-muted">لا توجد عمليات في هذه الفترة.</p>:activePeriod==="year"&&!activePeriodMonth?monthlyGroups.map(group=>{const s=totalsFor(group.days);return <button key={group.month} type="button" className="period-day-card" onClick={()=>setActivePeriodMonth(group.month)}><span className="period-day-head"><span><strong>{monthName(group.month)}</strong><small>{s.cars} سيارة</small></span><strong dir="ltr">{formatCurrency(s.revenue)}</strong></span><span className="period-day-grid"><span>نقد<strong>{formatCurrency(s.cash)}</strong></span><span>شبكة<strong>{formatCurrency(s.card)}</strong></span><span>المصروفات<strong>{formatCurrency(s.spent)}</strong></span><span>مستحقات الفريق<strong>{formatCurrency(s.crew)}</strong></span></span><span>عرض أيام الشهر ‹</span></button>;}):
+          selectedDays.map(day=><button key={day.date} type="button"
            className="period-day-card"
            onClick={()=>{setActivePeriodDay(day.date);setExpandedEntry(null);}}>
            <span className="period-day-head"><span><strong>{arabicDate(day.date)}</strong><small>{day.cars.length} سيارة</small></span><strong className="period-day-revenue" dir="ltr">{formatCurrency(day.cash+day.card)}</strong></span>
@@ -771,7 +791,9 @@ export function AnalysisTab() {
         <div className="space-y-3">
          <button type="button" className="btn-secondary"
           onClick={()=>{setActivePeriodDay(null);setExpandedEntry(null);}}>الرجوع إلى أيام الفترة</button>
-         <h3 className="subsection-title">{arabicDate(activePeriodDay)}</h3>
+         {periodSummary(selectedDays,"ملخص اليوم")}
+         {onOpenDay&&<button type="button" className="btn-primary w-full" onClick={()=>{const date=activePeriodDay;closePeriod();onOpenDay(date);}}>فتح اليومية وإدارة السيارات</button>}
+         <h3 className="subsection-title">السيارات المسجلة</h3>
          {(periodDays.find(d=>d.date===activePeriodDay)?.cars||[]).map(entry=>
           <details key={entry.id} className="rounded-xl border p-3" style={{borderColor:"var(--border)"}}>
            <summary className="cursor-pointer flex justify-between gap-2 font-bold">
@@ -781,6 +803,7 @@ export function AnalysisTab() {
            <p className="txt-muted text-sm mt-2">الوقت: {new Date(entry.occurred_at).toLocaleTimeString("ar-SA-u-nu-latn",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit"})}</p>
            <p className="txt-muted text-sm">{[Number(entry.cash_paid)>0&&"نقد "+formatCurrency(entry.cash_paid),Number(entry.card_paid)>0&&"شبكة "+formatCurrency(entry.card_paid),Number(entry.discount_amount||0)>0&&"خصم "+formatCurrency(Number(entry.discount_amount))].filter(Boolean).join(" · ")}</p>
            <p className="txt-muted text-xs mt-2">المرجع: {entry.id} {entry.notes?" — "+entry.notes:""}</p>
+           {onOpenDay&&<button type="button" className="btn-secondary mt-2" onClick={()=>{const date=activePeriodDay;closePeriod();onOpenDay(date);}}>فتح اليومية لتعديل السيارة</button>}
           </details>)}
           <p className="font-semibold mt-3">المصروفات الأصلية</p>
           {(periodDays.find(d=>d.date===activePeriodDay)?.expenses||[]).map(expense=>

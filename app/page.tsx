@@ -104,7 +104,7 @@ function CarwashApp({identity}:{identity:AppIdentity}){
    <main className="content-section-wrapper">
     {mounted.has("car")&&<div hidden={tab!=="car"}><CarRegistrationScreen manager managerUserId={identity.userId}
      active={tab==="car"} onReady={onRegistrationReady} onOpenDay={day=>navigate("settlement",day)}/></div>}
-    {mounted.has("dashboard")&&<div hidden={tab!=="dashboard"}><AnalysisTab/></div>}
+    {mounted.has("dashboard")&&<div hidden={tab!=="dashboard"}><AnalysisTab onOpenDay={day=>navigate("settlement",day)}/></div>}
     {mounted.has("expenses")&&<div hidden={tab!=="expenses"}><ExpensesHub/></div>}
     {mounted.has("workers")&&<div hidden={tab!=="workers"}><WorkersHub/></div>}
     {mounted.has("settlement")&&<div hidden={tab!=="settlement"}><SettlementHub key={settlementLink} active={tab==="settlement"}/></div>}

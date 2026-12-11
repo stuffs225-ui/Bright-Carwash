@@ -520,11 +520,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     </label>
    </div>}
    {paymentMismatch&&<p id="payment-error" className="txt-danger text-sm" role="alert">{tt("reg.mismatch",{amount:money(price)})}</p>}
-   <div className="rounded-xl p-3 space-y-1" style={{background:"var(--surface-3)",color:"var(--text)"}}>
-    <div className="flex justify-between gap-2 text-sm"><span>{tt("reg.base")}</span><strong>{money(basePrice)}</strong></div>
-    {(totalAddons+manualExtras)>0&&<div className="flex justify-between gap-2 text-sm"><span>{tt("reg.extras")}</span><strong>{money(totalAddons+manualExtras)}</strong></div>}
-    <div className="flex justify-between gap-2 border-t pt-2 mt-2"><span className="font-bold">{tt("reg.total")}</span><strong className="text-xl">{money(Math.max(0,price))}</strong></div>
-   </div>
+   {(totalAddons+manualExtras)>0&&<div className="rounded-xl p-3 flex justify-between gap-2 text-sm" style={{background:"var(--surface-3)"}}><span>{tt("reg.extras")}</span><strong>{money(totalAddons+manualExtras)}</strong></div>}
    </>}
    <details className="border rounded-lg p-3">
     <summary className="cursor-pointer font-semibold">{tt("reg.info")}</summary>
