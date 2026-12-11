@@ -21,6 +21,7 @@ jobs:
       - run: node --test review/financial-integrity/financial-integrity.node-check.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node qa/clean-core-guard.mjs
+      - run: node qa/clean-core-dependency-inventory.mjs
       - run: npm test
       - run: npx --no-install tsc --noEmit
       - name: Add isolated tab interaction fixture (CI only)

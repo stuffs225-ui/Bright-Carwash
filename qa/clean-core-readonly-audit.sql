@@ -12,4 +12,18 @@ select status,count(*) as records from public.accounting_months group by status;
 select s->>'opening' as opening,s->>'earned' as earned,s->>'paid' as paid,s->>'balance' as balance,
 ((s->>'opening')::numeric+(s->>'earned')::numeric-(s->>'paid')::numeric=(s->>'balance')::numeric) as reconciled
 from (select public.carwash_crew_statement() s) x;
+-- Compare only historical days for which original settlement evidence exists.
+with daily as (
+ select business_date,count(*) cars,sum(cash_paid) cash,sum(card_paid) card
+ from public.entries where deleted_at is null group by business_date
+)
+select count(*) as approved_days,count(s.business_date) as settlement_rows,
+ count(*) filter(where s.business_date is null) as missing_settlement,
+ count(*) filter(where s.business_date is not null and
+ (coalesce(d.cars,0)<>s.cars or coalesce(d.cash,0)<>s.recorded_cash or coalesce(d.card,0)<>s.recorded_card)) as mismatches
+from public.carwash_days b left join daily d using(business_date)
+left join public.carwash_day_settlements s using(business_date) where b.status='approved';
+select count(*) as approved_months,count(*) filter(where not exists(
+ select 1 from public.accounting_month_report_versions v where v.month_id=m.id and v.version=m.version)) as missing_snapshot
+from public.accounting_months m where m.status='approved';
 rollback;

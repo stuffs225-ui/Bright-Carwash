@@ -24,5 +24,9 @@ describe("carwash backup completeness",()=>{
   expect(validArchiveCounts(tables,{...counts,entries:1})).toBe(false);
   expect(validArchiveCounts(tables,{...counts,entries:-1})).toBe(false);
   expect(validArchiveCounts(tables,{...counts,entries:1.5})).toBe(false);
+  const {entries:omitted,...missingCount}=counts;
+  expect(validArchiveCounts(tables,missingCount)).toBe(false);
+  expect(validArchiveCounts(tables,{...counts,unexpected:0})).toBe(false);
+  expect(archiveCoverageStatus(tables,{}).complete).toBe(false);
  });
 });

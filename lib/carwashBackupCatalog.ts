@@ -64,6 +64,9 @@ export function validArchiveCounts(
  counts:Record<string,number>|null|undefined
 ):boolean{
  if(!tables||!counts)return false;
+ // A missing row-count entry must not let a populated table bypass validation.
+ const names=Object.keys(tables);
+ if(names.length!==Object.keys(counts).length||names.some(name=>!Object.prototype.hasOwnProperty.call(counts,name)))return false;
  return Object.keys(counts).every(name=>
   Number.isInteger(counts[name])&&counts[name]>=0&&
   Array.isArray(tables[name])&&(tables[name] as unknown[]).length===counts[name]
