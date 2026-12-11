@@ -1,7 +1,7 @@
 // Calendar-month presentation only. The authoritative balance remains the existing payroll RPC.
 export type PayrollStatement={
  closeStatus?:{period:string;status:string;version:number}[];
- closedMonths?:{period:string;version:number;opening:number;earned:number;paid:number;cash:number;bank:number;balance:number;closedAt:string}[];
+ closedMonths?:PayrollCloseSnapshot[];
  corrections?:{id:string;at:string;kind:string;reason:string;void:boolean;period:string;before?:unknown;after?:unknown}[];
  correctionsReady?:boolean;
  startsOn:string; opening:number; earned:number; paid:number; balance:number;
@@ -35,4 +35,15 @@ export function payrollMonths(statement:PayrollStatement,current:string){
   return {key,days,payments,bonuses,opening:amount(opening),wages:amount(wages),bonus:amount(bonus),earned:amount(wages+bonus),cash:amount(cash),bank:amount(bank),paid:amount(cash+bank),balance:amount(carry)};
  });
  return {months:months.reverse(),reconciled:carry===cents(statement.balance)};
+}
+
+export type PayrollCloseSnapshot={period:string;version:number;opening:number;earned:number;paid:number;cash:number;bank:number;balance:number;closedAt:string;days?:{date:string;cars:number;earned:number}[];payments?:{id:string;date:string;cash:number;bank:number}[];bonuses?:{id:string;date:string;amount:number}[]};
+export type PayrollMonth=ReturnType<typeof payrollMonths>["months"][number];
+export function closeSnapshotMatches(snapshot:PayrollCloseSnapshot,month:PayrollMonth){
+ if(!(["opening","earned","paid","cash","bank","balance"] as const).every(k=>cents(snapshot[k])===cents(month[k])))return false;
+ const dayKey=(d:{date:string;cars:number;earned:number})=>[d.date,d.cars,cents(d.earned)].join("|");
+ const payKey=(p:{id:string;date:string;cash:number;bank:number})=>[p.id,p.date,cents(p.cash),cents(p.bank)].join("|");
+ const bonusKey=(b:{id:string;date:string;amount:number})=>[b.id,b.date,cents(b.amount)].join("|");
+ const same=(a:string[],b:string[])=>JSON.stringify(a.sort())===JSON.stringify(b.sort());
+ return !!snapshot.days&&!!snapshot.payments&&!!snapshot.bonuses&&same(snapshot.days.map(dayKey),month.days.map(dayKey))&&same(snapshot.payments.map(payKey),month.payments.map(payKey))&&same(snapshot.bonuses.map(bonusKey),month.bonuses.map(bonusKey));
 }

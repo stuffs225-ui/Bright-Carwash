@@ -14,6 +14,9 @@ begin
  if has_function_privilege('authenticated','public.carwash_close_payroll_month(text,uuid)','execute') or has_function_privilege('anon','public.carwash_close_payroll_month(text,uuid)','execute') then raise exception 'Unauthorized execute';end if;
  update public.accounting_months set version=2 where period=p;
  y:=public.carwash_close_payroll_month(p,m);
+ rejected:=false;
+ begin update public.settings set value='{}'::jsonb where key='payroll_close_v3:'||p||':1';exception when others then rejected:=true;end;
+ if not rejected then raise exception 'Snapshot was editable';end if;
  if y->>'version'<>'2' or (select count(*) from public.settings where key like 'payroll_close_v3:'||p||':%')<>2 then raise exception 'Version history lost';end if;
 end $$;
 -- Logical round-trip using actual schema row types, including the new close snapshots.

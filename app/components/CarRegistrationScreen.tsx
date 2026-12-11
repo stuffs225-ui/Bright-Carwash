@@ -89,6 +89,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  // Keep the same idempotency key if online direct submission has an uncertain outcome.
  const directPending=useRef<WorkerSubmission|null>(null);
  const [view,setView]=useState<"register"|"payroll">("register");
+ const [payrollUnread,setPayrollUnread]=useState(false);
+ const notifyPayroll=useCallback(()=>setPayrollUnread(true),[]);
  const safeToken=manager||/^[a-f0-9]{64}$/.test(token);
  useEffect(()=>{if(!loading&&(draftReady||invalid))onReady?.();},[draftReady,invalid,loading,onReady]);
 
@@ -380,9 +382,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    <button type="button" className={view==="register"?"active":""} aria-current={view==="register"?"page":undefined}
     onClick={()=>setView("register")}>{tt("reg.title")}</button>
    <button type="button" className={view==="payroll"?"active":""} aria-current={view==="payroll"?"page":undefined}
-    onClick={()=>setView("payroll")}>{tt("payroll.title")}</button>
+    onClick={()=>{setView("payroll");setPayrollUnread(false);}}>{tt("payroll.title")}{payrollUnread&&<span className="ms-1 txt-cash" aria-label={locale==="ar"?"عملية جديدة":locale==="en"?"New activity":"Sabon aiki"}> ●</span>}</button>
   </nav>}
-  {!manager&&view==="payroll"&&safeToken&&!invalid&&<CrewPayroll token={token} locale={locale} refreshKey={summaryVersion}/>}
+  {!manager&&safeToken&&!invalid&&!loading&&<div hidden={view!=="payroll"}><CrewPayroll token={token} locale={locale} refreshKey={summaryVersion} onNewActivity={notifyPayroll}/></div>}
   <div hidden={view==="payroll"&&!invalid} className="space-y-4">
   {queued>0&&<section className="card space-y-2" role="status">
     <p className="font-bold">{tt("reg.pending",{n:queued})}</p>

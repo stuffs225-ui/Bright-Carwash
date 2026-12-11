@@ -7,10 +7,10 @@ import {CrewCorrectionDialog,type CrewCorrectionItem} from "./CrewCorrectionDial
 import {workerDate,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
 
 import {WorkerMonthlyPayroll} from "./WorkerMonthlyPayroll";
-import {payrollMonths,riyadhPayrollMonth,type PayrollStatement as Statement} from "@/lib/payrollMonths";
+import {payrollMonths,riyadhPayrollMonth,closeSnapshotMatches,type PayrollStatement as Statement} from "@/lib/payrollMonths";
 
-export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOnly=false}:{
- token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;readOnly?:boolean;
+export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOnly=false,onNewActivity}:{
+ token?:string;locale?:WorkerLocale;manager?:boolean;refreshKey?:number;readOnly?:boolean;onNewActivity?:()=>void;
 }){
  const t=(key:Parameters<typeof workerText>[1])=>workerText(locale,key);
  const [statement,setStatement]=useState<Statement|null>();
@@ -46,13 +46,13 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
    const result=await res.json();
    if(!manager&&result.statement){
     const ids=new Set<string>([...(result.statement.payments||[]).map((p:{id:string})=>"p:"+p.id),...(result.statement.bonuses||[]).filter(isVisibleCrewBonus).map((b:{id:string})=>"b:"+b.id)]);
-    if(seen.current&&[...ids].some(id=>!seen.current!.has(id)))setWorkerNotice(locale==="ar"?"تم تسجيل دفعة أو مكافأة جديدة. راجع كشف الحساب.":locale==="en"?"A new payment or bonus was recorded. Check your statement.":"An rubuta sabon biya ko karin kuɗi. Duba bayanan kuɗi.");
+    if(seen.current&&[...ids].some(id=>!seen.current!.has(id))){onNewActivity?.();setWorkerNotice(locale==="ar"?"تم تسجيل دفعة أو مكافأة جديدة. راجع كشف الحساب.":locale==="en"?"A new payment or bonus was recorded. Check your statement.":"An rubuta sabon biya ko karin kuɗi. Duba bayanan kuɗi.");}
     seen.current=ids;
    }
    setStatement(result.statement);
    setError("");
   }catch{setError(workerText(locale,"payroll.loadError"));}
- },[token,manager,locale]);
+ },[token,manager,locale,onNewActivity]);
  useEffect(()=>{void refresh();},[refresh,refreshKey]);
  useEffect(()=>{
   const update=()=>{if(!document.hidden&&navigator.onLine)void refresh();};
@@ -144,7 +144,7 @@ export function CrewPayroll({token,locale="ar",manager=false,refreshKey=0,readOn
     <div className="rounded-xl border p-3">{bonusLabels.bonus}<strong className="block" dir="ltr">{workerMoney(statement.bonusTotal??0)}</strong></div>
    </div>
    {!readOnly&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">إقفال كشوف أجور الشهور</summary><p className="text-xs txt-muted mt-2">اعتماد كشف شهر مكتمل بعد اعتماد موازنته. تحفظ كل نسخة ولا يصرف أي مبلغ أو يصفر الرصيد.</p>
-   {payrollMonths(statement,riyadhPayrollMonth()).months.filter(m=>m.key<riyadhPayrollMonth()).map(m=>{const state=statement.closeStatus?.find(x=>x.period===m.key),snap=statement.closedMonths?.find(x=>x.period===m.key&&x.version===state?.version);return <div className="border-b py-2" key={m.key}><div className="flex justify-between gap-2"><strong>{m.key}</strong><span>{snap&&state?.status==="approved"?"معتمد":state?.status==="approved"?"جاهز للاعتماد":"بانتظار اعتماد الموازنة"}</span></div><p className="text-sm">المستحق {workerMoney(m.earned)} · المستلم {workerMoney(m.paid)} · المتبقي {workerMoney(m.balance)}</p>{!snap&&state?.status==="approved"&&<button className="btn-primary mt-2" disabled={closeBusy} onClick={()=>void closeMonth(m.key)}>اعتماد كشف الشهر</button>}{statement.closedMonths?.filter(x=>x.period===m.key).sort((a,b)=>b.version-a.version).map(x=><details key={x.version} className="mt-2"><summary>النسخة {x.version} — {workerMoney(x.balance)}</summary><p className="text-sm">المستحق {workerMoney(x.earned)} · نقد {workerMoney(x.cash)} · تحويل {workerMoney(x.bank)}</p></details>)}</div>})}</details>}
+   {payrollMonths(statement,riyadhPayrollMonth()).months.filter(m=>m.key<riyadhPayrollMonth()).map(m=>{const state=statement.closeStatus?.find(x=>x.period===m.key),snap=statement.closedMonths?.find(x=>x.period===m.key&&x.version===state?.version);return <div className="border-b py-2" key={m.key}><div className="flex justify-between gap-2"><strong>{m.key}</strong><span>{snap&&state?.status==="approved"?closeSnapshotMatches(snap,m)?"معتمد":"تغير الكشف؛ أعد اعتماد الموازنة":state?.status==="approved"?"جاهز للاعتماد":"بانتظار اعتماد الموازنة"}</span></div><p className="text-sm">المستحق {workerMoney(m.earned)} · المستلم {workerMoney(m.paid)} · المتبقي {workerMoney(m.balance)}</p>{!snap&&state?.status==="approved"&&<button className="btn-primary mt-2" disabled={closeBusy} onClick={()=>void closeMonth(m.key)}>اعتماد كشف الشهر</button>}{statement.closedMonths?.filter(x=>x.period===m.key).sort((a,b)=>b.version-a.version).map(x=><details key={x.version} className="mt-2"><summary>النسخة {x.version} — {workerMoney(x.balance)}</summary><p className="text-sm">المستحق {workerMoney(x.earned)} · نقد {workerMoney(x.cash)} · تحويل {workerMoney(x.bank)}</p></details>)}</div>})}</details>}
    {!readOnly&&statement.correctionsReady!==undefined&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">سجل التصحيحات المالية — لا يضاف إلى الإجماليات</summary>{!statement.correctionsReady?<p className="txt-muted">تعذر قراءة سجل التصحيحات.</p>:!statement.corrections?.length?<p className="txt-muted">لا توجد تصحيحات.</p>:statement.corrections.map(x=><details key={x.id} className="border-b py-2"><summary>{x.kind==="bonus"?"مكافأة":"صرف"} — {x.void?"إلغاء":"تعديل"} · {x.period}</summary><p className="text-sm">{x.reason} · {new Date(x.at).toLocaleString("ar-SA",{timeZone:"Asia/Riyadh"})}</p><div className="grid grid-cols-2 gap-2 text-sm">{[["قبل التصحيح",x.before],["بعد التصحيح",x.after]].map(([label,row])=>{const r=row&&typeof row==="object"?row as Record<string,unknown>:{};const val=x.kind==="bonus"?Number(r.amount??0):Number(r.cash_paid??0)+Number(r.bank_paid??0);return <div className="modern-mini-stat" key={String(label)}><span>{String(label)}</span><strong>{r.deleted_at?"ملغاة":Number.isFinite(val)?workerMoney(val):"غير متاح"}</strong></div>;})}</div></details>)}</details>}
    {manager&&!readOnly&&statement.balance>0&&<button type="button" className="btn-primary w-full" onClick={()=>setShowPay(true)}>صرف مستحقات الفريق</button>}
    {manager&&!readOnly&&showPay&&<Modal title="صرف مستحقات الفريق" onClose={()=>{if(!busy)setShowPay(false);}}><form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>

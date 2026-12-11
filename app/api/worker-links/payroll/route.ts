@@ -1,6 +1,7 @@
 import {NextResponse} from "next/server";
 import {resolveCarwashActor} from "@/lib/carwashActiveActor";
 import {NO_STORE} from "@/lib/carwashCapability";
+import {HIDDEN_CREW_BONUS_ID} from "@/lib/crewBonusVisibility";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -41,7 +42,7 @@ export async function POST(request:Request){
     for(const row of result.data||[])notes.set(row.id,row.note);
    }
    const audit=await actor.admin.from("audit_events").select("id,occurred_at,before_row,after_row").eq("table_name","crew_financial_correction").order("id",{ascending:false}).limit(100);
-   const corrections=(audit.data||[]).filter(x=>x.after_row?.params?.id!=="848b723d-6041-43a5-b56c-c079c8710098").map(x=>({id:String(x.id),at:x.occurred_at,kind:x.after_row?.params?.kind,reason:x.after_row?.params?.reason,void:x.after_row?.params?.void,period:x.after_row?.receipt?.period,before:x.before_row?.row,after:x.after_row?.row}));
+   const corrections=(audit.data||[]).filter(x=>x.after_row?.params?.id!==HIDDEN_CREW_BONUS_ID).map(x=>({id:String(x.id),at:x.occurred_at,kind:x.after_row?.params?.kind,reason:x.after_row?.params?.reason,void:x.after_row?.params?.void,period:x.after_row?.receipt?.period,before:x.before_row?.row,after:x.after_row?.row}));
    return reply(200,{statement:{...data,corrections,correctionsReady:!audit.error,payments:data.payments.map((p:{id:string})=>({...p,note:notes.get(p.id)??""}))}});
   }
   return reply(200,{statement:data});
