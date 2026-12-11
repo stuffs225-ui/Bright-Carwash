@@ -12,6 +12,7 @@ import {BulkCarRegistration,bulkRegistrationLabel} from "./BulkCarRegistration";
 import {ReadyCarsPanel} from "./ReadyCarsPanel";
 import {VehicleIllustration} from "./VehicleIllustration";
 import {NavIcon} from "./NavIcon";
+import {PaymentIcon} from "./PaymentIcon";
 import {workerText,workerCarName,workerServiceName,workerAddonName,workerMessage,workerMoney,readWorkerLocale,persistWorkerLocale,workerDirection,type WorkerLocale,type WorkerKey} from "@/lib/workerI18n";
 
 type Preset={id:string;car_type:string;service_type:string;amount:number;sort_order?:number};
@@ -495,16 +496,20 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    {(preset||manualMode)&&<>
    <div className="space-y-2">
     <p className="form-label">{tt("reg.payment")}</p>
-    <div className="grid grid-cols-3 gap-2">
+    <div className="payment-choice-grid" data-testid="payment-method-choices" role="group" aria-label={tt("reg.payment")}>
      {(["cash","card","mixed"] as const).map(x=>
-      <button type="button" key={x} className={method===x?"btn-primary":"btn-secondary"}
+      <button type="button" key={x} className="payment-choice" data-method={x} aria-pressed={method===x}
        onClick={()=>{
         setMethod(x);
         try{localStorage.setItem("carwash_last_payment_v1",x);}catch{}
-       }}>{x==="cash"?tt("reg.cash"):x==="card"?tt("reg.pos"):tt("reg.mixed")}</button>)}
+       }}>
+       <PaymentIcon method={x}/>
+       <span>{x==="cash"?tt("reg.cash"):x==="card"?tt("reg.pos"):tt("reg.mixed")}</span>
+       <svg className="payment-selected-mark" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-7"/></svg>
+      </button>)}
     </div>
    </div>
-   {method==="mixed"&&<div className="grid grid-cols-2 gap-3">
+   {method==="mixed"&&<div className="grid grid-cols-2 gap-3 mixed-payment-fields">
     <label className="form-label">{tt("reg.cashAmount")}
      <input aria-invalid={paymentMismatch} aria-describedby={paymentMismatch?"payment-error":undefined} style={paymentMismatch?{borderColor:"#d92d20",borderWidth:2}:undefined} type="number" inputMode="decimal" min="0" step=".01" value={cash}
       onChange={e=>setCash(e.target.value)}/>

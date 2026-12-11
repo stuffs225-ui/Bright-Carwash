@@ -10,8 +10,8 @@
    لا يُعرَّف أي لون داخل الطبقة 2 أو 3 وحدها.
    ============================================================ */
 :root {
-  --primary: #2563eb;
-  --primary-strong: #1d4ed8;
+  --primary: #46658e;
+  --primary-strong: #354f73;
   --on-primary: #ffffff;
 
   --bg: #f3f4f6;
@@ -25,9 +25,9 @@
   --text-2: #334155;
   --muted: #64748b;
 
-  --header-from: #1d4ed8;
-  --header-mid: #2563eb;
-  --header-to: #0ea5e9;
+  --header-from: #344b69;
+  --header-mid: #476887;
+  --header-to: #587b87;
   --header-text: #ffffff;
 
   --success: #059669;
@@ -38,10 +38,10 @@
   --cash: #047857;
   --card: #7e22ce;
   --expense: #b91c1c;
-  --net: #1d4ed8;
+  --net: #405e84;
 
   /* أزواج نغمات بطاقات المؤشرات */
-  --tone-blue-bg: #eff6ff;      --tone-blue-fg: #1d4ed8;
+  --tone-blue-bg: #edf2f7;      --tone-blue-fg: #405e84;
   --tone-green-bg: #ecfdf5;     --tone-green-fg: #047857;
   --tone-purple-bg: #faf5ff;    --tone-purple-fg: #7e22ce;
   --tone-slate-bg: #f8fafc;     --tone-slate-fg: #334155;
@@ -63,9 +63,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --primary: #60a5fa;
-    --primary-strong: #3b82f6;
-    --on-primary: #06122a;
+    --primary: #9bb5d0;
+    --primary-strong: #bad0e5;
+    --on-primary: #142439;
 
     --bg: #0b1220;
     --surface: #151f32;
@@ -78,9 +78,9 @@
     --text-2: #c3cfe0;
     --muted: #93a3ba;
 
-    --header-from: #16305c;
-    --header-mid: #1d4ed8;
-    --header-to: #0e6d94;
+    --header-from: #233850;
+    --header-mid: #344c67;
+    --header-to: #385d68;
     --header-text: #f0f6ff;
 
     --success: #34d399;
@@ -90,9 +90,9 @@
     --cash: #4ade80;
     --card: #c084fc;
     --expense: #f87171;
-    --net: #7dabff;
+    --net: #a8bfd9;
 
-    --tone-blue-bg: #17233c;     --tone-blue-fg: #93c5fd;
+    --tone-blue-bg: #233349;     --tone-blue-fg: #b3cbe3;
     --tone-green-bg: #12291f;    --tone-green-fg: #6ee7b7;
     --tone-purple-bg: #241734;   --tone-purple-fg: #d8b4fe;
     --tone-slate-bg: #1b273d;    --tone-slate-fg: #cbd5e1;
@@ -109,9 +109,9 @@
 }
 
 :root[data-theme="dark"] {
-  --primary: #60a5fa;
-  --primary-strong: #3b82f6;
-  --on-primary: #06122a;
+  --primary: #9bb5d0;
+  --primary-strong: #bad0e5;
+  --on-primary: #142439;
 
   --bg: #0b1220;
   --surface: #151f32;
@@ -124,9 +124,9 @@
   --text-2: #c3cfe0;
   --muted: #93a3ba;
 
-  --header-from: #16305c;
-  --header-mid: #1d4ed8;
-  --header-to: #0e6d94;
+  --header-from: #233850;
+  --header-mid: #344c67;
+  --header-to: #385d68;
   --header-text: #f0f6ff;
 
   --success: #34d399;
@@ -136,9 +136,9 @@
   --cash: #4ade80;
   --card: #c084fc;
   --expense: #f87171;
-  --net: #7dabff;
+  --net: #a8bfd9;
 
-  --tone-blue-bg: #17233c;     --tone-blue-fg: #93c5fd;
+  --tone-blue-bg: #233349;     --tone-blue-fg: #b3cbe3;
   --tone-green-bg: #12291f;    --tone-green-fg: #6ee7b7;
   --tone-purple-bg: #241734;   --tone-purple-fg: #d8b4fe;
   --tone-slate-bg: #1b273d;    --tone-slate-fg: #cbd5e1;
@@ -210,7 +210,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 18px 18px 0 0;
   padding: 22px 18px;
   text-align: center;
-  box-shadow: 0 14px 30px rgba(37, 99, 235, .18);
+  box-shadow: 0 8px 20px rgba(39, 59, 85, .12);
 }
 
 .tabs-bar {
@@ -365,7 +365,7 @@ button:focus-visible, a:focus-visible {
 .btn-danger { background: var(--danger); color: #fff; }
 .btn-add-car { background: var(--success); color: #06231a; min-height: var(--tap-h); font-size: 1.08rem; }
 .btn-add-car:hover { transform: translateY(-1px); filter: brightness(1.05); }
-.btn-add-expense { background: #4f46e5; color: #fff; min-height: var(--tap-h); font-size: 1.08rem; }
+.btn-add-expense { background: #596681; color: #fff; min-height: var(--tap-h); font-size: 1.08rem; }
 .btn-add-expense:hover { transform: translateY(-1px); filter: brightness(1.08); }
 
 button:disabled { opacity: .6; cursor: not-allowed; transform: none !important; }
@@ -774,8 +774,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 .btn-danger:hover{background:#991b1b}
 :root:not([data-theme="light"]) .btn-add-car{color:#032516}
 :root[data-theme="light"] .btn-add-car{color:#fff}
-:root:not([data-theme="light"]) .btn-primary{background:#2563eb;color:#fff}
-:root:not([data-theme="light"]) .btn-primary:hover{background:#1d4ed8}
+/* Primary controls use the contrast-safe theme tokens in every theme. */
 
 /* Carwash V2 – iPhone / Android final layout audit */
 :root:not(.touch-mode){--control-h:46px;--tap-h:48px}
@@ -933,3 +932,45 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
 .vehicle-type-art{width:min(100%,88px);height:46px;display:block;flex:none}
 .inline-heading-icon{display:inline-flex;align-items:center;gap:6px}
 .inline-heading-icon svg{width:21px;height:21px;color:var(--primary)}
+
+/* Calm visual system. All motion is presentational; no delay to submit or navigation. */
+.carwash-main-tabs button.active,.carwash-inner-tabs.crew-section-tabs button.active{
+ background:var(--tone-blue-bg);color:var(--tone-blue-fg);border-color:var(--primary);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 25%,transparent);
+}
+.carwash-main-tabs button.active{--nav-knob:var(--tone-blue-bg)}
+.carwash-main-tabs button,.carwash-inner-tabs button,.vehicle-type-choice,.carwash-quick-choices button,.payment-choice,.btn-primary,.btn-secondary{
+ transition:background-color 160ms ease,color 160ms ease,border-color 160ms ease,box-shadow 180ms ease,transform 150ms cubic-bezier(.2,.75,.25,1);
+}
+.btn-primary:not(:disabled):active,.btn-secondary:not(:disabled):active,.payment-choice:not(:disabled):active,
+.reorderable-tabs:not(.reordering) button:not(:disabled):active{transform:scale(.975)}
+.reorderable-tabs.reordering button.reorder-dragging{transition:none;will-change:transform}
+.payment-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.payment-choice{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+ min-width:0;min-height:72px;padding:9px 5px;border:1px solid var(--border);border-radius:13px;
+ background:var(--surface-2);color:var(--text-2);font-size:.83rem;font-weight:650;line-height:1.35;
+ cursor:pointer;text-align:center;
+}
+.payment-choice[data-method="cash"]{--pay-ink:var(--cash);--pay-bg:var(--tone-green-bg)}
+.payment-choice[data-method="card"]{--pay-ink:var(--card);--pay-bg:var(--tone-purple-bg)}
+.payment-choice[data-method="mixed"]{--pay-ink:var(--tone-blue-fg);--pay-bg:var(--tone-blue-bg)}
+.payment-choice>svg{width:31px;height:28px;color:var(--pay-ink);flex:none}
+.payment-choice[aria-pressed="true"]{background:var(--pay-bg);color:var(--pay-ink);border-color:var(--pay-ink);box-shadow:inset 0 0 0 1px var(--pay-ink)}
+.payment-choice:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.payment-choice .payment-selected-mark{position:absolute;inset-inline-end:7px;top:7px;width:13px;height:13px;color:var(--pay-ink);opacity:0;transform:scale(.75);transition:opacity 140ms ease,transform 140ms ease}
+.payment-choice[aria-pressed="true"] .payment-selected-mark{opacity:1;transform:scale(1)}
+@keyframes carwash-panel-enter{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes carwash-modal-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes carwash-overlay-enter{from{background-color:transparent}to{background-color:var(--overlay)}}
+@media(prefers-reduced-motion:no-preference){
+ .content-section-wrapper>div:not([hidden]),.carwash-inner-panel:not([hidden]){animation:carwash-panel-enter 170ms cubic-bezier(.2,.75,.25,1)}
+ .modal.show{animation:carwash-overlay-enter 160ms ease-out}
+ .modal.show>.modal-content{animation:carwash-modal-enter 190ms cubic-bezier(.2,.75,.25,1)}
+ .mixed-payment-fields{animation:carwash-panel-enter 170ms ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+ .content-section-wrapper>div,.carwash-inner-panel,.modal.show,.modal-content,.mixed-payment-fields{animation:none!important}
+ .payment-choice,.payment-selected-mark,.reorderable-tabs button{transition:none!important}
+}
+@media(pointer:coarse){.payment-choice{min-height:78px}}

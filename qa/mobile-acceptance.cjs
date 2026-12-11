@@ -72,7 +72,19 @@ const assert=require('node:assert/strict');
  assert.equal(await page.getByPlaceholder('ملاحظات عن السيارة').inputValue(),'مسودة اختبار تحديث الصفحة');
  assert.equal(await page.getByPlaceholder('05XXXXXXXX').inputValue(),'0500000000');
  checks.push('Encrypted unsaved draft survives reload');
- await page.getByRole('button',{name:'مختلط',exact:true}).click();
+ const paymentChoices=page.getByTestId('payment-method-choices');
+ assert.equal(await paymentChoices.getByRole('button').count(),3);
+ for(const key of ['cash','card','mixed']){
+  const option=paymentChoices.locator('[data-method="'+key+'"]');
+  assert.equal(await option.locator('svg[aria-hidden="true"]').count(),2);
+  assert.ok((await option.boundingBox()).height>=44,'Payment choices must remain touch-friendly');
+ }
+ await paymentChoices.getByRole('button',{name:'شبكة',exact:true}).click();
+ assert.equal(await paymentChoices.locator('[data-method="card"]').getAttribute('aria-pressed'),'true');
+ await paymentChoices.getByRole('button',{name:'مختلط',exact:true}).click();
+ assert.equal(await paymentChoices.locator('[data-method="mixed"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await paymentChoices.locator('[aria-pressed="true"]').count(),1);
+ checks.push('Payment artwork, labels, touch targets and selected state');
  await page.getByLabel('المبلغ كاش',{exact:true}).fill('10');
  await page.getByLabel('المبلغ شبكة',{exact:true}).fill('10');
  assert.equal(await page.locator('input[aria-invalid="true"]').count(),2);
