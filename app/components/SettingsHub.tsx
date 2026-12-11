@@ -15,7 +15,9 @@ const ReconciliationTab=dynamic(()=>import("./ReconciliationTab").then(m=>m.Reco
 const UsersTab=dynamic(()=>import("./UsersTab").then(m=>m.UsersTab),{ssr:false,loading:LoadingSection});
 const ImportSheetSection=dynamic(()=>import("./ImportSheetSection").then(m=>m.ImportSheetSection),{ssr:false,loading:LoadingSection});
 
-type Section="home"|"workers"|"services"|"operations"|"inventory"|"alerts"|"links"|"device"|"audit"|"backup";
+import {SystemStatusCenter} from "./SystemStatusCenter";
+
+type Section="status"|"home"|"workers"|"services"|"operations"|"inventory"|"alerts"|"links"|"device"|"audit"|"backup";
 const groups=[
  {title:"التشغيل",items:[
   {key:"services",title:"الخدمات والأسعار",description:"أسعار الغسيل والخدمات السريعة والإضافات",icon:CarFront},
@@ -30,6 +32,7 @@ const groups=[
  ]},
  {title:"البيانات والنسخ",items:[
   {key:"audit",title:"مراجعة البيانات",description:"الفروقات واستيراد السجلات للمراجعة",icon:ClipboardCheck},
+  {key:"status",title:"حالة النظام",description:"الاتصال والمزامنة وصحة النسخ الاحتياطية",icon:Smartphone},
   {key:"backup",title:"النسخ الاحتياطية",description:"آخر نسخة مشفرة وفحص سلامتها",icon:DatabaseBackup}
  ]}
 ] as const;
@@ -116,6 +119,7 @@ export function SettingsHub({identity}:{identity:AppIdentity}){
   {section==="links"&&<UsersTab/>}
   {section==="device"&&<AccountSettings identity={identity}/>}
   {section==="audit"&&<div className="space-y-4"><ReconciliationTab/><ImportSheetSection/></div>}
+  {section==="status"&&<SystemStatusCenter/>}
   {section==="backup"&&<SettingsTab section="backup"/>}
  </div>;
 }

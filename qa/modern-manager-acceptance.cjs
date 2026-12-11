@@ -44,7 +44,7 @@ const assert=require("node:assert/strict");
  await page.getByTestId("registration-action-dock").waitFor();
  await page.getByTestId("quick-vehicle-services").getByRole("button").first().click();
  assert.equal(await page.getByTestId("payment-method-choices").getByRole("button").count(),3);
- await go("dashboard",page.getByRole("button",{name:/إيرادات اليوم/}));await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
+ await go("dashboard",page.getByRole("button",{name:/إيرادات اليوم/}));await page.getByTestId("executive-analytics").waitFor();await page.getByText("مقارنة الفترات",{exact:true}).waitFor();await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
  assert.equal(await page.getByRole("checkbox").count(),4);
  await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
  await page.getByRole("button",{name:/إيرادات اليوم/}).click();await page.getByRole("dialog").waitFor();await page.getByRole("button",{name:"إغلاق",exact:true}).click();

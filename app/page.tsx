@@ -56,6 +56,8 @@ function CarwashApp({identity}:{identity:AppIdentity}){
  },[enter]);
  useEffect(()=>{
   if(!restored||(tab==="car"&&!registrationReady))return;
+  const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+  if(connection?.saveData||["slow-2g","2g"].includes(connection?.effectiveType||""))return;
   const next=preloadOrder.find(page=>!mounted.has(page));
   if(!next)return;
   let timer:number|undefined;

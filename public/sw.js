@@ -4,7 +4,7 @@
  * are NEVER cached. Main / navigation is network-first, offline fallback ONLY.
  */
 const ASSETS_CACHE="carwash-static-v6";
-const OFFLINE_CACHE="carwash-offline-shell-v7";
+const OFFLINE_CACHE="carwash-offline-shell-v8";
 const FALLBACK="/offline.html";
 
 // Never treat an HTML error/login response as an executable chunk. Keep the

@@ -5,8 +5,15 @@ const c=(v:number)=>Math.round(Number(v)*100);
 const money=(v:number)=>v/100;
 export const shiftDay=(day:string,n:number)=>{const d=new Date(day+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 export const monthLast=(month:string)=>{const d=new Date(month+"-01T12:00:00Z");d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return d.toISOString().slice(0,10);};
-export const entryDay=(e:Entry)=>e.business_date||riyadhDayKey(e.occurred_at);
-const expenseDay=(e:Expense)=>e.crew_business_date||riyadhDayKey(e.occurred_at);
+// Reuse the exact original recorded-income date basis. The calendar day rule
+// remains authoritative for wages; the live database currently reconciles both.
+const dayFormatter=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"});
+const recordedDay=(s:string)=>{const parts=dayFormatter.formatToParts(new Date(s));return parts.find(p=>p.type==="year")!.value+"-"+parts.find(p=>p.type==="month")!.value+"-"+parts.find(p=>p.type==="day")!.value;};
+const dayCache=new WeakMap<object,string>();
+function cachedDay(row:{occurred_at:string}){let day=dayCache.get(row);if(!day){day=recordedDay(row.occurred_at);dayCache.set(row,day);}return day;}
+export const entryDay=(e:Entry)=>cachedDay(e);
+const expenseDay=(e:Expense)=>cachedDay(e);
+const hourFormatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 export type Totals={cars:number;revenue:number;cash:number;card:number;expenses:number;net:number;avg:number;costPerCar:number|null};
 export function summarize(entries:Entry[],expenses:Expense[],start:string,end:string):Totals{
  const rows=entries.filter(e=>entryDay(e)>=start&&entryDay(e)<=end),costs=expenses.filter(e=>expenseDay(e)>=start&&expenseDay(e)<=end);
@@ -28,15 +35,18 @@ export function hourlyActivity(entries:Entry[],start:string,end:string){
  const cells=Array.from({length:7},()=>Array<number>(24).fill(0));
  for(const e of entries){const day=entryDay(e);if(day<start||day>end)continue;
  // Backdated late additions use 23:59; arrival hour is unknown, omit.
- const d=new Date(e.occurred_at);const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
+ const d=new Date(e.occurred_at);const parts=hourFormatter.formatToParts(d);
  const hour=Number(parts.find(p=>p.type==="hour")?.value),minute=Number(parts.find(p=>p.type==="minute")?.value);
  if(hour===23&&minute===59)continue;
  const weekday=new Date(day+"T12:00:00Z").getUTCDay();if(Number.isInteger(hour)&&hour>=0&&hour<24)cells[weekday][hour]++;
  }return cells;
 }
 export function periodRanks(entries:Entry[],expenses:Expense[],today:string,kind:"day"|"month"){
- const keys=new Set(entries.map(e=>entryDay(e)).concat(expenses.map(expenseDay)).filter(d=>d<today).map(d=>kind==="month"?d.slice(0,7):d));
- return [...keys].filter(k=>kind==="day"||k<today.slice(0,7)).map(key=>({key,...summarize(entries,expenses,kind==="month"?key+"-01":key,kind==="month"?monthLast(key):key)})).sort((a,b)=>b.revenue-a.revenue||a.key.localeCompare(b.key));
+ const rows=new Map<string,Totals>();
+ const get=(day:string)=>{const key=kind==="month"?day.slice(0,7):day;if(day>=today||(kind==="month"&&key>=today.slice(0,7)))return null;let row=rows.get(key);if(!row){row={cars:0,revenue:0,cash:0,card:0,expenses:0,net:0,avg:0,costPerCar:null};rows.set(key,row);}return row;};
+ for(const e of entries){const r=get(entryDay(e));if(r){r.cars++;r.revenue+=c(e.gross);r.cash+=c(e.cash_paid);r.card+=c(e.card_paid);}}
+ for(const e of expenses){const r=get(expenseDay(e));if(r)r.expenses+=c(e.amount);}
+ return [...rows].map(([key,r])=>({key,...r,revenue:money(r.revenue),cash:money(r.cash),card:money(r.card),expenses:money(r.expenses),net:money(r.revenue-r.expenses),avg:r.cars?money(r.revenue)/r.cars:0,costPerCar:r.cars?money(r.expenses)/r.cars:null})).sort((a,b)=>b.revenue-a.revenue||a.key.localeCompare(b.key));
 }
 export function expenseGroups(expenses:Expense[],month:string){
  const map=new Map<string,number>();

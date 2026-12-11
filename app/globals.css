@@ -1055,3 +1055,12 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
 .modern-correction-progress p{grid-column:1/-1;font-size:.75rem;text-align:center;margin-top:4px;color:var(--text-2)}
 
 .modern-drag-handle{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;min-width:40px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.modern-drag-handle:active{cursor:grabbing;background:var(--surface-3)}
+
+/* V3 shared mobile reports: keep long money and Arabic labels inside the cards. */
+.v3-executive,.modern-mini-stat{min-width:0;overflow-wrap:anywhere}
+.v3-executive select,.v3-executive input{width:100%;min-width:0}
+.v3-executive details>summary{min-height:36px;display:list-item}
+.v3-executive .modern-mini-stat strong{font-variant-numeric:tabular-nums}
+@media(max-width:640px){.v3-executive input,.v3-executive select{font-size:16px}.v3-executive .btn-secondary,.v3-executive .btn-primary{min-height:44px}.modern-action-dock{bottom:env(safe-area-inset-bottom,0px)}.app-shell{min-width:0}.modal-content{max-width:100%;overscroll-behavior-y:contain}}
+@media(prefers-reduced-motion:no-preference){.v3-executive details[open]>div{animation:carwash-panel-enter 160ms ease-out}}
+@media(prefers-reduced-motion:reduce){.v3-executive *{animation:none!important;transition:none!important}}

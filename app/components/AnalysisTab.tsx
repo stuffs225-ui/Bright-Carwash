@@ -84,7 +84,9 @@ function bucketByGranularity(daily: DailyRow[], granularity: Granularity): Daily
 }
 
 export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
-  const now = new Date();
+  const [todayKey,setTodayKey]=useState(()=>riyadhDayKey(new Date()));
+  const now = new Date(todayKey+"T12:00:00+03:00");
+  useEffect(()=>{const update=()=>setTodayKey(riyadhDayKey(new Date()));const id=window.setInterval(update,15000);document.addEventListener("visibilitychange",update);return()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",update);};},[]);
   const [startDate, setStartDate] = useState(riyadhDayKey(now).slice(0,7)+"-01");
   const [endDate, setEndDate] = useState(toInputDate(now));
   const [carTypeFilter, setCarTypeFilter] = useState("");
@@ -165,8 +167,9 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
             readChanges<Entry>("entries",ENTRY_COLUMNS,previous?.entriesAt||0),
             readChanges<Expense>("expenses",EXPENSE_COLUMNS,previous?.expensesAt||0)
           ]);
-          const entries=previous?mergeHistory(previous.entries,entryChanges):entryChanges;
-          const expenses=previous?mergeHistory(previous.expenses,expenseChanges):expenseChanges;
+          const sameChanges=<T extends {id:string}>(old:HistoryRow<T>[],changes:HistoryRow<T>[])=>{const map=new Map(old.map(x=>[x.id,x]));return changes.every(x=>x.deleted_at?!map.has(x.id):map.get(x.id)?.updated_at===x.updated_at);};
+          const entries=previous&&sameChanges(previous.entries,entryChanges)?previous.entries:previous?mergeHistory(previous.entries,entryChanges):entryChanges;
+          const expenses=previous&&sameChanges(previous.expenses,expenseChanges)?previous.expenses:previous?mergeHistory(previous.expenses,expenseChanges):expenseChanges;
           history.current={entries,expenses,entriesAt:latestUpdate(entryChanges,previous?.entriesAt),
             expensesAt:latestUpdate(expenseChanges,previous?.expensesAt)};
           setAllEntries(entries);setAllExpenses(expenses);setUpdatedAt(new Date().toISOString());
@@ -309,7 +312,7 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
       year: sumSince(yearStart),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allEntries, allExpenses]);
+  }, [allEntries, allExpenses,todayKey]);
 
   const trendToday=riyadhDayKey(now);
   const trends=useMemo(()=>{
