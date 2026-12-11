@@ -15,7 +15,7 @@ begin
  update public.accounting_months set version=2 where period=p;
  y:=public.carwash_close_payroll_month(p,m);
  if y->>'version'<>'2' or (select count(*) from public.settings where key like 'payroll_close_v3:'||p||':%')<>2 then raise exception 'Version history lost';end if;
-end $;
+end $$;
 -- Logical round-trip using actual schema row types, including the new close snapshots.
 create temporary table qa_v3_snapshot_archive on commit drop as
 select jsonb_build_object('settings',coalesce((select jsonb_agg(to_jsonb(s) order by key) from public.settings s where key like 'payroll_close_v3:%'),'[]'::jsonb),
@@ -24,9 +24,9 @@ create temporary table qa_v3_restored_settings (like public.settings including d
 create temporary table qa_v3_restored_months (like public.accounting_months including defaults including constraints) on commit drop;
 insert into qa_v3_restored_settings select * from jsonb_populate_recordset(null::public.settings,(select payload->'settings' from qa_v3_snapshot_archive));
 insert into qa_v3_restored_months select * from jsonb_populate_recordset(null::public.accounting_months,(select payload->'months' from qa_v3_snapshot_archive));
-do $ begin
+do $$ begin
  if (select jsonb_agg(to_jsonb(s) order by key) from qa_v3_restored_settings s) is distinct from (select payload->'settings' from qa_v3_snapshot_archive) or
     (select jsonb_agg(to_jsonb(m) order by id) from qa_v3_restored_months m) is distinct from (select payload->'months' from qa_v3_snapshot_archive) then raise exception 'V3 synthetic restore mismatch'; end if;
-end $;
+end $$;
 rollback;
 select 'V3 payroll close snapshots and isolated logical restore passed' as result;

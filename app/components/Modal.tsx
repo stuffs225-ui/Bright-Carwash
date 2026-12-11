@@ -21,8 +21,8 @@ export function Modal({
    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
    const overflow=document.body.style.overflow;
    document.body.style.overflow="hidden";
-   dialogRef.current?.focus();
-   return()=>{document.body.style.overflow=overflow;previous?.focus();};
+   dialogRef.current?.focus({preventScroll:true});
+   return()=>{document.body.style.overflow=overflow;previous?.focus({preventScroll:true});};
   },[mounted]);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

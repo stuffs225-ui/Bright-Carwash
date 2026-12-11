@@ -161,7 +161,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: auto; } /* Explicit smooth scrolling is reserved for deliberate navigation. */
 
 body {
   margin: 0;
