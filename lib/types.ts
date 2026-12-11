@@ -6,6 +6,7 @@ export type Entry = {
   card_paid: number;
   gross: number;
   payment_method: string;
+  collection_source?: "direct" | "oil_invoice";
   notes: string | null;
   occurred_at: string;
   worker_name: string | null;

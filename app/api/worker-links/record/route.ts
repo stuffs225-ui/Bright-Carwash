@@ -52,6 +52,8 @@ export async function POST(request:Request){
   const now=new Date();
   const recordedAt=replayTimestamp(body?.recordedAt,now)??(typeof body?.recordedAt==="string"&&Date.parse(body.recordedAt)>now.getTime()&&submissionInServerRiyadhDay(body.recordedAt,now)?now.toISOString():null);
   const dated=body?.recordedAt!==undefined&&body?.recordedAt!==null;
+  const oil=body?.collectionSource==="oil_invoice";
+  if(body?.collectionSource!==undefined&&!["direct","oil_invoice"].includes(body.collectionSource))return reply(400,"مصدر التحصيل غير صالح");
   const historical=body?.historicalDay!==undefined;
   if(historical&&viaWorker)return reply(403,"إضافة يوم سابق للمدير فقط");
   const historicalAt=historical?historicalOpenDayTimestamp(body.historicalDay,new Date()):null;
@@ -69,6 +71,7 @@ export async function POST(request:Request){
   const notes=typeof body.notes==="string"?body.notes.trim():"";
   if(notes.length>500)return reply(400,"الملاحظات طويلة جدًا");
   const addons=Array.isArray(body.addons)?body.addons:null;
+  if(oil&&(isManual||cash!==20||card!==0||discount!==0||!addons||addons.length!==0))return reply(400,"فاتورة الزيت: 20 ريال نقدًا دون إضافات");
   if(!addons||addons.length>8||
     addons.some((id:unknown)=>typeof id!=="string"||!uuid.test(id))||
     new Set(addons).size!==addons.length)return reply(400,"الخدمات الإضافية غير صالحة");
@@ -121,7 +124,7 @@ export async function POST(request:Request){
     return reply(409,"تغيّرت أسعار الإضافات؛ حدّث القائمة");
    const officialExtras=(extraResult.data||[]).reduce((n,a)=>n+Number(a.price),0);
    const manualExtras=(manual?.addons||[]).reduce((n,a)=>n+a.price,0);
-   const base=manual?manual.price:Number(preset?.amount||0);
+   const base=oil?20:manual?manual.price:Number(preset?.amount||0);
    if(round(cash+card+discount)!==round(base+officialExtras+manualExtras))
     return reply(409,"المدفوعات لا تطابق الأسعار الفعلية؛ راجع تفاصيل الفاتورة");
    const jwt=(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
@@ -137,7 +140,7 @@ export async function POST(request:Request){
     addon_ids:addons,customer_phone:phone,
     whatsapp_consent:whatsappConsent,sms_consent:false,
     notes:notes||null,occurred_at:historicalAt??recordedAt??new Date().toISOString(),
-    created_by:access.user.id,client_mutation_id:body.mutationId,
+    created_by:access.user.id,client_mutation_id:body.mutationId,collection_source:oil?"oil_invoice":"direct",
     one_time_service_name:manual?manual.service:null,
     one_time_base_price:manual?manual.price:null,
     one_time_addons:manual?manual.addons:[],
@@ -186,8 +189,8 @@ export async function POST(request:Request){
     p_notes:notes||null,p_price_reason:manual.reason,
     p_mutation_id:body.mutationId,p_customer_phone:phone,
     p_whatsapp_consent:whatsappConsent
-   }):admin.rpc(recordedAt?"carwash_worker_link_record_dated":"carwash_worker_link_record",{
-    ...dateArgs,
+   }):admin.rpc(oil?"carwash_worker_link_record_oil":recordedAt?"carwash_worker_link_record_dated":"carwash_worker_link_record",{
+    ...dateArgs,...(oil&&!recordedAt?{p_recorded_at:now.toISOString()}:{}),
     p_link_hash:capabilityHash(body.token),
     p_preset_id:body.presetId,p_cash:cash,p_card:card,p_discount:discount,
     p_notes:notes||null,p_client_mutation_id:body.mutationId,
