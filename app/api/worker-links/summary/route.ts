@@ -91,7 +91,7 @@ export async function POST(request:Request){
   const submitted=new Set((reports.data||[]).map(r=>r.business_date));
   for(const day of days)day.submitted=submitted.has(day.date);
   return NextResponse.json({
-   ok:true,matchedRegistrationIds:[...matched],days:days.sort((a,b)=>b.date.localeCompare(a.date)),
+   ok:true,todayAcceptsLocal:!current.data||current.data.status==="open",matchedRegistrationIds:[...matched],days:days.sort((a,b)=>b.date.localeCompare(a.date)),
    today,crewRatePerCar:10,crewRateAtFifteen:5,sharedTeam:true,
    note:"مخصص جماعي للفريق: 5 ريالات للسيارة بقيمة 15 ريالًا، و10 ريالات لبقية السيارات."
   },{headers:NO_STORE});

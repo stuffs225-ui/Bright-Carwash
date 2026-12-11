@@ -18,7 +18,7 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
  const [days,setDays]=useState<OpenDay[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
- const snapshot=useRef<{days:OpenDay[];matched:string[]}>({days:[],matched:[]});
+ const snapshot=useRef<{days:OpenDay[];matched:string[];today:string;todayAcceptsLocal:boolean}>({days:[],matched:[],today:"",todayAcceptsLocal:true});
  const overlay=useRef(new Map<string,QueuedWorkerRecord>());
  const revision=useRef(0);
  const refresh=useCallback(async()=>{
@@ -27,7 +27,7 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
   if(outboxKey){try{local=await listWorkerRecords(outboxKey);}catch{/* authoritative server summary still available */}}
   if(rev!==revision.current)return;
   for(const row of local)overlay.current.set(row.id,row);
-  const render=()=>setDays(mergeLocalDayTotals(snapshot.current.days,[...overlay.current.values()],snapshot.current.matched,riyadhDayKey(new Date())));
+  const render=()=>setDays(mergeLocalDayTotals(snapshot.current.days,[...overlay.current.values()],snapshot.current.matched,riyadhDayKey(new Date()),snapshot.current.today!==riyadhDayKey(new Date())||snapshot.current.todayAcceptsLocal));
   if(!navigator.onLine){render();setLoading(false);return;}
   try{
    const headers:Record<string,string>={"content-type":"application/json"};
@@ -46,7 +46,7 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
    if(!Array.isArray(json.days))throw Error("تعذر تحميل الملخص");
    // Legacy synthetic fixtures have no matches; only the new endpoint can merge.
    const matched=Array.isArray(json.matchedRegistrationIds)?json.matchedRegistrationIds:[];
-   snapshot.current={days:json.days,matched};
+   snapshot.current={days:json.days,matched,today:typeof json.today==="string"?json.today:riyadhDayKey(new Date()),todayAcceptsLocal:json.todayAcceptsLocal!==false};
    if(Array.isArray(json.matchedRegistrationIds)){for(const id of matched)overlay.current.delete(id);}else overlay.current.clear();
    render();setError("");
   }catch(e){if(rev===revision.current){render();if(navigator.onLine)setError(e instanceof Error?e.message:"تعذر تحديث الملخص");}}

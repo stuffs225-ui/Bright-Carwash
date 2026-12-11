@@ -24,7 +24,7 @@ const assert=require('node:assert/strict');
   else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',cars:recorded.size,cash:25*recorded.size,card:0,crew:10*recorded.size}],today};
   else if(url.endsWith('/record')){writes++;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
   else if(url.endsWith('/active')){
-   if(body.op==='today_summary')json={ok:true,today,counts:{washing:car.status==='washing'?1:0,
+   if(body.op==='today_summary')json={ok:true,today,matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),acceptsLocal:true,counts:{washing:car.status==='washing'?1:0,
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
     cash:25*recorded.size,card:0,crew:10*recorded.size,cars:recorded.size,truncated:false};
    if(body.op==='share_opened')car.status='ready';
@@ -32,7 +32,7 @@ const assert=require('node:assert/strict');
     // Reproduce slow refresh after delivery acknowledgement.
     if(body.op==='list'&&car.status==='delivered')await new Promise(resolve=>setTimeout(resolve,500));
    if(body.op!=='today_summary')
-    json=body.op==='list'?{cars:[car],readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
+    json=body.op==='list'?{cars:[car],openDates:[today],matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
   }
   await route.fulfill({json});
  });

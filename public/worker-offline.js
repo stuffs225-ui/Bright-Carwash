@@ -281,6 +281,7 @@
   const payload={
    presetId:manualMode?"":$("preset").value,
    addons:addonsSelected,cash,card,discount:discountValue,notes:$("notes").value.trim(),
+   display:{carType:manualMode?carType:selectedPreset()?.car_type||carType,serviceType:manualMode?$("manual-service").value:selectedPreset()?.service_type||""},
    customerPhone:phone||null,whatsappConsent:!!phone,
    mutationId:crypto.randomUUID(),recordedAt:new Date().toISOString(),
    ...(manualMode?{oneTime:{enabled:true,carType,service:$("manual-service").value,

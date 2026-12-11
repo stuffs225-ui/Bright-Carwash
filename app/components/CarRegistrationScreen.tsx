@@ -247,6 +247,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   if(customerPhone.trim()&&!phone){setError("رقم جوال العميل غير صحيح. يمكنك تركه فارغًا.");return;}
   const basis={
    presetId,addons:[...selectedAddons],cash:c,card:d,discount:discountValue,
+   display:{carType:carType||preset?.car_type||"",serviceType:manualMode?manualService.trim():preset?.service_type||""},
    notes,customerPhone:phone,whatsappConsent:!!phone,
    ...(useException?{oneTime:{enabled:true as const,carType:carType||preset?.car_type||"",
     service:manualMode?manualService.trim():preset?.service_type||"",
@@ -442,7 +443,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    </div>
 
   </form>}
-  {safeToken&&!invalid&&<ReadyCarsPanel active={active} token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion}/>}
+  {safeToken&&!invalid&&<ReadyCarsPanel active={active} token={manager?undefined:token} manager={manager} locale={locale} refreshKey={summaryVersion} outboxKey={outboxKey} queued={queued} presets={catalog?.presets}/> }
   {safeToken&&!invalid&&<WorkerDailySummary active={active} token={manager?undefined:token}
    manager={manager} locale={locale} refreshKey={summaryVersion} queued={queued} outboxKey={outboxKey} onOpenDay={onOpenDay}/>}
   </div>

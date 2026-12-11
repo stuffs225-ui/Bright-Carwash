@@ -8,20 +8,22 @@ export const dynamic="force-dynamic";
 const reply=(status:number,error:string)=>NextResponse.json({error},{status,headers:NO_STORE});
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 type Admin = NonNullable<Awaited<ReturnType<typeof resolveCarwashActor>>>["admin"];
-function operations(today:string,rows:TodayEntry[],statuses:ReadonlyMap<string,CarwashStatus>,truncated=false,archived=false){
- return {ok:true,today,archived,...todayOperationsSummary(rows,statuses),truncated,updatedAt:new Date().toISOString()};
+type ReceiptEntry=TodayEntry&{client_mutation_id?:string|null};
+function matches(rows:ReceiptEntry[],requested:Set<string>){return rows.flatMap(r=>r.client_mutation_id&&requested.has(r.client_mutation_id)?[r.client_mutation_id]:[]);}
+function operations(today:string,rows:ReceiptEntry[],statuses:ReadonlyMap<string,CarwashStatus>,requested:Set<string>,truncated=false,archived=false,acceptsLocal=!archived){
+ return {ok:true,today,archived,acceptsLocal,matchedRegistrationIds:matches(rows,requested),...todayOperationsSummary(rows,statuses),truncated,updatedAt:new Date().toISOString()};
 }
-async function readToday(admin:Admin,today:string){
+async function readToday(admin:Admin,today:string,requested:Set<string>){
  const current=await admin.from("carwash_days").select("status")
   .eq("business_date",today).maybeSingle();
  if(current.error)throw Error("تعذر قراءة حالة اليوم");
  if(current.data?.status==="approved")
-  return operations(today,[],new Map(),false,true);
- const rows:TodayEntry[]=[];
+  return operations(today,[],new Map(),requested,false,true,false);
+ const rows:ReceiptEntry[]=[];
  let truncated=false;
  for(let from=0;from<5000;from+=500){
   const {data,error}=await admin.from("entries")
-   .select("id,car_type,cash_paid,card_paid").eq("business_date",today)
+   .select("id,car_type,cash_paid,card_paid,client_mutation_id").eq("business_date",today)
    .is("deleted_at",null).order("id",{ascending:true}).range(from,from+499);
   if(error)throw Error("تعذر قراءة ملخص سيارات اليوم");
   rows.push(...(data||[]));
@@ -39,18 +41,21 @@ async function readToday(admin:Admin,today:string){
     statuses.set(x.entry_id,x.status);
   }
  }
- return operations(today,rows,statuses,truncated);
+ return operations(today,rows,statuses,requested,truncated,false,!current.data||current.data.status==="open");
 }
 export async function POST(request:Request){
  try{
-  if(Number(request.headers.get("content-length")||"0")>4096)return reply(400,"الطلب كبير");
+  if(Number(request.headers.get("content-length")||"0")>65536)return reply(400,"الطلب كبير");
   const body=await request.json().catch(()=>null);
   const auth=await resolveCarwashActor(request,body?.token);
   if(!auth)return reply(403,"رابط العامل أو جلسة المدير غير نشطة");
   const {admin,actor,userId,linkId}=auth;
   const operation=body?.op??"list";
+  const registrationIds=body?.registrationIds??[];
+  if(!Array.isArray(registrationIds)||registrationIds.length>1000||registrationIds.some((x:unknown)=>typeof x!=="string"||!uuid.test(x)))return reply(400,"معرفات التسجيل غير صحيحة");
+  const requested=new Set<string>(registrationIds);
   const today=riyadhDayKey(new Date());
-  if(operation==="today_summary")return NextResponse.json(await readToday(admin,today),{headers:NO_STORE});
+  if(operation==="today_summary")return NextResponse.json(await readToday(admin,today,requested),{headers:NO_STORE});
   if(operation==="deliver_all"){
    if(body.day!==today)return reply(409,"تغيّر يوم العمل. حدّث القائمة وحاول مجددًا.");
    const {data,error}=await admin.rpc("carwash_deliver_all_today",{
@@ -61,13 +66,14 @@ export async function POST(request:Request){
   }
   if(operation==="list"){
    const {data:days,error:daysError}=await admin.from("carwash_days")
-    .select("business_date").in("status",["open","awaiting_owner"])
+    .select("business_date,status").in("status",["open","awaiting_owner"])
     .order("business_date",{ascending:false}).limit(120);
    if(daysError)return reply(503,"تعذر قراءة الأيام");
    const dates=(days||[]).map(x=>x.business_date);
-   if(!dates.length)return NextResponse.json({ok:true,cars:[],todaySummary:await readToday(admin,today)},{headers:NO_STORE});
+   const openDates=(days||[]).filter(x=>x.status==="open").map(x=>x.business_date);
+   if(!dates.length)return NextResponse.json({ok:true,cars:[],openDates,matchedRegistrationIds:[],todaySummary:await readToday(admin,today,requested)},{headers:NO_STORE});
    const {data:cars,error:carError}=await admin.from("entries")
-    .select("id,car_type,service_type,occurred_at,business_date,cash_paid,card_paid,discount_amount,customer_phone,whatsapp_consent,notes")
+    .select("id,car_type,service_type,occurred_at,business_date,cash_paid,card_paid,discount_amount,customer_phone,whatsapp_consent,notes,client_mutation_id")
     .is("deleted_at",null).in("business_date",dates)
     .order("occurred_at",{ascending:false}).limit(250);
    if(carError)return reply(503,"تعذر قراءة السيارات النشطة");
@@ -82,12 +88,12 @@ export async function POST(request:Request){
    const statuses=new Map((stateResult.data||[]).map(r=>[r.entry_id,r]));
    const truncated=(cars||[]).length===250;
    // The list already covers today's rows unless it reached the response cap.
-   const todaySummary=truncated||!dates.includes(today)?await readToday(admin,today):
+   const todaySummary=truncated||!dates.includes(today)?await readToday(admin,today,requested):
     operations(today,(cars||[]).filter(r=>r.business_date===today),
-     new Map([...statuses].map(([id,row])=>[id,row.status as CarwashStatus])));
+     new Map([...statuses].map(([id,row])=>[id,row.status as CarwashStatus])),requested,false,false,openDates.includes(today));
    const message=typeof cfg.data?.value==="string"&&cfg.data.value.trim()
     ?cfg.data.value.trim():"مرحبًا، سيارتك جاهزة للاستلام من مغسلة سيارتك اللامعة. شكرًا لزيارتك ونتشرف بخدمتك دائمًا.";
-   return NextResponse.json({ok:true,readyMessage:message,truncated,todaySummary,
+   return NextResponse.json({ok:true,readyMessage:message,truncated,todaySummary,openDates,matchedRegistrationIds:matches(cars||[],requested),
     cars:(cars||[]).map(r=>{
      const st=statuses.get(r.id);
      return {

@@ -3,6 +3,7 @@
 export type WorkerSubmission={
  presetId:string;addons:string[];cash:number;card:number;discount:number;
  notes:string;customerPhone:string|null;whatsappConsent:boolean;mutationId:string;recordedAt?:string;
+ display?:{carType:string;serviceType:string};
  oneTime?:{enabled:true;carType:string;service:string;price:number;addons:{name:string;price:number}[];reason:string};
 };
 export type WorkerCatalog={

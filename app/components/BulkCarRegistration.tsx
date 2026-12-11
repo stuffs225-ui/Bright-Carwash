@@ -42,6 +42,7 @@ export function BulkCarRegistration({presets,locale,format,save}:{
    const recordedAt=new Date().toISOString();
    await save(rows.map(row=>({
     mutationId:crypto.randomUUID(),recordedAt,presetId:row.preset,addons:[],
+    display:{carType:row.car,serviceType:pricing.get(row.preset)?.service_type||""},
     cash:cents(row.cash)/100,card:cents(row.card)/100,discount:0,
     notes:row.notes,customerPhone:null,whatsappConsent:false
    })));
