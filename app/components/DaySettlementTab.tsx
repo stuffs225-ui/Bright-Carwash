@@ -353,7 +353,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   {current&&<div ref={detailsRef} id="settlement-selected-day" className="space-y-4 scroll-mt-20" data-testid="settlement-selected-details">
    <section className="card">
     <h3 className="section-title">حسابات {selected}</h3>
-     {dayIsFinished(selected,now)&&canApproveVariance&&dayDataReady&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" onClick={()=>{setLateNotice("");setLateDay({date:selected,open:current.status==="open"});}}>+ إضافة سيارة لهذا اليوم</button>}
+     {dayIsFinished(selected,now)&&canApproveVariance&&<button type="button" className="btn-primary w-full mb-3" data-testid="add-archived-vehicle" disabled={busy||!!reportCorrection} onClick={()=>{setLateNotice("");setLateDay({date:selected,open:current.status==="open"});}}>+ إضافة سيارة لهذا اليوم</button>}
      {lateNotice&&<p role="status" className="txt-cash text-sm">{lateNotice}</p>}
     <CollectionSummary cars={totals.cars} cash={totals.cash} card={totals.card} crew={totals.collectiveTens}
      onCars={()=>setFilter("all")} onTotal={()=>setFilter("all")} onCash={()=>setFilter("cash")}
