@@ -306,7 +306,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4 modern-registration">
    {status&&<p className="rounded-lg p-3 text-sm modern-success" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
-   {quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
+   {manager&&quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
     <h2 className="form-label">{tt("reg.quickServices")}</h2>
     <div className="grid grid-cols-2 gap-2">
      {quickPresets.map(item=><button type="button" key={item.id}

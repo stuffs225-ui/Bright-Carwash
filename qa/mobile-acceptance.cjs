@@ -40,6 +40,7 @@ const assert=require('node:assert/strict');
  const checks=[];
  await page.goto('http://localhost:3000/w/'+'a'.repeat(64));
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).waitFor();
+ assert.equal(await page.getByTestId('quick-vehicle-services').count(),0,'Worker quick registration shortcuts must be absent');
  assert.equal(await page.getByTestId('service-choices').count(),0,'Service menu stays hidden before car type selection');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'شاحنة',exact:true}).click();
  await page.getByTestId('service-choices').getByRole('button',{name:'غسيل كامل',exact:true}).click();
