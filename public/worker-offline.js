@@ -239,7 +239,7 @@
    for(const row of rows.filter(x=>x.linkHash===hash).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))){
     const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(row.iv)},key,new Uint8Array(row.cipher));
     const payload=JSON.parse(new TextDecoder().decode(plain));
-    const response=await fetch("/api/worker-links/record",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,token}),cache:"no-store",signal:AbortSignal.timeout(15000)});
+    const response=await fetch("/api/worker-links/record",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,token}),cache:"no-store",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
     const receipt=await response.json().catch(()=>null);
     if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){
      const tx=db.transaction("records","readwrite"),done=txDone(tx);tx.objectStore("records").delete(row.id);await done;continue;

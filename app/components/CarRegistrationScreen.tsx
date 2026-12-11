@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
+import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,countWorkerRecords,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
 import {normalizeSaudiMobile} from "@/lib/phone";
 import {supabase} from "@/lib/supabaseClient";
 import {RECENT_SERVICE_STORAGE_KEY,parseRecentByCar,recommendedForCar,recentPresetForCar,type RecentByCar}
@@ -181,7 +181,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   void requestWorkerStoragePersistence();
   const run=()=>{if(live&&!document.hidden)void replay();};
   void listWorkerRecords(outboxKey).then(rows=>{if(live){queueCount.current=rows.length;setQueued(rows.length);run();}}).catch(()=>{if(live)setError(workerText(locale,"error.localRead"));});
-  const tick=window.setInterval(()=>{if(queueCount.current>0)run();},10000);
+  const tick=window.setInterval(()=>{if(queueCount.current>0)run();else if(!document.hidden&&navigator.onLine)void countWorkerRecords(outboxKey).then(n=>{if(live&&n>0)run();}).catch(()=>{});},10000);
   window.addEventListener("online",run);window.addEventListener("pageshow",run);window.addEventListener("focus",run);
   document.addEventListener("visibilitychange",run);
   return()=>{live=false;window.clearInterval(tick);window.removeEventListener("online",run);window.removeEventListener("pageshow",run);window.removeEventListener("focus",run);document.removeEventListener("visibilitychange",run);};

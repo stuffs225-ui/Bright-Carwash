@@ -12,9 +12,12 @@ begin
  second:=public.carwash_worker_link_record_dated(stamp,repeat('c',64),preset,v_amount,0,0,'synthetic',mutation);
  if first->>'id'<>second->>'id' or second->>'duplicate'<>'true' then raise exception 'Retry duplicated';end if;
  if not exists(select 1 from public.entries where id=(first->>'id')::uuid and occurred_at=stamp and business_date=day_key and cash_paid=v_amount and card_paid=0) then raise exception 'Original date/amount lost';end if;
+ perform public.carwash_readiness_action((first->>'id')::uuid,'delivered','manager',m,null,null);
  update public.carwash_days set status='approved' where business_date=day_key;
  begin perform public.carwash_worker_link_record_dated(stamp,repeat('c',64),preset,v_amount,0,0,'synthetic',gen_random_uuid());exception when others then blocked:=true;end;
  if not blocked then raise exception 'Approved day accepted';end if;
+ second:=public.carwash_worker_link_record_dated(stamp,repeat('c',64),preset,v_amount,0,0,'synthetic',mutation);
+ if second->>'id'<>first->>'id' or second->>'duplicate'<>'true' then raise exception 'Known receipt lost after approval';end if;
  if has_function_privilege('anon','public.carwash_worker_link_record_dated(timestamptz,text,uuid,numeric,numeric,numeric,text,uuid,jsonb,text,boolean)','execute') or has_function_privilege('authenticated','public.carwash_worker_link_record_dated(timestamptz,text,uuid,numeric,numeric,numeric,text,uuid,jsonb,text,boolean)','execute') then raise exception 'Exposed replay function';end if;
 end $qa$;
 rollback;

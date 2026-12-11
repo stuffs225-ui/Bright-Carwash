@@ -48,6 +48,7 @@ jobs:
           BROWSER=chromium node qa/modern-manager-acceptance.cjs
           BROWSER=webkit node qa/modern-manager-acceptance.cjs
           node qa/worker-offline-locale-acceptance.cjs
+          node qa/worker-offline-reopen-acceptance.cjs
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder-no-real-credentials

@@ -185,3 +185,5 @@ export async function hasPendingManagerRegistrations(userId:string,day:string):P
  const localDay=(s:string)=>{const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"});const p=f.formatToParts(new Date(s));return p.find(x=>x.type==="year")?.value+"-"+p.find(x=>x.type==="month")?.value+"-"+p.find(x=>x.type==="day")?.value;};
  return rows.some(row=>!row.payload.recordedAt||localDay(row.payload.recordedAt)===day);
 }
+
+export async function countWorkerRecords(token:string):Promise<number>{const hash=await fingerprint(token),db=await open();try{const rows=await result(db.transaction("records","readonly").objectStore("records").getAll() as IDBRequest<Stored[]>);return rows.filter(row=>row.linkHash===hash).length;}finally{db.close();}}
