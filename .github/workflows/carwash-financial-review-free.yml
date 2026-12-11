@@ -95,3 +95,48 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f review/financial-integrity/archived-worker-removal.sql
             psql -v ON_ERROR_STOP=1 -f qa/archived_worker_removal_e2e.sql
           '
+
+  clean-core-parity:
+    if: github.ref_name == 'chatgpt/bright-modern-v25'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder-no-real-credentials
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Build both exact source trees with identical dependencies
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/bright-baseline 68a79fc1b759d770bbc3f45231dc571af64eb4b5
+          ln -s "$PWD/node_modules" /tmp/bright-baseline/node_modules
+          for root in "$PWD" /tmp/bright-baseline; do
+            mkdir -p "$root/app/qa-modern-manager"
+            cp qa/modern-manager-fixture.tsx.txt "$root/app/qa-modern-manager/page.tsx"
+            (cd "$root" && npm run build)
+          done
+      - name: Compare identical synthetic browser interactions and selected pixels
+        run: |
+          set -euo pipefail
+          run_case() {
+            local root="$1" out="$2"
+            (cd "$root" && exec node node_modules/next/dist/bin/next start -p 3000) >/tmp/bright-parity-server.log 2>&1 &
+            local pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' RETURN
+            for i in $(seq 1 40); do curl -fsS http://localhost:3000/qa-modern-manager >/dev/null && break; sleep 1; done
+            CLEAN_CORE_PARITY="$out" BROWSER=chromium node qa/modern-manager-acceptance.cjs
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            trap - RETURN
+          }
+          run_case /tmp/bright-baseline /tmp/bright-baseline.json
+          run_case "$PWD" /tmp/bright-candidate.json
+          node qa/clean-core-parity.mjs /tmp/bright-baseline.json /tmp/bright-candidate.json
