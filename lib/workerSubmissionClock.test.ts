@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {submissionInServerRiyadhDay} from "./workerSubmissionClock";
+import {submissionInServerRiyadhDay,replayTimestamp} from "./workerSubmissionClock";
 describe("Offline worker record date",()=>{
  const now=new Date("2026-11-07T21:10:00.000Z"); // Nov 8 Riyadh
  it("rejects silently moving old-day record into new settlement",()=>{
@@ -16,3 +16,4 @@ describe("Offline worker record date",()=>{
   expect(submissionInServerRiyadhDay(undefined,now)).toBe(true);
  });
 });
+describe("bounded original-date replay",()=>{const now=new Date("2026-12-12T01:00:00Z");it("retains previous Riyadh day",()=>expect(replayTimestamp("2026-12-11T20:59:00Z",now)).toBe("2026-12-11T20:59:00.000Z"));it("rejects missing, future, and stale timestamps",()=>{for(const x of [null,"bad","2026-12-12T01:01:00Z","2026-12-01T00:00:00Z"])expect(replayTimestamp(x,now)).toBeNull();});});

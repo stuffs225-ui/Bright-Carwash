@@ -10,3 +10,5 @@ Third tranche — actual production metadata audit, 2026-12-11: 80 recorded data
 Baseline browser comparison on 69320c5: seven selected screenshot regions match pixel-for-pixel; shared JS 87.9 kB before and after. Navigation timings are diagnostic only. Do not mark the entire 44-item plan complete; production release remains gated on remaining checks.
 
 Owner-approved offline extension: no draft restoration or draft creation in registration; no normal local/remote classification or sync controls. Durable encrypted queue, 1,000 records, positive receipt before deletion, periodic retry with backoff, resume and persistent-storage request. Existing encrypted outbox database version is unchanged. Browser storage can still be manually cleared or evicted. Do not release until historical replay and offline regression tests are verified.
+
+Dated replay uses bounded original device timestamps (up to 7 days); new service-only RPCs reuse exact production registration pricing/link validation and canonical locks. Approved days/months remain blocked; rejected records remain local. Migration not applied to live DB until CI verifies.

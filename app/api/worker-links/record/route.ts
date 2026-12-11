@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {createAdminClient} from "@/lib/supabaseAdmin";
-import {submissionInServerRiyadhDay} from "@/lib/workerSubmissionClock";
+import {replayTimestamp} from "@/lib/workerSubmissionClock";
 import {historicalOpenDayTimestamp} from "@/lib/historicalOpenDay";
 import {acceptsNewRegistrationDiscount} from "@/lib/priceGovernance";
 import {assertDedicatedCarwashDatabase} from "@/lib/carwashPinPassword";
@@ -49,6 +49,8 @@ export async function POST(request:Request){
   if(Number(request.headers.get("content-length")||"0")>8192)return reply(400,"طلب كبير جدًا");
   const body=await request.json().catch(()=>null);
   const viaWorker=validCapability(body?.token);
+  const recordedAt=replayTimestamp(body?.recordedAt,new Date());
+  const dated=body?.recordedAt!==undefined&&body?.recordedAt!==null;
   const historical=body?.historicalDay!==undefined;
   if(historical&&viaWorker)return reply(403,"إضافة يوم سابق للمدير فقط");
   const historicalAt=historical?historicalOpenDayTimestamp(body.historicalDay,new Date()):null;
@@ -95,8 +97,7 @@ export async function POST(request:Request){
     if(day?.status!=="open")return reply(409,"اليوم ليس مفتوحًا؛ لا يمكن تعديله من هذا المسار");
     if(notes.length<5)return reply(400,"اكتب سبب التسجيل المتأخر");
    }
-   if(!historical&&!submissionInServerRiyadhDay(body?.recordedAt,new Date()))
-    return reply(409,"التسجيل المحلي من يوم سابق؛ لم يُرحّل لليوم الجديد. اطلب من المدير مراجعته.");
+   if(!historical&&dated&&!recordedAt)return reply(409,"تعذر اعتماد تاريخ العملية؛ راجع المدير.");
    const {data:limits}=await access.admin.from("settings")
     .select("key,value").eq("key","worker_discount_max").maybeSingle();
    const policyMax=Number(limits?.value??10);
@@ -134,7 +135,7 @@ export async function POST(request:Request){
     cash_paid:cash,card_paid:card,discount_amount:discount,
     addon_ids:addons,customer_phone:phone,
     whatsapp_consent:whatsappConsent,sms_consent:false,
-    notes:notes||null,occurred_at:historicalAt??new Date().toISOString(),
+    notes:notes||null,occurred_at:historicalAt??recordedAt??new Date().toISOString(),
     created_by:access.user.id,client_mutation_id:body.mutationId,
     one_time_service_name:manual?manual.service:null,
     one_time_base_price:manual?manual.price:null,
@@ -155,7 +156,7 @@ export async function POST(request:Request){
   }
 
   const admin=createAdminClient();
-  if(!submissionInServerRiyadhDay(body?.recordedAt,new Date())){
+  if(dated&&!recordedAt){
    const {data:link,error:linkError}=await admin.from("carwash_worker_links")
     .select("id,expires_at,revoked_at,created_by")
     .eq("token_hash",capabilityHash(body.token)).maybeSingle();
@@ -174,7 +175,9 @@ export async function POST(request:Request){
    },{headers:NO_STORE});
    return reply(409,"هذه العملية سُجّلت على الجهاز في يوم مختلف؛ لن تُضاف تلقائيًا لليوم الجديد. راجع المدير.");
   }
-  const query=manual?admin.rpc("carwash_worker_link_record_exception",{
+  const dateArgs=recordedAt?{p_recorded_at:recordedAt}:{};
+  const query=manual?admin.rpc(recordedAt?"carwash_worker_link_record_exception_dated":"carwash_worker_link_record_exception",{
+    ...dateArgs,
     p_link_hash:capabilityHash(body.token),
     p_car_type:manual.carType,p_service_type:manual.service,
     p_base_price:manual.price,p_manual_addons:manual.addons,
@@ -182,7 +185,8 @@ export async function POST(request:Request){
     p_notes:notes||null,p_price_reason:manual.reason,
     p_mutation_id:body.mutationId,p_customer_phone:phone,
     p_whatsapp_consent:whatsappConsent
-   }):admin.rpc("carwash_worker_link_record",{
+   }):admin.rpc(recordedAt?"carwash_worker_link_record_dated":"carwash_worker_link_record",{
+    ...dateArgs,
     p_link_hash:capabilityHash(body.token),
     p_preset_id:body.presetId,p_cash:cash,p_card:card,p_discount:discount,
     p_notes:notes||null,p_client_mutation_id:body.mutationId,
