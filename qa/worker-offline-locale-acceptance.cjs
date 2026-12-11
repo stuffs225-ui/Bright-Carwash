@@ -57,6 +57,8 @@ const assert=require("node:assert/strict");
  assert.equal(await page.getByLabel("Cash amount").inputValue(),"20");
  assert.equal(await page.getByLabel("POS amount").inputValue(),"35");
  await page.getByRole("button",{name:"Register car",exact:true}).click();
+ await page.getByRole("dialog").locator("[data-method=cash] svg").waitFor();
+ await page.getByRole("dialog").locator("[data-method=card] svg").waitFor();
  await page.getByTestId("registration-confirm").click();
  await page.getByText("Car registered successfully.",{exact:true}).waitFor();
  const rows=await page.evaluate(async()=>{

@@ -6,6 +6,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection,workerTime,type WorkerLocale} from "@/lib/workerI18n";
 import {CollectionSummary} from "./CollectionSummary";
+import {PaymentIcon,type PaymentMethod} from "./PaymentIcon";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {Modal} from "./Modal";
 import {formatCurrency} from "@/lib/business";
@@ -234,38 +235,34 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    {truncated&&<p className="txt-warning text-sm">{tt("ready.truncated")}</p>}
 
    {visibleCars.length===0?<p className="txt-muted text-sm">{tt("ready.statusMissing")}</p>:
-    <div className="space-y-3">{visibleCars.map(car=><div key={car.id}
-      className="modern-car-record rounded-xl p-3 border space-y-3" style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>
-     <div className="flex flex-wrap justify-between gap-2">
-      {manager?<button type="button" className="min-w-0 flex-1 text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>
-       <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
-       <span className="block txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></span>
-       <span className="block text-xs mt-1 link-inline">تفاصيل السيارة</span>
-      </button>:<div className="min-w-0">
-       <strong>{workerCarName(locale,car.carType)} — {workerServiceName(locale,car.serviceType)}</strong>
-       <p className="txt-muted text-xs">{tt("ready.date")} <bdi dir="ltr">{car.date}</bdi> · {tt("ready.time")} <bdi dir="ltr">{workerTime(car.occurredAt,locale)}</bdi></p>
-      </div>}
-     </div>
-     <div className="modern-car-payment">{car.collectionSource==="oil_invoice"&&<span className="font-bold txt-cash">{tt("reg.oil")}</span>}<strong dir="ltr">{formatCurrency(Number(car.cash)+Number(car.card))}</strong><span>{[Number(car.cash)>0&&tt("reg.cash")+" "+formatCurrency(Number(car.cash)),Number(car.card)>0&&tt("reg.pos")+" "+formatCurrency(Number(car.card))].filter(Boolean).join(" · ")}</span></div>
-     {car.consent&&car.phone&&<button type="button" className="btn-secondary w-full" disabled={car.localOnly||!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>}
-      {preparedPhoto?.id===car.id?
-       <button type="button" className="btn-secondary w-full" disabled={!!busy}
-        onClick={()=>sharePhoto(car,preparedPhoto.file)}>{tt("ready.sharePhoto")}</button>:
-       car.photoAvailable&&<button type="button" className="btn-secondary w-full" disabled={!!busy}
-        onClick={()=>void preparePhoto(car)}>{tt("ready.preparePhoto")}</button>}
-      <details className="rounded-lg border p-2 text-sm" style={{borderColor:"var(--border)"}}>
-       <summary className="cursor-pointer txt-muted">{tt("ready.photoOptional")}</summary>
-       <label className="btn-secondary block mt-2 text-center cursor-pointer">
-        {tt("ready.capture")}
-        <input type="file" className="sr-only" accept="image/*" capture="environment"
-         disabled={car.localOnly||!!busy} onChange={e=>{
-          const photo=e.currentTarget.files?.[0];
-          if(photo)void upload(car,photo);
-          e.currentTarget.value="";
-         }}/>
-       </label>
-      </details>
-    </div>)}</div>}
+    <div className="space-y-2">{visibleCars.map(car=>{
+     const method:PaymentMethod=car.collectionSource==="oil_invoice"?"oil":Number(car.cash)>0&&Number(car.card)>0?"mixed":Number(car.card)>0?"card":"cash";
+     const payLabel=tt(method==="oil"?"reg.oil":method==="mixed"?"reg.mixed":method==="card"?"reg.pos":"reg.cash");
+     const payColor=method==="cash"?"var(--cash)":method==="card"?"var(--card)":"var(--tone-blue-fg)";
+     const name=<><strong className="text-sm">{workerCarName(locale,car.carType)} · {workerServiceName(locale,car.serviceType)}</strong><span className="txt-muted text-xs" style={{whiteSpace:"nowrap"}}><bdi dir="ltr">{car.date.slice(5)} · {workerTime(car.occurredAt,locale)}</bdi></span></>;
+     return <div key={car.id} className="modern-car-record rounded-xl border" style={{borderColor:"var(--border)",background:"var(--surface-2)",padding:"9px 10px"}}>
+      {manager?<button type="button" className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>{name}</button>:<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">{name}</div>}
+      <div className="flex items-center gap-2 mt-1">
+       <div data-testid="car-payment-compact" data-method={method} className="flex items-center justify-between flex-1 min-w-0 gap-2" style={{color:payColor}}>
+        <span className="flex items-center gap-1 font-bold text-sm"><span style={{display:"inline-block",width:32,height:28,flexShrink:0}}><PaymentIcon method={method}/></span>{payLabel}</span>
+        <strong data-testid="car-total" dir="ltr" style={{fontSize:"1.15rem",fontWeight:850,color:"var(--text)",whiteSpace:"nowrap"}}>{formatCurrency(Number(car.cash)+Number(car.card))}</strong>
+       </div>
+       <details className="shrink-0" style={{position:"relative"}}>
+        <summary className="cursor-pointer list-none flex items-center justify-center rounded-lg" style={{width:44,height:44,color:"var(--text-2)"}} aria-label={tt("ready.photoOptional")} title={tt("ready.photoOptional")} data-testid="car-photo-toggle">
+         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4v14H4z"/><circle cx="12" cy="13" r="4"/>{car.photoAvailable&&<path d="m17 4 2 2 3-4"/>}</svg>
+         <span className="sr-only">{tt("ready.photoOptional")}</span>
+        </summary>
+        <div className="rounded-xl border p-2 space-y-2" style={{position:"absolute",insetInlineEnd:0,top:"100%",zIndex:10,minWidth:190,background:"var(--surface)",borderColor:"var(--border)",boxShadow:"0 8px 24px #0002"}} data-testid="car-photo-options">
+         <label className="btn-secondary block text-center cursor-pointer">{tt("ready.capture")}<input type="file" className="sr-only" accept="image/*" capture="environment" disabled={car.localOnly||!!busy} onChange={e=>{const photo=e.currentTarget.files?.[0];if(photo)void upload(car,photo);e.currentTarget.value="";}}/></label>
+         {preparedPhoto?.id===car.id?<button type="button" className="btn-secondary w-full" disabled={!!busy} onClick={()=>sharePhoto(car,preparedPhoto.file)}>{tt("ready.sharePhoto")}</button>:car.photoAvailable&&<button type="button" className="btn-secondary w-full" disabled={!!busy} onClick={()=>void preparePhoto(car)}>{tt("ready.preparePhoto")}</button>}
+         {car.consent&&car.phone&&<button type="button" className="btn-secondary w-full" disabled={car.localOnly||!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>}
+        </div>
+       </details>
+      </div>
+      {method==="mixed"&&<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs txt-muted"><span>{tt("reg.cash")} <bdi>{formatCurrency(car.cash)}</bdi></span><span>{tt("reg.pos")} <bdi>{formatCurrency(car.card)}</bdi></span></div>}
+     </div>;
+    })}</div>}
+
 
   </>}
   {manager&&detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>

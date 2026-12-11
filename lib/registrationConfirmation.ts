@@ -1,5 +1,5 @@
 "use client";
-export type RegistrationConfirmation={dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string][];cancel:string;accept:string};
+export type RegistrationConfirmation={dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string};
 export function confirmRegistration(copy:RegistrationConfirmation):Promise<boolean>{
  if(document.querySelector('[data-registration-confirm]'))return Promise.resolve(false);
  return new Promise(resolve=>{
@@ -14,8 +14,22 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   const heading=document.createElement("h2");heading.id="registration-confirm-title";heading.textContent=copy.title;heading.style.cssText="font-size:21px;font-weight:800;text-align:center;margin:0 0 16px";dialog.append(heading);
   const hero=document.createElement("div");hero.style.cssText="padding:16px;border-radius:16px;background:var(--surface-2,var(--surface2,#f0f5f9));text-align:center;margin-bottom:12px";
   const label=document.createElement("div");label.textContent=copy.totalLabel;label.style.cssText="font-size:13px;opacity:.8";
-  const total=document.createElement("strong");total.dir="ltr";total.textContent=copy.total;total.style.cssText="display:block;font-size:30px;font-weight:850;margin-top:5px;color:var(--text,#172337)";hero.append(label,total);dialog.append(hero);
-  for(const [label,value] of copy.rows){const line=document.createElement("div");line.style.cssText="display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--border,#dbe3ed)";const name=document.createElement("span");name.textContent=label;const amount=document.createElement("strong");amount.dir="ltr";amount.textContent=value;line.append(name,amount);dialog.append(line);}
+  const total=document.createElement("strong");total.dir="ltr";total.textContent=copy.total;total.style.cssText="display:block;font-size:36px;font-weight:850;margin-top:5px;color:var(--text,#172337)";hero.append(label,total);dialog.append(hero);
+  for(const [label,value,method] of copy.rows){
+   const line=document.createElement("div");line.dataset.testid="confirmation-payment-row";
+   if(method)line.dataset.method=method;
+   const color=method==="cash"?"var(--cash,#287957)":method==="card"?"var(--card,#7950ac)":"var(--tone-blue-fg,#456182)";
+   const bg=method==="cash"?"var(--tone-green-bg,#eaf6ef)":method==="card"?"var(--tone-purple-bg,#f3eefb)":"var(--tone-blue-bg,#edf2f8)";
+   line.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 10px;margin-top:8px;border-radius:14px;background:"+bg+";color:"+color;
+   const name=document.createElement("span");name.style.cssText="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:750;min-width:0";
+   if(method){
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 36 30");svg.setAttribute("aria-hidden","true");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","2");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.style.cssText="width:40px;height:36px;flex:none";
+    const paths={"cash":["M5 20v4h27V10h-4","M2 5h27v16H2z","M7 13h1m15 0h1","M19.1 13a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0"],"card":["M3 5h30v20H3z","M3 11h30","M7 15h6v4H7zM23 20h5"],"oil":["M3 13h13l4 5v7H3zM6 13V8h7v5M20 18l5-5h4M27 4h7v16l-2-1-2 1-2-1-2 1V4zM28 8h4m-4 4h4","M11 16c-4 5 4 7 4 3 0-1-2-3-2-4z"]};
+    for(const d of paths[method]){const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p);}
+    name.append(svg);
+   }
+   name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir="ltr";amount.textContent=value;amount.style.cssText="font-size:20px;font-weight:850;white-space:nowrap";line.append(name,amount);dialog.append(line);
+  }
   const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
   cancel.type=accept.type="button";cancel.textContent=copy.cancel;accept.textContent=copy.accept;

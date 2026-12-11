@@ -82,6 +82,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [status,setStatus]=useState("");
  const [summaryVersion,setSummaryVersion]=useState(0);
  const [error,setError]=useState("");
+ const paymentSection=useRef<HTMLDivElement>(null);
+ function revealPayment(){if(manager)return;requestAnimationFrame(()=>{paymentSection.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});});}
  const syncActive=useRef(false);
  const savingNow=useRef(false);
  const retryAfter=useRef(0);
@@ -257,7 +259,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     service:manualMode?manualService.trim():preset?.service_type||"",
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
-  if(!await confirmRegistration({dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):tt("reg.cash"),money(c)],[tt("reg.pos"),money(d)]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):tt("reg.cash"),money(c),oil?"oil":"cash"],[tt("reg.pos"),money(d),"card"]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString()};
   savingNow.current=true;setBusy(true);
@@ -277,8 +279,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  }
  return <main className="worker-screen min-h-screen px-3 sm:px-4 py-6 max-w-3xl mx-auto space-y-4"
   dir={workerDirection(locale)} lang={locale}>
-  <header className="card flex flex-wrap items-center justify-between gap-3">
-   <h1 className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
+  <header className="card flex flex-wrap items-center justify-between gap-2" style={manager?undefined:{padding:10}}>
+   <h1 style={manager?undefined:{fontSize:"1rem"}} className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
    {!manager&&<div className="flex gap-1 rounded-xl border p-1 text-xs" dir="ltr"
     role="group" aria-label="Language">
     {(["ha-NG","en","ar"] as const).map(choice=><button key={choice} type="button"
@@ -296,7 +298,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   </nav>}
   {!manager&&safeToken&&!invalid&&!loading&&<div hidden={view!=="payroll"}><CrewPayroll token={token} locale={locale} refreshKey={summaryVersion} onNewActivity={notifyPayroll}/></div>}
   <div hidden={view==="payroll"&&!invalid} className="space-y-4">
-  {!loading&&!invalid&&catalog&&<button type="button" className="btn-secondary"
+  {!loading&&!invalid&&catalog&&(manager||bulk)&&<button type="button" className="btn-secondary"
    aria-pressed={bulk} disabled={busy} onClick={()=>setBulk(value=>!value)}>{bulkRegistrationLabel(locale,bulk)}</button>}
   {loading?<section className="card text-center">{tt("reg.loading")}</section>:
    invalid?<section className="card"><p className="txt-danger">{workerMessage(locale,invalid,"error.invalidLink")}</p>
@@ -324,7 +326,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     </div>
    </div>}
    <div className="space-y-3">
-    <h2 className="form-label">{tt("reg.vehicle")}</h2>
+    <div className="flex items-center justify-between gap-2"><h2 className="form-label">{tt("reg.vehicle")}</h2>{!manager&&catalog&&<button type="button" className="btn-secondary text-xs" style={{minHeight:44,padding:"6px 10px"}} disabled={busy} onClick={()=>setBulk(true)}>{bulkRegistrationLabel(locale,false)}</button>}</div>
     <div className="grid grid-cols-3 gap-2" data-testid="car-type-choices">
      {carChoices.map(choice=><button type="button" key={choice.name}
       aria-pressed={carType===choice.name}
@@ -349,7 +351,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
       className={!manualMode&&presetId===p.id?"btn-primary p-3 text-start":"btn-secondary p-3 text-start"}
       aria-pressed={!manualMode&&presetId===p.id}
       onClick={()=>{setPresetId(p.id);setManualMode(false);setManualService("");setManualPrice("");
-       try{localStorage.setItem("carwash_last_preset_v1",p.id);}catch{}}}>
+       try{localStorage.setItem("carwash_last_preset_v1",p.id);}catch{}revealPayment();}}>
       <span className="block font-bold">{recentByCar[carType]===p.id?"⭐ ":""}{workerServiceName(locale,p.service_type)}</span>
       <strong className="block text-lg" dir="ltr">{money(Number(p.amount))}</strong>
      </button>)}
@@ -378,7 +380,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      </label>
      <label className="form-label">{manager?"السعر لهذه السيارة (ر.س)":tt("reg.manualPrice")}
       <input type="number" inputMode="decimal" min=".01" max="5000" step=".01"
-       value={manualPrice} onChange={e=>setManualPrice(e.target.value)}/>
+       value={manualPrice} onChange={e=>setManualPrice(e.target.value)} onKeyDown={e=>{if(!manager&&e.key==="Enter"){e.preventDefault();e.currentTarget.blur();revealPayment();}}}/>
      </label>
     </div>}
    </div>}
@@ -400,7 +402,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      onChange={e=>setPriceReason(e.target.value)} placeholder={tt("reg.reasonHint")}/>
    </details>}
    {(preset||manualMode)&&<>
-   <div className="space-y-2">
+   <div className="space-y-2" ref={paymentSection} style={{scrollMarginTop:16}} data-testid="payment-section">
     <p className="form-label">{tt("reg.payment")}</p>
     <div className="payment-choice-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}} data-testid="payment-method-choices" role="group" aria-label={tt("reg.payment")}>
      {(["cash","card","mixed","oil"] as const).map(x=>
@@ -444,7 +446,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
 
     </div>
    </details>
-   <div className="modern-action-dock" data-testid="registration-action-dock">
+   <div className="modern-action-dock" style={manager?undefined:{position:"static"}} data-testid="registration-action-dock">
     <div className="modern-dock-total"><span>{tt("reg.total")}</span><strong dir="ltr">{preset||manualMode?money(Math.max(0,price)):"—"}</strong></div>
     <button className="btn-primary" type="submit" disabled={busy||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
    </div>
