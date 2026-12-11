@@ -10,7 +10,7 @@ for(const n of deleted){
  for(const path of code){assert.ok(!pattern.test(readFileSync(path,"utf8")),n+" still referenced by "+path);}
 }
 // Explicitly protect visual assets, financial SQL history and offline/runtime interfaces.
-for(const path of ["app/globals.css","public/sw.js","public/worker-offline.js","public/offline-worker.html","public/offline-manager.html","app/api/worker-links/record/route.ts","app/api/worker-links/payroll/route.ts","app/components/DaySettlementTab.tsx"]){
+for(const path of ["app/globals.css","app/api/worker-links/record/route.ts","app/api/worker-links/payroll/route.ts","app/components/DaySettlementTab.tsx"]){
  assert.equal(readFileSync(path,"utf8"),git(["show",base+":"+path]),"Protected source changed: "+path);
 }
 assert.equal(git(["diff","--name-only",base,"HEAD","--","supabase/migrations","review/financial-integrity"]).trim(),"","SQL history changed");

@@ -13,7 +13,7 @@ const assert=require("node:assert/strict");
    {id:"22222222-2222-4222-8222-222222222222",car_type:"سيارة كبيرة",service_type:"غسيل كامل",amount:30}
   ],addons:[]};
  const html=fs.readFileSync("public/offline-worker.html","utf8");
- let showOffline=false;
+ let showOffline=false,allowReceipt=false;const sent=[];
  await page.route("**/w/"+TOKEN,async route=>{
   if(showOffline)await route.fulfill({contentType:"text/html",body:html});
   else await route.continue();
@@ -23,7 +23,7 @@ const assert=require("node:assert/strict");
   if(op.endsWith("/catalog"))json=catalog;
   else if(op.endsWith("/summary"))json={days:[]};
   else if(op.endsWith("/active"))json={cars:[]};
-  else if(op.endsWith("/record"))json={ok:true,id:"fake"};
+  else if(op.endsWith("/record")){sent.push(route.request().postDataJSON());json=allowReceipt?{ok:true,id:"fake"}:{ok:false};}
   await route.fulfill({json});
  });
  await page.goto(url);
@@ -56,8 +56,8 @@ const assert=require("node:assert/strict");
  assert.equal(await page.getByLabel("Price for this car (SAR)").inputValue(),"55");
  assert.equal(await page.getByLabel("Cash amount").inputValue(),"20");
  assert.equal(await page.getByLabel("POS amount").inputValue(),"35");
- await page.getByRole("button",{name:"Save car on device"}).click();
- await page.getByText("Car saved on device; it will sync when online.").waitFor();
+ await page.getByRole("button",{name:"Register car",exact:true}).click();
+ await page.getByText("Car registered successfully.",{exact:true}).waitFor();
  const rows=await page.evaluate(async()=>{
   const request=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);
   return await new Promise((resolve,reject)=>{
@@ -80,6 +80,12 @@ const assert=require("node:assert/strict");
  await page.getByRole("button",{name:"العربية"}).click();
  await page.getByRole("heading",{name:/تسجيل السيارات/}).waitFor();
  assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
- console.log("Offline worker AES-GCM v2 queue, truck manual price, mixed payment, three languages: passed");
+ assert.equal(await page.locator("#count").count(),0);
+ assert.equal(await page.locator("#reconnect").count(),0);
+ allowReceipt=true;showOffline=false;
+ await page.reload();
+ await page.waitForFunction(async()=>{const request=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);return await new Promise(resolve=>{request.onsuccess=()=>{const db=request.result;const get=db.transaction("records","readonly").objectStore("records").count();get.onsuccess=()=>{db.close();resolve(get.result===0);};};request.onerror=()=>resolve(false);});});
+ assert.ok(sent.length>=1);assert.ok(sent.every(p=>p.mutationId===rows[0].id));assert.ok(sent.every(p=>p.cash===20&&p.card===35));
+ console.log("Offline worker: encrypted queue survives reload, confirmed receipt, original UUID and mixed payment passed");
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

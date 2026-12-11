@@ -20,7 +20,8 @@ export type WorkerDraft={
 type Stored={id:string;linkHash:string;iv:number[];cipher:number[];createdAt:string};
 type StoredDraft={hash:string;iv:number[];cipher:number[];savedAt:number};
 const DATABASE="bright-carwash-worker-encrypted-outbox-v1";
-const LIMIT=100;
+const LIMIT=1000;
+export async function requestWorkerStoragePersistence(){try{if(navigator.storage?.persisted&&await navigator.storage.persisted())return true;return await navigator.storage?.persist?.()===true;}catch{return false;}}
 
 function result<T>(request:IDBRequest<T>):Promise<T>{
  return new Promise((resolve,reject)=>{

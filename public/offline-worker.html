@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="referrer" content="no-referrer"/>
-<title>Wankin mota — offline</title>
+<title>Wankin mota</title>
 <script>(function(){
  var v="en";try{v=localStorage.getItem("bright_carwash_worker_lang_v1")||"en"}catch{}
  if(v!=="ha-NG"&&v!=="en"&&v!=="ar")v="en";
@@ -46,10 +46,10 @@ button,summary{font-family:inherit}
    <button type="button" data-locale="ar" aria-pressed="false">العربية</button>
   </div>
  </header>
- <p class="muted" data-i18n="offline.subtitle">Rijista ba tare da intanet ba</p>
+ 
  <div id="status" role="status"></div><div id="error" role="alert"></div>
- <p id="count" class="muted"></p>
- <button type="button" id="reconnect" data-i18n="offline.reconnect">Komawa a daidaita bayanai</button>
+ 
+ 
 </section>
 <form class="card" id="form" hidden novalidate>
  <label data-i18n="reg.vehicle">Nau'in mota</label>
@@ -94,6 +94,6 @@ button,summary{font-family:inherit}
   <label for="phone" data-i18n="reg.phone">Lambar wayar abokin ciniki (zaɓi ne)</label>
   <input id="phone" type="tel" inputmode="tel" placeholder="05XXXXXXXX"/>
  </details>
- <button id="save" type="submit" data-i18n="offline.save">Ajiye motar a waya</button>
+ <button id="save" type="submit" data-i18n="reg.save">Ajiye motar a waya</button>
 </form>
 </main><script src="/worker-offline.js" defer></script></body></html>

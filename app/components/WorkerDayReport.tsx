@@ -54,7 +54,7 @@ export function WorkerDayReport({date,token,manager=false,locale="ar",queued,onS
   <label className="form-label">{tt("report.pos")}<input type="number" min="0" step=".01" inputMode="decimal" required value={card} onChange={e=>setCard(e.target.value)}/></label>
   <label className="form-label">{tt("report.terminal")}<input type="number" min="0" step=".01" inputMode="decimal" required value={terminal} onChange={e=>setTerminal(e.target.value)}/></label>
   <label className="form-label">{tt("report.photo")}<input type="file" accept="image/*" capture="environment" required onChange={e=>setPhoto(e.target.files?.[0]||null)}/>{photo&&<span className="modern-success block text-xs">{photo.name}</span>}</label>
-  {queued>0&&<p className="txt-warning text-sm">{tt("report.waitSync")}</p>}
+  {queued>0&&<p className="txt-warning text-sm">{tt("report.retry")}</p>}
   {error&&<p className="txt-danger" role="alert">{workerMessage(locale,error,"error.report")}</p>}
   <button type="submit" className="btn-primary w-full" disabled={busy||queued>0||!photo}>{busy?tt("report.sending"):tt("report.send")}</button>
  </form>;

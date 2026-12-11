@@ -45,7 +45,7 @@
   const oldCash=$("cash")?.value,oldCard=$("card")?.value;
   document.documentElement.lang=lang;
   document.documentElement.dir=lang==="ar"?"rtl":"ltr";
-  if(workerMode)document.title=t("reg.title")+" — "+t("offline.subtitle");
+  if(workerMode)document.title=t("reg.title");
   for(const el of document.querySelectorAll("[data-i18n]")){
    const key=el.getAttribute("data-i18n");
    el.textContent=t(key);
@@ -192,7 +192,7 @@
   setManual(noOfficial);
   if(noOfficial&&catalog.manualServiceEnabled===false){
    $("save").disabled=true;notify("error.customDisabled",true);
-  }else{$("save").disabled=false;notify("offline.queueSafe");}
+  }else{$("save").disabled=false;}
  }
  for(const button of document.querySelectorAll("[data-car]"))
   button.addEventListener("click",()=>chooseType(button.dataset.car));
@@ -220,7 +220,7 @@
  async function refresh(){
   if(!db||!hash)return;
   const rows=await reqResult(db.transaction("records","readonly").objectStore("records").getAll());
-  $("count").textContent=t("offline.pending",{n:rows.filter(x=>x.linkHash===hash).length});
+  if($("count"))$("count").textContent="";
  }
  async function deviceKey(){
   const candidate=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
@@ -229,17 +229,38 @@
   if(!row)tx.objectStore("keys").put({id:"device",key:candidate});
   await done;return row?.key||candidate;
  }
- $("reconnect").addEventListener("click",()=>{
-  if(navigator.onLine)location.reload();
-  else notify("offline.noNet");
- });
- window.addEventListener("online",()=>{
-  notify("offline.online");
-  // Re-open the original capability link so the encrypted queue replays automatically.
-  setTimeout(()=>{if(navigator.onLine)location.reload();},250);
- });
+ let saving=false,syncing=false,retryAfter=0;
+ async function replay(){
+  if(!workerMode||saving||syncing||!navigator.onLine||document.hidden||Date.now()<retryAfter)return;
+  syncing=true;
+  try{
+   const rows=await reqResult(db.transaction("records","readonly").objectStore("records").getAll());
+   const key=await deviceKey();
+   for(const row of rows.filter(x=>x.linkHash===hash).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))){
+    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(row.iv)},key,new Uint8Array(row.cipher));
+    const payload=JSON.parse(new TextDecoder().decode(plain));
+    const response=await fetch("/api/worker-links/record",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,token}),cache:"no-store",signal:AbortSignal.timeout(15000)});
+    const receipt=await response.json().catch(()=>null);
+    if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){
+     const tx=db.transaction("records","readwrite"),done=txDone(tx);tx.objectStore("records").delete(row.id);await done;continue;
+    }
+    if(response.status===429){retryAfter=Date.now()+65000;break;}
+    if(response.status>=500||response.ok){retryAfter=Date.now()+10000;break;}
+    notify("error.rejected",true);retryAfter=Date.now()+60000;
+   }
+  }catch{retryAfter=Date.now()+10000;}finally{syncing=false;}
+ }
+ function resume(){
+  if(workerMode){void replay();return;}
+  if(navigator.onLine&&!saving&&!$("notes").value&&!$("phone").value&&!manualMode)location.reload();
+ }
+ window.addEventListener("online",resume);
+ window.addEventListener("pageshow",()=>{if(workerMode)void replay();});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)resume();});
+ if(workerMode)window.setInterval(()=>void replay(),10000);
+ try{void navigator.storage?.persist?.().catch(()=>{});}catch{}
  $("form").addEventListener("submit",async event=>{
-  event.preventDefault();
+  event.preventDefault();if(saving)return;
   const base=manualMode?manualPrice():Number(selectedPreset()?.amount||0);
   const net=price(),cash=Number($("cash").value),card=Number($("card").value);
   const discountValue=0;
@@ -265,27 +286,28 @@
    ...(manualMode?{oneTime:{enabled:true,carType,service:$("manual-service").value,
     price:Math.round(base*100)/100,addons:[],reason:"Manual price entered offline"}}:{})
   };
-  $("save").disabled=true;
+  saving=true;$("save").disabled=true;
   try{
-   const rows=await reqResult(db.transaction("records","readonly").objectStore("records").getAll());
-   if(rows.length>=100)throw Error("Queue full");
    const key=await deviceKey(),iv=crypto.getRandomValues(new Uint8Array(12));
    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,
     new TextEncoder().encode(JSON.stringify(payload))));
    const tx=db.transaction("records","readwrite"),done=txDone(tx);
-   tx.objectStore("records").add({id:payload.mutationId,linkHash:hash,createdAt:new Date().toISOString(),
+   const records=tx.objectStore("records");
+   const count=await reqResult(records.count());
+   if(count>=1000){tx.abort();await done.catch(()=>{});throw Error("Queue full");}
+   records.add({id:payload.mutationId,linkHash:hash,createdAt:new Date().toISOString(),
     iv:Array.from(iv),cipher:Array.from(cipher)});
    await done;
    $("notes").value="";$("phone").value="";
    if(workerMode){carType="";$("service-panel").hidden=true;
     for(const btn of document.querySelectorAll("[data-car]"))btn.setAttribute("aria-pressed","false");}
    setManual(false);update();
-   await refresh();notify("offline.saved");
+   await refresh();notify("reg.success");
   }catch(err){notify(err?.message==="Queue full"?"offline.limit":"offline.failure",true);}
-  finally{$("save").disabled=false;}
+  finally{saving=false;$("save").disabled=false;if(workerMode&&navigator.onLine)void replay();}
  });
  $("form").hidden=false;drawPresets();drawAddons();update();await refresh();
- if(workerMode)notify("offline.queueSafe");
+ if(workerMode)void replay();
 })().catch(()=>{
  document.documentElement.removeAttribute("data-worker-locale-pending");
  const err=document.getElementById("error");

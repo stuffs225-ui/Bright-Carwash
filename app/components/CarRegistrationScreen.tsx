@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,storeWorkerDraft,loadWorkerDraft,deleteWorkerDraft,type WorkerSubmission,type WorkerDraft} from "@/lib/workerOfflineQueue";
+import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
 import {normalizeSaudiMobile} from "@/lib/phone";
 import {supabase} from "@/lib/supabaseClient";
 import {RECENT_SERVICE_STORAGE_KEY,parseRecentByCar,recommendedForCar,recentPresetForCar,type RecentByCar}
@@ -57,7 +57,6 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [busy,setBusy]=useState(false);
  const [bulk,setBulk]=useState(false);
  const [loading,setLoading]=useState(true);
- const [draftReady,setDraftReady]=useState(false);
  const [presetId,setPresetId]=useState("");
  const [carType,setCarType]=useState("");
  const [recentByCar,setRecentByCar]=useState<RecentByCar>({});
@@ -75,7 +74,6 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [selectedAddons,setSelectedAddons]=useState<string[]>([]);
  const [method,setMethod]=useState<"cash"|"card"|"mixed">("cash");
  const [queued,setQueued]=useState(0);
- const [syncing,setSyncing]=useState(false);
  const [cash,setCash]=useState("");
  const [card,setCard]=useState("");
  const [customerPhone,setCustomerPhone]=useState("");
@@ -85,14 +83,13 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [error,setError]=useState("");
  const syncActive=useRef(false);
  const savingNow=useRef(false);
- const skipRestoredPayment=useRef(false);
- // Keep the same idempotency key if online direct submission has an uncertain outcome.
- const directPending=useRef<WorkerSubmission|null>(null);
+ const retryAfter=useRef(0);
+ const queueCount=useRef(0);
  const [view,setView]=useState<"register"|"payroll">("register");
  const [payrollUnread,setPayrollUnread]=useState(false);
  const notifyPayroll=useCallback(()=>setPayrollUnread(true),[]);
  const safeToken=manager||/^[a-f0-9]{64}$/.test(token);
- useEffect(()=>{if(!loading&&(draftReady||invalid))onReady?.();},[draftReady,invalid,loading,onReady]);
+ useEffect(()=>{if(!loading)onReady?.();},[loading,onReady]);
 
  useEffect(()=>{
   let cancelled=false;
@@ -109,7 +106,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      method:"POST",headers,body:JSON.stringify(manager?{}:{token}),cache:"no-store"
     });
     const info=await res.json().catch(()=>({}));
-    if(!res.ok)throw Error(info.error||"الرابط غير صالح");
+    if(!res.ok){if([400,401,403,410].includes(res.status)){if(!cancelled)setInvalid(info.error||"الرابط غير صالح");return;}throw Error(info.error||"تعذر تحميل البيانات");}
     if(!cancelled){
      setCatalog(info);
      if(info.presets?.length){
@@ -118,12 +115,12 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
       setPresetId("");setCarType("");setShowServiceChoices(false);
       if(lastPayment==="cash"||lastPayment==="card"||lastPayment==="mixed")setMethod(lastPayment);
      }
-     if(outboxKey)void storeWorkerCatalog(outboxKey,info).catch(()=>setError("التخزين الآمن غير متاح على هذا الجهاز؛ يلزم الإنترنت عند التسجيل."));
+     if(outboxKey)void storeWorkerCatalog(outboxKey,info).catch(()=>setError(tt("error.localSave")));
     }
    }catch(e){
     const fallback=outboxKey?await loadWorkerCatalog(outboxKey).catch(()=>null):null;
     if(!cancelled){
-     if(fallback){setCatalog(fallback);setStatus("أنت دون اتصال. التسجيلات ستُزامن تلقائيًا.");}
+     if(fallback){setCatalog(fallback);}
      else setInvalid(e instanceof Error?e.message:"تعذر فتح الرابط");
     }
    }
@@ -143,100 +140,52 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  },[safeToken,manager]);
 
  const replay=useCallback(async()=>{
-  if(!outboxKey||syncActive.current||!navigator.onLine)return {sent:0,remaining:queued,blocked:0};
-  syncActive.current=true;setSyncing(true);
+  if(!outboxKey||syncActive.current||!navigator.onLine||Date.now()<retryAfter.current)return;
+  syncActive.current=true;
   let sent=0,blocked=0;
   try{
    const rows=await listWorkerRecords(outboxKey);
+   queueCount.current=rows.length;setQueued(rows.length);
    let bearer="";
-   if(manager){
+   if(manager&&rows.length){
     const {data:{session}}=await supabase.auth.getSession();
-    if(!session)throw Error("جلسة المدير غير متاحة حاليًا؛ العمليات محفوظة محليًا");
+    if(!session)return;
     bearer=session.access_token;
    }
    for(const row of rows){
     try{
      const response=await fetch("/api/worker-links/record",{
-      method:"POST",headers:{"content-type":"application/json",
-       ...(manager?{authorization:"Bearer "+bearer}:{})},
-      body:JSON.stringify({...row.payload,...(manager?{}:{token})}),cache:"no-store"
+      method:"POST",headers:{"content-type":"application/json",...(manager?{authorization:"Bearer "+bearer}:{})},
+      body:JSON.stringify({...row.payload,...(manager?{}:{token})}),cache:"no-store",
+      signal:AbortSignal.timeout(15000)
      });
-     if(response.ok){await deleteWorkerRecord(row.id);sent++;continue;}
-     if(response.status===429||response.status>=500)break;
+     const receipt=await response.json().catch(()=>null);
+     if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){
+      await deleteWorkerRecord(row.id);sent++;continue;
+     }
+     if(response.status===429){retryAfter.current=Date.now()+65000;break;}
+     if(response.status>=500||response.ok){retryAfter.current=Date.now()+10000;break;}
      blocked++;
-     // Rejected items are never discarded automatically: owner can review.
-    }catch{break;}
+    }catch{retryAfter.current=Date.now()+10000;break;}
    }
    const remaining=(await listWorkerRecords(outboxKey)).length;
-   setQueued(remaining);
-   if(blocked)setError("هناك تسجيلات معلقة رُفضت من السيرفر. اطلب من المدير مراجعة الرابط أو السعر؛ لم تُحذف البيانات.");
-   if(sent){
-    setSummaryVersion(v=>v+1);
-    window.dispatchEvent(new Event("carwash:data-changed"));
-    if(remaining===0)setStatus("تم تسجيل السيارة بنجاح.");
-   }
-   return {sent,remaining,blocked};
-  }catch(e){
-   setError(e instanceof Error?e.message:"فشلت المزامنة، ولا تزال العمليات محفوظة محليًا.");
-   return {sent,remaining:queued,blocked:0};
-  }finally{syncActive.current=false;setSyncing(false);}
- },[token,queued,manager,outboxKey]);
+   queueCount.current=remaining;setQueued(remaining);
+   if(blocked){retryAfter.current=Math.max(retryAfter.current,Date.now()+60000);setError(workerText(locale,"error.rejected"));}
+   if(sent){setSummaryVersion(v=>v+1);window.dispatchEvent(new Event("carwash:data-changed"));}
+  }catch{setError(workerText(locale,"error.localRead"));retryAfter.current=Date.now()+30000;}
+  finally{syncActive.current=false;}
+ },[token,manager,outboxKey,locale]);
  useEffect(()=>{
   if(!outboxKey)return;
-  let active=true;
-  void listWorkerRecords(outboxKey).then(rows=>{if(active)setQueued(rows.length);if(navigator.onLine)void replay();})
-   .catch(()=>{if(active)setError("تعذر قراءة السجل المحلي المشفر.");});
-  const onOnline=()=>{void replay();};
-  window.addEventListener("online",onOnline);
-  return()=>{active=false;window.removeEventListener("online",onOnline);};
- },[outboxKey,replay]);
-
- // Restore draft once the active price catalog is loaded, before a blank save can occur.
- useEffect(()=>{
-  let active=true;
-  setDraftReady(false);
-  if(!catalog)return()=>{active=false;};
-  if(!outboxKey){setDraftReady(true);return()=>{active=false;};}
-  void loadWorkerDraft(outboxKey).then(draft=>{
-   if(!active)return;
-   if(draft){
-    if(catalog.presets.some(p=>p.id===draft.presetId)){
-     setPresetId(draft.presetId);setCarType(draft.carType);
-    }else if(draft.carType==="شاحنة"||catalog.presets.some(p=>p.car_type===draft.carType)){
-     setCarType(draft.carType);setPresetId("");
-    }
-    const manualAllowed=manager||catalog.manualServiceEnabled!==false;
-    setManualMode(Boolean(draft.manualMode&&manualAllowed));
-    setShowServiceChoices(draft.showServiceChoices??Boolean(draft.manualMode));
-    setManualService(String(draft.manualService||"").slice(0,80));
-    setManualPrice(String(draft.manualPrice||"").slice(0,20));
-    setPriceReason(String(draft.priceReason||"").slice(0,300));
-    setSelectedAddons((Array.isArray(draft.selectedAddons)?draft.selectedAddons:[])
-     .filter(id=>catalog.addons.some(a=>a.id===id)));
-    if(draft.method==="cash"||draft.method==="card"||draft.method==="mixed")
-     setMethod(draft.method);
-    setCash(String(draft.cash||"").slice(0,20));
-    setCard(String(draft.card||"").slice(0,20));
-    setCustomerPhone(String(draft.customerPhone||"").slice(0,24));
-    setNotes(String(draft.notes||"").slice(0,500));
-    skipRestoredPayment.current=true;
-   }
-   setDraftReady(true);
-  }).catch(()=>{if(active)setDraftReady(true);});
-  return()=>{active=false;};
- },[catalog,outboxKey,manager]);
- useEffect(()=>{
-  if(!catalog||!draftReady||busy||!outboxKey)return;
-  const meaningful=Boolean(carType||presetId||customerPhone.trim()||notes.trim()||manualMode||
-   selectedAddons.length||method==="mixed");
-  const draft:WorkerDraft={presetId,carType,showServiceChoices,manualMode,manualService,manualPrice,
-   priceReason,selectedAddons,method,discount:"0",showDiscount:false,cash,card,customerPhone,notes};
-  const timer=window.setTimeout(()=>{
-   void (meaningful?storeWorkerDraft(outboxKey,draft):deleteWorkerDraft(outboxKey)).catch(()=>{});
-  },350);
-  return()=>window.clearTimeout(timer);
- },[catalog,draftReady,busy,outboxKey,presetId,carType,showServiceChoices,manualMode,manualService,
-  manualPrice,priceReason,selectedAddons,method,cash,card,customerPhone,notes]);
+  let live=true;
+  void requestWorkerStoragePersistence();
+  const run=()=>{if(live&&!document.hidden)void replay();};
+  void listWorkerRecords(outboxKey).then(rows=>{if(live){queueCount.current=rows.length;setQueued(rows.length);run();}}).catch(()=>{if(live)setError(workerText(locale,"error.localRead"));});
+  const tick=window.setInterval(()=>{if(queueCount.current>0)run();},10000);
+  window.addEventListener("online",run);window.addEventListener("pageshow",run);window.addEventListener("focus",run);
+  document.addEventListener("visibilitychange",run);
+  return()=>{live=false;window.clearInterval(tick);window.removeEventListener("online",run);window.removeEventListener("pageshow",run);window.removeEventListener("focus",run);document.removeEventListener("visibilitychange",run);};
+ },[outboxKey,replay,locale]);
 
  const preset=catalog?.presets.find(p=>p.id===presetId);
  const carChoices=[{name:"سيارة صغيرة"},{name:"سيارة كبيرة"},{name:"شاحنة"}] as const;
@@ -272,20 +221,18 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const price=rounded(basePrice+totalAddons+manualExtras-discountNumber);
  useEffect(()=>{
   if(!preset&&!manualMode)return;
-  if(!draftReady)return;
-  if(skipRestoredPayment.current){skipRestoredPayment.current=false;return;}
   if(method==="cash"){setCash(String(price));setCard("0");}
   else if(method==="card"){setCash("0");setCard(String(price));}
   else{
    const half=rounded(price/2);
    setCash(String(half));setCard(String(rounded(price-half)));
   }
- },[price,method,presetId,draftReady]);
+ },[price,method,presetId]);
 
  const paymentMismatch=method==="mixed"&&(!Number.isFinite(Number(cash))||!Number.isFinite(Number(card))||Number(cash)<0||Number(card)<0||rounded(Number(cash)+Number(card))!==price);
  async function submit(e:React.FormEvent){
   e.preventDefault();setError("");setStatus("");
-  if(!catalog||!draftReady||busy||savingNow.current||(!preset&&!manualMode))return;
+  if(!catalog||busy||savingNow.current||(!preset&&!manualMode))return;
   if(manualMode&&!manualServiceAllowed){setError("السعر الاستثنائي معطل في الإعدادات");return;}
   if(useException&&priceReason.trim().length<3){setError("اكتب سبب الخدمة أو السعر الاستثنائي");return;}
   if(manualMode&&(manualService.trim().length<2||!Number.isFinite(basePrice)||basePrice<=0||basePrice>5000)){
@@ -306,63 +253,20 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
   const id=crypto.randomUUID(); // Each car always receives its own immutable idempotency key.
-  const payload:WorkerSubmission=directPending.current??{...basis,mutationId:id,recordedAt:new Date().toISOString()};
+  const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString()};
   savingNow.current=true;setBusy(true);
   try{
-   // Prefer an encrypted write-ahead queue. Online-only direct submission is
-   // available if Safari/IndexedDB fails, but NEVER when offline or queue-full.
-   // All retries reuse the same idempotency key, including uncertain responses.
-   try{
-    await queueWorkerRecord(outboxKey,payload);
-    directPending.current=null;
-   }catch(storageError){
-    const detail=storageError instanceof Error?storageError.message:"";
-    if(!navigator.onLine||/queue limit reached|duplicate queued/i.test(detail))throw storageError;
-    directPending.current=payload;
-    const headers:Record<string,string>={"content-type":"application/json"};
-    if(manager){
-     const {data:{session}}=await supabase.auth.getSession();
-     if(!session)throw Error("جلسة المدير غير متاحة. لم يثبت حفظ السيارة.");
-     headers.authorization="Bearer "+session.access_token;
-    }
-    const response=await fetch("/api/worker-links/record",{
-     method:"POST",headers,credentials:"same-origin",cache:"no-store",
-     body:JSON.stringify({...payload,...(manager?{}:{token})})
-    });
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok){
-     // 4xx (except rate-limit) is a definitive rejection; a 5xx/429
-     // keeps the pending UUID so the next attempt cannot duplicate a car.
-     if(response.status<500&&response.status!==429)directPending.current=null;
-     throw Error(response.status>=500||response.status===429
-      ?"لم يتأكد تسجيل السيارة. أعد المحاولة من نفس الصفحة دون تحديثها كي تستخدم نفس رقم العملية."
-      :result.error||"السيرفر رفض تسجيل السيارة");
-    }
-    if(result.ok!==true||!result.id)
-     throw Error("لم يتأكد استلام التسجيل؛ أعد المحاولة من نفس الصفحة.");
-    directPending.current=null;
-    rememberServiceChoice();
-    await deleteWorkerDraft(outboxKey).catch(()=>{});
-    setNotes("");setSelectedAddons([]);
-    setManualMode(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
-    setManualService("");setManualPrice("");setCustomerPhone("");
-    setStatus("تم تسجيل السيارة بنجاح.");
-    setSummaryVersion(v=>v+1);
-    window.dispatchEvent(new Event("carwash:data-changed"));
-    window.scrollTo({top:0,behavior:"smooth"});
-    return;
-   }
-   setQueued((await listWorkerRecords(outboxKey)).length);
+   await queueWorkerRecord(outboxKey,payload);
+   queueCount.current+=1;setQueued(queueCount.current);
    rememberServiceChoice();
-   await deleteWorkerDraft(outboxKey).catch(()=>{});
-   setStatus("العملية محفوظة على هذا الجهاز؛ ستُرسل عند توفر الإنترنت.");
+   setStatus("تم تسجيل السيارة بنجاح.");
    setNotes("");setSelectedAddons([]);
    setManualMode(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
    setManualService("");setManualPrice("");setCustomerPhone("");
    if(navigator.onLine)void replay();
    window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
-   setError(e instanceof Error?e.message:"تعذر الحفظ الآمن؛ لم تُسجل السيارة.");
+   setError(tt("error.localSave"));
   }finally{savingNow.current=false;setBusy(false);}
  }
  return <main className="worker-screen min-h-screen px-3 sm:px-4 py-6 max-w-3xl mx-auto space-y-4"
@@ -386,11 +290,6 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   </nav>}
   {!manager&&safeToken&&!invalid&&!loading&&<div hidden={view!=="payroll"}><CrewPayroll token={token} locale={locale} refreshKey={summaryVersion} onNewActivity={notifyPayroll}/></div>}
   <div hidden={view==="payroll"&&!invalid} className="space-y-4">
-  {queued>0&&<section className="card space-y-2" role="status">
-    <p className="font-bold">{tt("reg.pending",{n:queued})}</p>
-
-    <button type="button" className="btn-secondary w-full" disabled={syncing||!navigator.onLine} onClick={()=>void replay()}>{syncing?tt("reg.syncing"):tt("reg.retry")}</button>
-   </section>}
   {!loading&&!invalid&&catalog&&<button type="button" className="btn-secondary"
    aria-pressed={bulk} disabled={busy} onClick={()=>setBulk(value=>!value)}>{bulkRegistrationLabel(locale,bulk)}</button>}
   {loading?<section className="card text-center">{tt("reg.loading")}</section>:
@@ -400,11 +299,10 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    setBusy(true);
    try{
     await queueWorkerRecords(outboxKey,payloads);
-    setQueued(count=>count+payloads.length);
+    queueCount.current+=payloads.length;setQueued(queueCount.current);
     if(navigator.onLine)void replay();
    }finally{setBusy(false);}
   }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4 modern-registration">
-   {!draftReady&&<p role="status">{tt("reg.draft")}</p>}
    {status&&<p className="rounded-lg p-3 text-sm modern-success" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
    {quickPresets.length>0&&<div className="space-y-2" data-testid="quick-vehicle-services">
@@ -540,7 +438,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    </details>
    <div className="modern-action-dock" data-testid="registration-action-dock">
     <div className="modern-dock-total"><span>{tt("reg.total")}</span><strong dir="ltr">{preset||manualMode?money(Math.max(0,price)):"—"}</strong></div>
-    <button className="btn-primary" type="submit" disabled={!draftReady||busy||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
+    <button className="btn-primary" type="submit" disabled={busy||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
    </div>
 
   </form>}
