@@ -1,6 +1,8 @@
 "use client";
 
-import {ExecutiveAnalytics} from "./ExecutiveAnalytics";
+import {ExecutiveAnalytics,type DashboardSection} from "./ExecutiveAnalytics";
+import {ReorderableTabs} from "./ReorderableTabs";
+import {LayoutDashboard,ChartNoAxesCombined,Wallet,FileChartColumn} from "lucide-react";
 import {revenueTrend,sparklinePath,previousDay} from "@/lib/revenueTrend";
 import "@/lib/chartRegistry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -84,6 +86,7 @@ function bucketByGranularity(daily: DailyRow[], granularity: Granularity): Daily
 }
 
 export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
+  const [dashboardSection,setDashboardSection]=useState<DashboardSection>("overview");
   const [todayKey,setTodayKey]=useState(()=>riyadhDayKey(new Date()));
   const now = new Date(todayKey+"T12:00:00+03:00");
   useEffect(()=>{const update=()=>setTodayKey(riyadhDayKey(new Date()));const id=window.setInterval(update,15000);document.addEventListener("visibilitychange",update);return()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",update);};},[]);
@@ -508,9 +511,11 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
   };
   if(!historyReady||loading)return <section className="card text-center py-6" role="status"><p>{historyError?"تعذر تحميل الأرقام المالية.":"جارٍ تجهيز الأرقام المالية..."}</p>{!historyError&&<div className="modern-skeleton-grid" aria-hidden="true">{[1,2,3,4].map(n=><span key={n}/>)}</div>}{historyError&&<button type="button" className="btn-secondary mt-3" onClick={()=>{setLoading(true);setHistoryError(false);void loadHistory();}}>إعادة المحاولة</button>}</section>;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 dashboard-hub" dir="rtl">
+      <ReorderableTabs<DashboardSection> items={[{id:"overview",label:"نظرة عامة",icon:<LayoutDashboard/>},{id:"performance",label:"الأداء والتحليلات",icon:<ChartNoAxesCombined/>},{id:"profitability",label:"الربحية والتكاليف",icon:<Wallet/>},{id:"reports",label:"التقارير والسجل",icon:<FileChartColumn/>}]} active={dashboardSection} onSelect={setDashboardSection} storageKey="bright_carwash_dashboard_tab_order_v1" label="أقسام اللوحة الرئيسية" className="carwash-inner-tabs crew-section-tabs dashboard-section-tabs no-print" testId="dashboard-section-tabs"/>
       {historyError&&<p className="txt-warning text-xs" role="status">تعذر التحديث؛ المعروض آخر بيانات ناجحة.</p>}
       {historyError&&<button className="btn-secondary" onClick={()=>void loadHistory()}>إعادة التحديث</button>}
+      {dashboardSection==="overview"&&<div className="carwash-inner-panel space-y-4" data-testid="dashboard-overview">
       <div className="modern-section-head"><h2 className="section-title mb-0">الإيرادات</h2><button type="button" className="btn-secondary text-xs" aria-expanded={showRevenueSettings} onClick={()=>setShowRevenueSettings(v=>!v)}>تخصيص البطاقات</button></div>
       {showRevenueSettings&&<div className="card space-y-2">{revenueOrder.map((key,i)=><div key={key} className="flex items-center gap-2"><label className="flex-1"><input type="checkbox" checked={!hiddenRevenue.includes(key)} disabled={!hiddenRevenue.includes(key)&&hiddenRevenue.length===3} onChange={()=>saveLayout(revenueOrder,hiddenRevenue.includes(key)?hiddenRevenue.filter(x=>x!==key):[...hiddenRevenue,key])}/> {periodLabels[key]}</label><button type="button" className="btn-secondary" disabled={!i} onClick={()=>moveRevenue(i,-1)} aria-label={"تقديم "+periodLabels[key]}>↑</button><button type="button" className="btn-secondary" disabled={i===3} onClick={()=>moveRevenue(i,1)} aria-label={"تأخير "+periodLabels[key]}>↓</button></div>)}<button type="button" className="btn-secondary" onClick={()=>saveLayout(defaults,[])}>استعادة البطاقات</button></div>}
       <section className="revenue-grid modern-revenue-grid" aria-label="الإيرادات حسب الفترة">
@@ -518,6 +523,8 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
       </section>
 
       <details className="card modern-disclosure"><summary className="expense-section-summary"><span>تنبيهات التشغيل والموازنات</span><span className="expense-chevron">⌄</span></summary><div className="mt-3"><AlertsTab isOwner/></div></details>
+      </div>}
+      {dashboardSection==="profitability"&&<div className="carwash-inner-panel space-y-3" data-testid="dashboard-margin">
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="metric-card tone-cyan">
           <span className="metric-label">هامش النتيجة المسجلة — سنوي</span>
@@ -532,7 +539,9 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
       </section>
 
       <details className="card text-sm"><summary className="font-bold cursor-pointer">ماذا يعني هامش النتيجة المسجلة؟</summary><p className="mt-2">إذا كانت الإيرادات 1,000 ريال والمصروفات المسجلة 700 ريال، فالنتيجة 300 ريال والهامش 30%. أي يتبقى 30 ريالًا من كل 100 ريال إيراد. الهامش السالب يعني أن المصروفات المسجلة تجاوزت الإيرادات. إذا لم توجد إيرادات فالنسبة غير متاحة.</p><p className="txt-muted mt-2">{OPERATING_RESULT_NOTE} هذا مؤشر للنتيجة المسجلة، وليس صافي ربح نهائيًا، ولا يغير النقد المحصل.</p></details>
-      <ExecutiveAnalytics entries={allEntries} expenses={allExpenses} today={trendToday} onOpenDay={onOpenDay}/>
+      </div>}
+      <ExecutiveAnalytics section={dashboardSection} entries={allEntries} expenses={allExpenses} today={trendToday} onOpenDay={onOpenDay}/>
+      {dashboardSection==="reports"&&<div className="carwash-inner-panel space-y-4" data-testid="dashboard-reports">
       {/* فلاتر */}
       <section className="card no-print">
         <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
@@ -732,6 +741,7 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
         </div>
       </section>
 
+      </div>}
       {kpiDetails && (
         <Modal title={({
           cars:"تفاصيل عدد السيارات",revenue:"تفاصيل إجمالي التحصيل",expenses:"تفاصيل المصروفات",

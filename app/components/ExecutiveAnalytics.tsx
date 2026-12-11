@@ -10,7 +10,8 @@ import {summarize,equalComparison,shiftDay,monthLast,monthForecast,hourlyActivit
 const fmt=formatCurrency;
 const days=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 function Stat({label,value}:{label:string;value:string|number}){return <div className="modern-mini-stat"><span>{label}</span><strong dir="ltr">{value}</strong></div>}
-export function ExecutiveAnalytics({entries,expenses,today,onOpenDay}:{entries:Entry[];expenses:Expense[];today:string;onOpenDay?:(d:string)=>void}){
+export type DashboardSection="overview"|"performance"|"profitability"|"reports";
+export function ExecutiveAnalytics({section,entries,expenses,today,onOpenDay}:{section:DashboardSection;entries:Entry[];expenses:Expense[];today:string;onOpenDay?:(d:string)=>void}){
  const [period,setPeriod]=useState("week"),[month,setMonth]=useState(today.slice(0,7)),[rank,setRank]=useState<"day"|"month">("day");
  const [materials,setMaterials]=useState<Record<string,number>>({});
  const [rent,setRent]=useState(""),[allocationStart,setAllocationStart]=useState(today.slice(0,7)),[allocationMonths,setAllocationMonths]=useState("12"),[plans,setPlans]=useState<Allocation[]>([]);
@@ -26,16 +27,23 @@ export function ExecutiveAnalytics({entries,expenses,today,onOpenDay}:{entries:E
  const rents=useMemo(()=>expenses.filter(fixedExpenseEligible),[expenses]);
  const prevMonth=shiftDay(month+"-01",-1).slice(0,7);
  const previousIncome=useMemo(()=>summarize(entries,expenses,prevMonth+"-01",monthLast(prevMonth)),[entries,expenses,prevMonth]);
- return <section className="card space-y-4 v3-executive" data-testid="executive-analytics">
-  <h2 className="section-title">مركز الإدارة التنفيذية</h2>
+ if(section==="reports")return null;
+ return <section className="card space-y-4 v3-executive carwash-inner-panel" data-testid="executive-analytics">
+  <h2 className="section-title">{section==="overview"?"ملخص اليوم":section==="performance"?"الأداء والتحليلات":"الربحية والتكاليف"}</h2>
+  {section==="overview"&&<>
   <div className="grid grid-cols-2 gap-2"><Stat label="إيرادات اليوم" value={fmt(data.today.revenue)}/><Stat label="السيارات" value={data.today.cars}/><Stat label="نقد" value={fmt(data.today.cash)}/><Stat label="شبكة" value={fmt(data.today.card)}/><Stat label="متوسط السيارة" value={fmt(data.today.avg)}/><Stat label="المصروفات المسجلة" value={fmt(data.today.expenses)}/></div>
   {onOpenDay&&<button className="btn-secondary w-full" onClick={()=>onOpenDay(today)}>فتح يوم العمل</button>}
+  </>}
+  {section==="performance"&&<>
   <details className="rounded-xl border p-3" open><summary className="font-bold cursor-pointer">مقارنة الفترات</summary><div className="space-y-2 mt-3"><select aria-label="فترة المقارنة" value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">اليوم مقابل أمس</option><option value="week">آخر 7 أيام</option><option value="month">الشهر حتى اليوم</option><option value="year">السنة حتى اليوم</option></select><p className="text-xs txt-muted">{start} — {today} مقابل {data.comparison.priorStart} — {data.comparison.priorEnd} (اليوم الحالي غير مكتمل)</p>
    {(["revenue","cars","expenses","net"] as const).map(key=><div className="grid grid-cols-3 gap-2 border-b py-2 text-sm" key={key}><span>{{revenue:"الإيرادات",cars:"السيارات",expenses:"المصروفات",net:"النتيجة المسجلة"}[key]}</span><strong>{key==="cars"?data.comparison.current[key]:fmt(data.comparison.current[key])}</strong><span className="txt-muted">{key==="cars"?data.comparison.prior[key]:fmt(data.comparison.prior[key])}</span></div>)}</div></details>
   <details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">ساعات الذروة — آخر 30 يومًا</summary><p className="text-xs txt-muted mt-2">حسب وقت تسجيل العملية، لا وقت وصول السيارة. تستبعد إضافات 23:59 المتأخرة.</p><div className="overflow-x-auto mt-2"><table className="text-xs" style={{minWidth:640}}><thead><tr><th>اليوم</th>{Array.from({length:24},(_,h)=><th key={h}>{h}</th>)}</tr></thead><tbody>{data.heat.map((row,i)=><tr key={i}><th>{days[i]}</th>{row.map((n,h)=><td key={h} title={days[i]+" "+h+":00 — "+n+" سيارة"} className="text-center p-1" style={{background:"rgba(46,139,109,"+(n/heatMax*0.55)+")"}}>{n||"·"}</td>)}</tr>)}</tbody></table></div></details>
   <div className="rounded-xl border p-3 space-y-2"><h3 className="font-bold">توقع إيرادات نهاية الشهر</h3><Stat label="التوقع (غير مضمون)" value={data.forecast.estimate===null?"بيانات غير كافية":fmt(data.forecast.estimate)}/><p className="text-xs txt-muted">متوسط الأيام التقويمية المكتملة × أيام الشهر؛ يتطلب 3 أيام مكتملة، ولا يمثل إيرادًا محققًا.</p></div>
   <details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">أفضل وأقل الفترات إيرادًا</summary><select aria-label="نوع ترتيب الفترات" value={rank} onChange={e=>setRank(e.target.value as "day"|"month")}><option value="day">الأيام المسجلة المكتملة</option><option value="month">الشهور المكتملة</option></select>{data.ranks.length?<div className="grid grid-cols-2 gap-2 mt-2"><Stat label={"الأعلى: "+data.ranks[0].key} value={fmt(data.ranks[0].revenue)}/><Stat label={"الأقل: "+data.ranks[data.ranks.length-1].key} value={fmt(data.ranks[data.ranks.length-1].revenue)}/></div>:<p className="txt-muted">لا توجد فترات مكتملة.</p>}</details>
-  <details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">قائمة الدخل الشهرية والتكلفة لكل سيارة</summary><label className="form-label mt-2">الشهر<input type="month" value={month} max={today.slice(0,7)} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
+  </>}
+  {section==="profitability"&&<>
+  <label className="form-label">شهر التحليل المالي<input type="month" value={month} max={today.slice(0,7)} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
+  <details className="rounded-xl border p-3" open><summary className="font-bold cursor-pointer">قائمة الدخل الشهرية والتكلفة لكل سيارة</summary>
   <div className="grid grid-cols-2 gap-2"><Stat label="الإيراد المسجل" value={fmt(data.income.revenue)}/><Stat label="المصروفات المسجلة" value={fmt(data.income.expenses)}/><Stat label="النتيجة المسجلة" value={fmt(data.income.net)}/><Stat label="المصروف لكل سيارة" value={data.income.costPerCar===null?"غير متاح":fmt(data.income.costPerCar)}/></div>
   <p className="text-sm mt-2">تكلفة السيارة في الشهر السابق ({prevMonth}): {previousIncome.costPerCar===null?"غير متاح":fmt(previousIncome.costPerCar)}</p><p className="text-xs txt-muted mt-2">كشف إداري من القيود الحالية، وليس قائمة دخل مدققة. لا يخصم الأجور مرة أخرى؛ الدفعات والسلف القديمة تحتاج مراجعة قبل تصنيفها كمصروفات تشغيل.</p>
   <ul className="divide-y">{data.groups.map(x=><li key={x.name} className="flex justify-between py-2 text-sm"><span>{x.name}</span><strong>{fmt(x.amount)}</strong></li>)}</ul>
@@ -53,5 +61,6 @@ export function ExecutiveAnalytics({entries,expenses,today,onOpenDay}:{entries:E
   {data.adjusted.invalid>0&&<p className="txt-muted text-sm">توجد قيود توزيع غير صالحة؛ راجعها قبل اعتماد أي نتيجة تقديرية.</p>}
   <button className="btn-secondary w-full" disabled={!assumptionsReady||configBusy} onClick={()=>void saveAssumptions()}>حفظ افتراضات التحليل فقط</button>
   {configMessage&&<p role="status" className="text-sm txt-muted">{configMessage}</p>}
+  </>}
  </section>;
 }

@@ -14,7 +14,7 @@ export function ExpensesHub(){
  });
  const [manualOpen,setManualOpen]=useState(false);
  return <div className="space-y-4" dir="rtl">
-  <ReorderableTabs items={[{"id":"expenses","label":"المصروفات"},{"id":"inventory","label":"المخزون والمواد"}].map(t=>({id:t.id as Section,label:t.label,icon:<NavIcon name={t.id as NavIconName}/>}))} active={tab} onSelect={setTab} storageKey="bright_carwash_expenses_tab_order_v1" label="المصروفات والمخزون" className="carwash-inner-tabs crew-section-tabs" testId="expense-section-tabs"/>
+  <ReorderableTabs items={[{"id":"expenses","label":"المصروفات"},{"id":"inventory","label":"المخزون والمواد"}].map(t=>({id:t.id as Section,label:t.label,icon:<NavIcon name={t.id as NavIconName}/>}))} active={tab} onSelect={setTab} storageKey="bright_carwash_expenses_tab_order_v1" label="المصروفات والمخزون" className="carwash-inner-tabs crew-section-tabs two-section-tabs" testId="expense-section-tabs"/>
   <div key={tab} className="carwash-inner-panel space-y-4">{tab==="expenses"?<ExpensesTab/>:<>
    <InventoryForecast/>
    <details className="card" onToggle={event=>setManualOpen(event.currentTarget.open)}>
