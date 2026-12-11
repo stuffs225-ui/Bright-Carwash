@@ -28,7 +28,13 @@ const assert=require("node:assert/strict");
   if(u.pathname.endsWith("/catalog"))data={label:"QA",presets:[preset],addons:[],discountLimit:0,manualServiceEnabled:true};
   if(u.pathname.endsWith("/summary"))data={today,days:[{date:today,status:"open",cars:1,cash:25,card:0,crew:10,undelivered:0}]};
   if(u.pathname.endsWith("/active"))data={ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,carsList:[],truncated:false};
-  if(u.pathname.endsWith("/payroll"))data={statement:payroll};
+  if(u.pathname.endsWith("/payroll")){
+   data={statement:payroll};
+   if(route.request().postDataJSON()?.token==="qa-worker-only"){
+    const last=new Date(Date.parse(today.slice(0,7)+"-01T12:00:00Z")-86400000).toISOString().slice(0,10);
+    data={statement:{startsOn:last,opening:0,earned:100,paid:70,balance:30,days:[{date:last,cars:8,earned:80,status:"approved"},{date:today,cars:2,earned:20,status:"open"}],bonuses:[],payments:[{id:"old-pay",date:last,cash:40,bank:30,at:last+"T12:00:00Z"}]}};
+   }
+  }
   if(u.pathname.endsWith("/day-report"))data={reportedDates:[],report:null,corrections:[],correctionsReady:true};
   await route.fulfill({json:data});
  });
@@ -51,6 +57,19 @@ const assert=require("node:assert/strict");
  await go("settings",page.getByTestId("settings-control-center"));await page.getByLabel("حجم الخط").selectOption("large");assert.equal(await page.locator("html").getAttribute("data-bright-scale"),"large");
  await page.getByLabel("حجم الخط").selectOption("normal");await page.getByLabel("لون الهوية").selectOption("teal");assert.equal(await page.locator("html").getAttribute("data-bright-accent"),"teal");
  await page.getByTestId("qa-sheet").click();await page.getByRole("dialog",{name:"QA modal"}).waitFor();assert.equal(await page.evaluate(()=>document.body.style.overflow),"hidden");await page.getByTestId("qa-sheet-last").focus();await page.keyboard.press("Tab");assert.equal(await page.evaluate(()=>document.activeElement.getAttribute("aria-label")),"إغلاق");await page.keyboard.press("Escape");assert.equal(await page.getByRole("dialog").count(),0);
+ await go("worker-payroll",page.getByTestId("worker-monthly-payroll"));
+ const wp=page.getByTestId("worker-monthly-payroll");
+ await wp.getByText("Earned this month",{exact:true}).waitFor();
+ assert.match(await wp.getByText("Earned this month",{exact:true}).locator("..").innerText(),/20\.00/);
+ assert.match(await wp.getByText("Received this month",{exact:true}).locator("..").innerText(),/0\.00/);
+ const archive=wp.getByRole("region",{name:"Previous months"});
+ await archive.getByRole("button").click();
+ assert.match(await archive.getByText("Cash",{exact:true}).locator("..").innerText(),/40\.00/);
+ assert.match(await archive.getByText("Transfer",{exact:true}).locator("..").innerText(),/30\.00/);
+ await archive.getByText("Payment history (1)",{exact:true}).click();
+ assert.match(await archive.innerText(),/Cash 40\.00 SAR/);
+ await archive.getByRole("button").click();
+ assert.equal(await archive.getByText("Payment history (1)",{exact:true}).count(),0);
  assert.deepEqual(errors,[]);console.log("MODERN MANAGER: six actual page groups, expense sheet, payroll, settings, mobile width and modal keyboard checks passed");
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
