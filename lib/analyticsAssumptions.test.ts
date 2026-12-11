@@ -1,0 +1,3 @@
+import {describe,it,expect} from "vitest";import {validAnalyticsAssumptions} from "./analyticsAssumptions";
+const plan={id:"11111111-1111-4111-8111-111111111111",start:"2026-12",months:12};
+describe("V3 assumptions validation",()=>{it("permits explicit zero without inventing defaults",()=>expect(validAnalyticsAssumptions({materials:{"A — B":0},plans:[plan]})).toEqual({materials:{"A — B":0},plans:[plan]}));it("rejects duplicate expense allocations and invalid amounts",()=>{expect(validAnalyticsAssumptions({materials:{},plans:[plan,plan]})).toBeNull();expect(validAnalyticsAssumptions({materials:{"A — B":-1},plans:[]})).toBeNull();});});

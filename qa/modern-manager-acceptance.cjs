@@ -38,6 +38,7 @@ const assert=require("node:assert/strict");
   if(u.pathname.endsWith("/day-report"))data={reportedDates:[],report:null,corrections:[],correctionsReady:true};
   await route.fulfill({json:data});
  });
+ await page.route("**/api/manager-analytics-assumptions",route=>route.fulfill({json:{config:{materials:{},plans:[]}}}));
  await page.route("**/api/manager-overview",route=>route.fulfill({json:{alerts:[],todayStatus:null}}));
  const go=async(key,selector)=>{await page.getByTestId("qa-page-"+key).click();await selector.waitFor({state:"visible"});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+4);assert.equal(overflow,false,key+" overflows viewport");};
  await page.goto("http://localhost:3000/qa-modern-manager");

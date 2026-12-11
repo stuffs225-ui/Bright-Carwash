@@ -1,4 +1,4 @@
-import {riyadhDayKey,registeredCrewWage,CREW_PAYROLL_START} from "./carwashCalendarDay";
+import {registeredCrewWage,CREW_PAYROLL_START} from "./carwashCalendarDay";
 import {canonicalExpenseType} from "./expenseCategories";
 import type {Entry,Expense} from "./types";
 const c=(v:number)=>Math.round(Number(v)*100);
@@ -54,15 +54,22 @@ export function expenseGroups(expenses:Expense[],month:string){
  return [...map].map(([name,value])=>({name,amount:money(value)})).sort((a,b)=>b.amount-a.amount);
 }
 export type Allocation={id:string;start:string;months:number};
+export const fixedExpenseEligible=(e:Pick<Expense,"expense_type"|"notes"|"recognition_kind">)=>["إيجار","رسوم وتراخيص","اشتراكات","تأمين"].includes(canonicalExpenseType(e.expense_type,e.notes))&&e.recognition_kind!=="salary_accrual";
 export function allocatedExpense(expenses:Expense[],month:string,plan:Allocation|null){
  const raw=expenseGroups(expenses,month).reduce((s,e)=>s+c(e.amount),0);
- const source=plan&&expenses.find(e=>e.id===plan.id&&canonicalExpenseType(e.expense_type,e.notes)==="إيجار");
+ const source=plan&&expenses.find(e=>e.id===plan.id&&fixedExpenseEligible(e));
  if(!plan||!source||!/^\d{4}-(0[1-9]|1[0-2])$/.test(plan.start)||!Number.isInteger(plan.months)||plan.months<1||plan.months>60||c(source.amount)<0)return null;
  const index=(m:string)=>Number(m.slice(0,4))*12+Number(m.slice(5,7))-1;
  const offset=index(month)-index(plan.start),amount=c(source.amount),share=Math.floor(amount/plan.months);
  const portion=offset>=0&&offset<plan.months?share+(offset===plan.months-1?amount-share*plan.months:0):0;
  const removed=expenseDay(source).slice(0,7)===month?amount:0;
  return {recorded:money(raw),removed:money(removed),allocated:money(portion),adjusted:money(raw-removed+portion)};
+}
+export function allocatedExpenses(expenses:Expense[],month:string,plans:Allocation[]){
+ const recorded=expenseGroups(expenses,month).reduce((s,e)=>s+c(e.amount),0);
+ const unique=new Set<string>();let removed=0,allocated=0,invalid=0;
+ for(const p of plans){if(unique.has(p.id)){invalid++;continue;}unique.add(p.id);const v=allocatedExpense(expenses,month,p);if(!v){invalid++;continue;}removed+=c(v.removed);allocated+=c(v.allocated);}
+ return {recorded:money(recorded),removed:money(removed),allocated:money(allocated),adjusted:money(recorded-removed+allocated),invalid};
 }
 export function serviceMargins(entries:Entry[],start:string,end:string,materialCosts:Record<string,number>){
  const map=new Map<string,{name:string;cars:number;revenue:number;wages:number;knownWages:number}>();

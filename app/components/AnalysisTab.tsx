@@ -167,7 +167,7 @@ export function AnalysisTab({onOpenDay}:{onOpenDay?:(day:string)=>void}={}) {
             readChanges<Entry>("entries",ENTRY_COLUMNS,previous?.entriesAt||0),
             readChanges<Expense>("expenses",EXPENSE_COLUMNS,previous?.expensesAt||0)
           ]);
-          const sameChanges=<T extends {id:string}>(old:HistoryRow<T>[],changes:HistoryRow<T>[])=>{const map=new Map(old.map(x=>[x.id,x]));return changes.every(x=>x.deleted_at?!map.has(x.id):map.get(x.id)?.updated_at===x.updated_at);};
+          const sameChanges=<T extends {id:string}>(old:HistoryRow<T>[],changes:HistoryRow<T>[])=>{const map=new Map(old.map(x=>[x.id,x]));return changes.every(x=>x.deleted_at?!map.has(x.id):JSON.stringify(map.get(x.id))===JSON.stringify(x));};
           const entries=previous&&sameChanges(previous.entries,entryChanges)?previous.entries:previous?mergeHistory(previous.entries,entryChanges):entryChanges;
           const expenses=previous&&sameChanges(previous.expenses,expenseChanges)?previous.expenses:previous?mergeHistory(previous.expenses,expenseChanges):expenseChanges;
           history.current={entries,expenses,entriesAt:latestUpdate(entryChanges,previous?.entriesAt),
