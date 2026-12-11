@@ -200,5 +200,8 @@
   "reg.confirmTitle": "Tabbatar da rajistar mota",
   "reg.groupConfirmTitle": "Tabbatar da motoci {n}",
   "reg.cancelConfirm": "Soke",
-  "reg.acceptConfirm": "Tabbatar da rajista"
+  "reg.acceptConfirm": "Tabbatar da rajista",
+  "reg.oil": "Rasidin mai",
+  "reg.oilHint": "Riyal 20 a hannu — babu ƙari; ladan ƙungiya riyal 10.",
+  "reg.oilChoose": "Zaɓi sabis daga jerin tukuna."
 }

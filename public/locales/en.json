@@ -200,5 +200,8 @@
   "reg.confirmTitle": "Confirm car registration",
   "reg.groupConfirmTitle": "Confirm {n} cars",
   "reg.cancelConfirm": "Cancel",
-  "reg.acceptConfirm": "Confirm registration"
+  "reg.acceptConfirm": "Confirm registration",
+  "reg.oil": "Oil shop voucher",
+  "reg.oilHint": "SAR 20 cash — no add-ons; team wage SAR 10.",
+  "reg.oilChoose": "Select a listed service first."
 }

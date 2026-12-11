@@ -73,7 +73,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [priceReason,setPriceReason]=useState("");
 
  const [selectedAddons,setSelectedAddons]=useState<string[]>([]);
- const [method,setMethod]=useState<"cash"|"card"|"mixed">("cash");
+ const [method,setMethod]=useState<"cash"|"card"|"mixed"|"oil">("cash");
  const [queued,setQueued]=useState(0);
  const [cash,setCash]=useState("");
  const [card,setCard]=useState("");
@@ -219,10 +219,11 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const manualExtras=0;
  const discountNumber=0;
  const basePrice=manualMode?Number(manualPrice||0):Number(preset?.amount||0);
- const price=rounded(basePrice+totalAddons+manualExtras-discountNumber);
+ const oil=method==="oil";
+ const price=oil?20:rounded(basePrice+totalAddons+manualExtras-discountNumber);
  useEffect(()=>{
   if(!preset&&!manualMode)return;
-  if(method==="cash"){setCash(String(price));setCard("0");}
+  if(method==="cash"||oil){setCash(String(price));setCard("0");}
   else if(method==="card"){setCash("0");setCard(String(price));}
   else{
    const half=rounded(price/2);
@@ -234,12 +235,13 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  async function submit(e:React.FormEvent){
   e.preventDefault();setError("");setStatus("");
   if(!catalog||busy||savingNow.current||(!preset&&!manualMode))return;
+  if(oil&&(!preset||manualMode)){setError(tt("reg.oilChoose"));return;}
   if(manualMode&&!manualServiceAllowed){setError("السعر الاستثنائي معطل في الإعدادات");return;}
   if(useException&&priceReason.trim().length<3){setError("اكتب سبب الخدمة أو السعر الاستثنائي");return;}
   if(manualMode&&(manualService.trim().length<2||!Number.isFinite(basePrice)||basePrice<=0||basePrice>5000)){
    setError("اسم الخدمة أو سعرها الاستثنائي غير صحيح");return;
   }
-  const c=Number(cash),d=Number(card),discountValue=0;
+  const c=oil?20:Number(cash),d=oil?0:Number(card),discountValue=0;
   if(!Number.isFinite(c)||!Number.isFinite(d)||c<0||d<0||
      rounded(c+d)!==price){
    setError("راجع مبلغ الكاش والشبكة؛ مجموع الدفع يجب أن يطابق السعر النهائي.");return;
@@ -247,14 +249,15 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   const phone=customerPhone.trim()?normalizeSaudiMobile(customerPhone):null;
   if(customerPhone.trim()&&!phone){setError("رقم جوال العميل غير صحيح. يمكنك تركه فارغًا.");return;}
   const basis={
-   presetId,addons:[...selectedAddons],cash:c,card:d,discount:discountValue,
+   presetId,addons:oil?[]:[...selectedAddons],cash:c,card:d,discount:discountValue,
+   ...(oil?{collectionSource:"oil_invoice" as const}:{}),
    display:{carType:carType||preset?.car_type||"",serviceType:manualMode?manualService.trim():preset?.service_type||""},
    notes,customerPhone:phone,whatsappConsent:!!phone,
    ...(useException?{oneTime:{enabled:true as const,carType:carType||preset?.car_type||"",
     service:manualMode?manualService.trim():preset?.service_type||"",
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
-  if(!await confirmRegistration({dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[tt("reg.cash"),money(c)],[tt("reg.pos"),money(d)]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):tt("reg.cash"),money(c)],[tt("reg.pos"),money(d)]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString()};
   savingNow.current=true;setBusy(true);
@@ -265,7 +268,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    setStatus("تم تسجيل السيارة بنجاح.");
    setNotes("");setSelectedAddons([]);
    setManualMode(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
-   setManualService("");setManualPrice("");setCustomerPhone("");
+   setManualService("");setManualPrice("");setCustomerPhone("");if(oil)setMethod("cash");
    if(navigator.onLine)void replay();
    window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
@@ -379,7 +382,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      </label>
     </div>}
    </div>}
-   {(preset||manualMode)&&(catalog?.addons.length||0)>0&&<details className="border rounded-lg p-3">
+   {!oil&&(preset||manualMode)&&(catalog?.addons.length||0)>0&&<details className="border rounded-lg p-3">
     <summary className="cursor-pointer font-semibold">{tt("reg.addons")}
      {selectedAddons.length>0&&<span className="ms-2 txt-muted">({selectedAddons.length})</span>}
     </summary>
@@ -399,19 +402,21 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    {(preset||manualMode)&&<>
    <div className="space-y-2">
     <p className="form-label">{tt("reg.payment")}</p>
-    <div className="payment-choice-grid" data-testid="payment-method-choices" role="group" aria-label={tt("reg.payment")}>
-     {(["cash","card","mixed"] as const).map(x=>
+    <div className="payment-choice-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}} data-testid="payment-method-choices" role="group" aria-label={tt("reg.payment")}>
+     {(["cash","card","mixed","oil"] as const).map(x=>
       <button type="button" key={x} className="payment-choice" data-method={x} aria-pressed={method===x}
        onClick={()=>{
+        if(x==="oil"){if(!preset){setError(tt("reg.oilChoose"));return;}setManualMode(false);setSelectedAddons([]);setPriceReason("");setError("");}
         setMethod(x);
-        try{localStorage.setItem("carwash_last_payment_v1",x);}catch{}
+        try{localStorage.setItem("carwash_last_payment_v1",x==="oil"?"cash":x);}catch{}
        }}>
        <PaymentIcon method={x}/>
-       <span>{x==="cash"?tt("reg.cash"):x==="card"?tt("reg.pos"):tt("reg.mixed")}</span>
+       <span>{x==="cash"?tt("reg.cash"):x==="card"?tt("reg.pos"):x==="oil"?tt("reg.oil"):tt("reg.mixed")}</span>
        <svg className="payment-selected-mark" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-7"/></svg>
       </button>)}
     </div>
    </div>
+   {oil&&<p className="txt-muted text-sm" data-testid="oil-invoice-hint">{tt("reg.oilHint")}</p>}
    {method==="mixed"&&<div className="grid grid-cols-2 gap-3 mixed-payment-fields">
     <label className="form-label">{tt("reg.cashAmount")}
      <input aria-invalid={paymentMismatch} aria-describedby={paymentMismatch?"payment-error":undefined} style={paymentMismatch?{borderColor:"#d92d20",borderWidth:2}:undefined} type="number" inputMode="decimal" min="0" step=".01" value={cash}

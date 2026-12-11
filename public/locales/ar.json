@@ -200,5 +200,8 @@
   "reg.confirmTitle": "تأكيد تسجيل السيارة",
   "reg.groupConfirmTitle": "تأكيد تسجيل {n} سيارة",
   "reg.cancelConfirm": "إلغاء",
-  "reg.acceptConfirm": "تأكيد التسجيل"
+  "reg.acceptConfirm": "تأكيد التسجيل",
+  "reg.oil": "فاتورة الزيت",
+  "reg.oilHint": "20 ريال نقدًا — دون إضافات، ومستحق الفريق 10 ريالات.",
+  "reg.oilChoose": "اختر خدمة من القائمة أولًا."
 }

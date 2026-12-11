@@ -30,7 +30,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <label>طريقة الدفع</label><div class="choice" id="payment-method">
 <button type="button" data-method="cash" aria-pressed="true">كاش</button>
 <button type="button" data-method="card" aria-pressed="false">شبكة</button>
-<button type="button" data-method="mixed" aria-pressed="false">مختلط</button></div>
+<button type="button" data-method="mixed" aria-pressed="false">مختلط</button>
+<button type="button" data-method="oil" aria-pressed="false" data-i18n="reg.oil">🛢️ فاتورة الزيت</button></div>
 <div id="mixed" hidden><label for="cash">كاش</label><input id="cash" type="number" inputmode="decimal" min="0" step=".01"/>
 <label for="card">شبكة</label><input id="card" type="number" inputmode="decimal" min="0" step=".01"/></div>
 <div class="total">الإجمالي: <span id="total"></span></div>

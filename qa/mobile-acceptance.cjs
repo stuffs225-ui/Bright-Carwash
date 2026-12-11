@@ -76,7 +76,7 @@ const assert=require('node:assert/strict');
  assert.equal(await page.getByPlaceholder('05XXXXXXXX').inputValue(),'');
  checks.push('Unsubmitted form does not survive reload (owner requirement)');
  const paymentChoices=page.getByTestId('payment-method-choices');
- assert.equal(await paymentChoices.getByRole('button').count(),3);
+ assert.equal(await paymentChoices.getByRole('button').count(),4);
  for(const key of ['cash','card','mixed']){
   const option=paymentChoices.locator('[data-method="'+key+'"]');
   assert.equal(await option.locator('svg[aria-hidden="true"]').count(),2);

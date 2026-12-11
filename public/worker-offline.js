@@ -189,6 +189,7 @@ function confirmRegistration(copy){
  }
  const manualPrice=()=>Number($("manual-price")?.value||0);
  const price=()=>{
+  if(method==="oil")return 20;
   const base=manualMode?manualPrice():Number(selectedPreset()?.amount||0);
   const extra=addons.filter(a=>document.querySelector('[data-addon="'+a.id+'"]')?.checked)
     .reduce((sum,a)=>sum+Number(a.price),0);
@@ -198,7 +199,7 @@ function confirmRegistration(copy){
   if(!catalog)return;
   const total=price();
   $("total").textContent=money(Math.max(0,total));
-  if(method==="cash"){$("cash").value=String(total);$("card").value="0";}
+  if(method==="cash"||method==="oil"){$("cash").value=String(total);$("card").value="0";}
   else if(method==="card"){$("cash").value="0";$("card").value=String(total);}
   else{const half=Math.round(total*50)/100;$("cash").value=String(half);
    $("card").value=String(Math.round((total-half)*100)/100);}
@@ -245,7 +246,9 @@ function confirmRegistration(copy){
  if($("manual-price"))$("manual-price").addEventListener("input",update);
  for(const button of $("payment-method").querySelectorAll("button")){
   button.addEventListener("click",()=>{
+   if(button.dataset.method==="oil"){if(!selectedPreset())return notify("reg.oilChoose",true);setManual(false);for(const box of $("addons").querySelectorAll("input"))box.checked=false;}
    method=button.dataset.method;
+   $("addons").hidden=method==="oil";
    $("mixed").hidden=method!=="mixed";
    for(const item of $("payment-method").querySelectorAll("button"))
     item.setAttribute("aria-pressed",String(item===button));
@@ -297,7 +300,9 @@ function confirmRegistration(copy){
  $("form").addEventListener("submit",async event=>{
   event.preventDefault();if(saving)return;
   const base=manualMode?manualPrice():Number(selectedPreset()?.amount||0);
-  const net=price(),cash=Number($("cash").value),card=Number($("card").value);
+  const oil=method==="oil";
+  if(oil&&(!selectedPreset()||manualMode))return notify("reg.oilChoose",true);
+  const net=price(),cash=oil?20:Number($("cash").value),card=oil?0:Number($("card").value);
   const discountValue=0;
   if(workerMode&&!carType){notify("offline.noService",true);return;}
   if(manualMode&&catalog.manualServiceEnabled===false){notify("error.customDisabled",true);return;}
@@ -313,10 +318,10 @@ function confirmRegistration(copy){
   if(/^05[0-9]{8}$/.test(phone))phone="+966"+phone.slice(1);
   if(phone&&!/^\+9665[0-9]{8}$/.test(phone)){notify("error.phone",true);return;}
   const addonsSelected=Array.from($("addons").querySelectorAll("input:checked")).map(x=>x.dataset.addon);
-  if(!await confirmRegistration({dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[t("reg.cash"),money(cash)],[t("reg.pos"),money(card)]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[oil?t("reg.oil"):t("reg.cash"),money(cash)],[t("reg.pos"),money(card)]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
   const payload={
    presetId:manualMode?"":$("preset").value,
-   addons:addonsSelected,cash,card,discount:discountValue,notes:$("notes").value.trim(),
+   addons:oil?[]:addonsSelected,cash,card,discount:discountValue,...(oil?{collectionSource:"oil_invoice"}:{}),notes:$("notes").value.trim(),
    display:{carType:manualMode?carType:selectedPreset()?.car_type||carType,serviceType:manualMode?$("manual-service").value:selectedPreset()?.service_type||""},
    customerPhone:phone||null,whatsappConsent:!!phone,
    mutationId:crypto.randomUUID(),recordedAt:new Date().toISOString(),
@@ -338,6 +343,7 @@ function confirmRegistration(copy){
    $("notes").value="";$("phone").value="";
    if(workerMode){carType="";$("service-panel").hidden=true;
     for(const btn of document.querySelectorAll("[data-car]"))btn.setAttribute("aria-pressed","false");}
+   if(oil){method="cash";$("addons").hidden=false;for(const button of $("payment-method").querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.method==="cash"));}
    setManual(false);update();
    await refresh();notify("reg.success");
   }catch(err){notify(err?.message==="Queue full"?"offline.limit":"offline.failure",true);}
