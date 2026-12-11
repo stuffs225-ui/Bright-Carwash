@@ -1053,3 +1053,5 @@ details[open]>.expense-section-summary .expense-chevron{transform:rotate(180deg)
 .modern-correction-progress>div[data-done="true"]>span{background:var(--tone-green-bg);color:var(--tone-green-fg)}
 .modern-correction-progress small{font-size:.68rem}
 .modern-correction-progress p{grid-column:1/-1;font-size:.75rem;text-align:center;margin-top:4px;color:var(--text-2)}
+
+.modern-drag-handle{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;min-width:40px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.modern-drag-handle:active{cursor:grabbing;background:var(--surface-3)}

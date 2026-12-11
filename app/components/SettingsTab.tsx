@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {GripVertical} from "lucide-react";
 import { formatCurrency } from "@/lib/business";
 import { showToast } from "@/lib/toast";
 import { DEFAULT_SETTINGS, loadSettings, updateSetting, type AppSettings } from "@/lib/settings";
@@ -238,6 +239,9 @@ function PresetsSection({ presets, onChanged }: { presets: EntryPreset[]; onChan
   const [editService,setEditService]=useState("");
   const [editAmount,setEditAmount]=useState("");
   const activePresets=presets.filter(p=>p.active!==false);
+  const [moving,setMoving]=useState(false);
+  const moveLock=useRef(false);
+  const dragPreset=useRef<{id:string;x:number;y:number}|null>(null);
   const disabledPresets=presets.filter(p=>p.active===false);
   async function restore(id:string){
     const result=await updatePreset(id,{active:true});
@@ -296,25 +300,27 @@ function PresetsSection({ presets, onChanged }: { presets: EntryPreset[]; onChan
     showToast("تم تعطيل السعر؛ السجلات القديمة محفوظة.");
     onChanged();
   }
+  async function swapPresets(id:string,otherId:string){
+    if(moveLock.current||id===otherId)return;
+    const current=activePresets.find(p=>p.id===id),other=activePresets.find(p=>p.id===otherId);
+    if(!current||!other||current.car_type!==other.car_type){showToast("يمكن تغيير الترتيب داخل نوع السيارة نفسه فقط.","warning");return;}
+    const rank=Number(current.sort_order),otherRank=Number(other.sort_order);
+    if(rank===otherRank){showToast("الترتيب متساوٍ؛ راجع ترتيب الأسعار.","warning");return;}
+    moveLock.current=true;setMoving(true);
+    try{
+     const first=await updatePreset(current.id,{sort_order:otherRank});
+     if(first.error){showToast(first.error.message,"error");return;}
+     const second=await updatePreset(other.id,{sort_order:rank});
+     if(second.error){await updatePreset(current.id,{sort_order:rank});showToast("تعذر إعادة الترتيب؛ راجع الإعدادات.","error");return;}
+     showToast("تم تعديل ترتيب الاختيارات لهذا النوع من السيارات.");
+    }catch{showToast("تعذر تأكيد الترتيب؛ راجع الإعدادات.","error");}
+    finally{moveLock.current=false;setMoving(false);onChanged();}
+  }
   async function move(id:string,direction:-1|1){
-    const current=presets.find(p=>p.id===id);
-    if(!current)return;
-    const group=activePresets.filter(p=>p.car_type===current.car_type)
-      .sort((a,b)=>a.sort_order-b.sort_order);
-    const pos=group.findIndex(p=>p.id===id);
-    const other=group[pos+direction];
-    if(!other)return;
-    const rank=Number(current.sort_order);
-    const otherRank=Number(other.sort_order);
-    const first=await updatePreset(current.id,{sort_order:otherRank});
-    if(first.error){showToast(first.error.message,"error");return;}
-    const second=await updatePreset(other.id,{sort_order:rank});
-    if(second.error){
-      await updatePreset(current.id,{sort_order:rank});
-      showToast("تعذر إعادة الترتيب؛ راجع الإعدادات.","error");return;
-    }
-    showToast("تم تعديل ترتيب الاختيارات لهذا النوع من السيارات.");
-    onChanged();
+   const current=activePresets.find(p=>p.id===id);if(!current)return;
+   const group=activePresets.filter(p=>p.car_type===current.car_type).sort((a,b)=>a.sort_order-b.sort_order);
+   const other=group[group.findIndex(p=>p.id===id)+direction];
+   if(other)await swapPresets(id,other.id);
   }
 
   return (
@@ -329,15 +335,19 @@ function PresetsSection({ presets, onChanged }: { presets: EntryPreset[]; onChan
               <tr><td colSpan={4} className="text-center txt-muted py-5">لا توجد أزرار.</td></tr>
             ) : (
               activePresets.map((p) => (
-                <tr key={p.id}>
+                <tr key={p.id} data-preset-id={p.id}>
                   <td data-label="السيارة">{p.car_type}</td>
                   <td data-label="الخدمة">{p.service_type}</td>
                   <td data-label="السعر">{formatCurrency(p.amount)}</td>
                   <td className="flex gap-1.5">
-                    <button type="button" className="action-button edit-button" onClick={()=>openEdit(p)}>تعديل</button>
-                    <button type="button" className="action-button" aria-label="تقديم السعر" onClick={()=>void move(p.id,-1)}>↑</button>
-                     <button type="button" className="action-button" aria-label="تأخير السعر" onClick={()=>void move(p.id,1)}>↓</button>
-                     <button type="button" className="action-button delete-button" onClick={() => void remove(p.id)}>تعطيل</button>
+                    <button type="button" className="action-button modern-drag-handle" title="اسحب إلى خدمة من النوع نفسه" aria-label="سحب لترتيب الخدمة" disabled={moving}
+                     onPointerDown={e=>{if(!e.isPrimary)return;dragPreset.current={id:p.id,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}
+                     onPointerCancel={()=>{dragPreset.current=null;}}
+                     onPointerUp={e=>{const from=dragPreset.current;dragPreset.current=null;if(!from||Math.hypot(e.clientX-from.x,e.clientY-from.y)<10)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-preset-id]")?.dataset.presetId;if(target)void swapPresets(from.id,target);}}><GripVertical size={18}/></button>
+                    <button type="button" className="action-button edit-button" disabled={moving} onClick={()=>openEdit(p)}>تعديل</button>
+                    <button type="button" className="action-button" aria-label="تقديم السعر" disabled={moving} onClick={()=>void move(p.id,-1)}>↑</button>
+                     <button type="button" className="action-button" aria-label="تأخير السعر" disabled={moving} onClick={()=>void move(p.id,1)}>↓</button>
+                     <button type="button" className="action-button delete-button" disabled={moving} onClick={() => void remove(p.id)}>تعطيل</button>
                   </td>
                 </tr>
               ))

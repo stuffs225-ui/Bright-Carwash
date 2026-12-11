@@ -13,6 +13,7 @@ import {CollectionSummary} from "./CollectionSummary";
 import {ArchivedVehicleDialog} from "./ArchivedVehicleDialog";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {MetricCard} from "./MetricCard";
+import {ArchiveMonthSummary} from "./ArchiveMonthSummary";
 import type {Entry} from "@/lib/types";
 
 type WorkerReport={business_date:string;actual_cash:number;actual_card:number;terminal_total:number;report_object_path:string;imageUrl:string;submitted_at:string};
@@ -28,6 +29,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const [days,setDays]=useState<Day[]>([]);
  const [selected,setSelected]=useState("");
  const [calendarMonth,setCalendarMonth]=useState(()=>riyadhDayKey(new Date()).slice(0,7));
+ const [openedArchive,setOpenedArchive]=useState<string[]>([]);
  useEffect(()=>{if(selected)setCalendarMonth(selected.slice(0,7));},[selected]);
  const initialDeepLinkHandled=useRef(false);
  const detailsRef=useRef<HTMLDivElement>(null);
@@ -482,7 +484,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     {Array.from({length:new Date(calendarMonth+"-01T12:00:00Z").getUTCDay()},(_,i)=><span key={"blank"+i}/>)}
     {Array.from({length:new Date(Date.UTC(Number(calendarMonth.slice(0,4)),Number(calendarMonth.slice(5,7)),0)).getUTCDate()},(_,i)=>{
     const date=calendarMonth+"-"+String(i+1).padStart(2,"0"),d=days.find(x=>x.business_date===date);
-    return <button type="button" key={date} data-status={d?.status||"missing"} aria-pressed={selected===date} aria-label={date+" "+(d?.status==="approved"?"معتمد":d?.status==="awaiting_owner"||d?.reported?"بانتظار الاعتماد":d?"غير معتمد":"لا يوجد سجل")} disabled={!d||busy||!!reportCorrection} onClick={()=>selectDay(date)}>{i+1}<small>{d?.status==="approved"?"✓":d?.status==="awaiting_owner"||d?.reported?"!":d?"○":"—"}</small></button>;
+    return <button type="button" key={date} data-status={d?.status==="open"&&d.reported?"awaiting_owner":d?.status||"missing"} aria-pressed={selected===date} aria-label={date+" "+(d?.status==="approved"?"معتمد":d?.status==="awaiting_owner"||d?.reported?"بانتظار الاعتماد":d?"غير معتمد":"لا يوجد سجل")} disabled={!d||busy||!!reportCorrection} onClick={()=>selectDay(date)}>{i+1}<small>{d?.status==="approved"?"✓":d?.status==="awaiting_owner"||d?.reported?"!":d?"○":"—"}</small></button>;
    })}</div>
   </section>
   <section className="card" data-testid="settlement-archive">
@@ -494,11 +496,12 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     <div className="mt-4 space-y-3">
      {archiveMonths.length===0?<p className="txt-muted text-sm">لا توجد أيام معتمدة في الأرشيف.</p>:
       archiveMonths.map(month=><details key={month.month} className="rounded-xl border p-3"
-       data-testid="settlement-archive-month" style={{borderColor:"var(--border)"}}>
+       data-testid="settlement-archive-month" onToggle={e=>{const open=e.currentTarget.open;setOpenedArchive(old=>open?(old.includes(month.month)?old:[...old,month.month]):old.filter(x=>x!==month.month));}} style={{borderColor:"var(--border)"}}>
        <summary className="cursor-pointer flex flex-wrap justify-between items-center gap-2 font-semibold">
         <span>{month.label}</span>
         <span className="txt-muted text-sm">{month.days.length} يوم</span>
        </summary>
+       {openedArchive.includes(month.month)&&<ArchiveMonthSummary month={month.month} approvedDays={month.days.map(d=>d.business_date)}/>}
        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 modern-archive-grid">
         {month.days.map(day=><button type="button" key={day.business_date}
          className={selected===day.business_date?"btn-primary text-right p-3":"btn-secondary text-right p-3"}

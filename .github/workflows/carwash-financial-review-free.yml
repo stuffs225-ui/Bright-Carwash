@@ -23,7 +23,10 @@ jobs:
       - run: npm test
       - run: npx --no-install tsc --noEmit
       - name: Add isolated tab interaction fixture (CI only)
-        run: mkdir -p app/qa-tabs-test && cp qa/tab-reorder-fixture.tsx.txt app/qa-tabs-test/page.tsx
+        run: |
+          mkdir -p app/qa-tabs-test app/qa-modern-manager
+          cp qa/tab-reorder-fixture.tsx.txt app/qa-tabs-test/page.tsx
+          cp qa/modern-manager-fixture.tsx.txt app/qa-modern-manager/page.tsx
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
@@ -40,6 +43,8 @@ jobs:
           BROWSER=webkit node qa/mobile-acceptance.cjs
           BROWSER=chromium node qa/tab-reorder-acceptance.cjs
           BROWSER=webkit node qa/tab-reorder-acceptance.cjs
+          BROWSER=chromium node qa/modern-manager-acceptance.cjs
+          BROWSER=webkit node qa/modern-manager-acceptance.cjs
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: validation-placeholder-no-real-credentials

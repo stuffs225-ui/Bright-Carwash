@@ -1,0 +1,56 @@
+// Real manager components, fake network and session only. No production data or writes.
+const {chromium,webkit,devices}=require("playwright");
+const assert=require("node:assert/strict");
+(async()=>{
+ const browser=await(process.env.BROWSER==="webkit"?webkit:chromium).launch({headless:true});
+ const context=await browser.newContext({...devices["iPhone 13"],serviceWorkers:"block"});
+ const id="22222222-2222-4222-8222-222222222222",exp=Math.floor(Date.now()/1000)+7200;
+ const jwt=[Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),Buffer.from(JSON.stringify({sub:id,exp,role:"authenticated",aud:"authenticated"})).toString("base64url"),"synthetic"].join(".");
+ const user={id,aud:"authenticated",role:"authenticated",email:"qa@example.invalid",app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
+ const session={access_token:jwt,refresh_token:"qa-only",expires_at:exp,expires_in:7200,token_type:"bearer",user};
+ await context.addInitScript(s=>localStorage.setItem("sb-placeholder-auth-token",JSON.stringify(s)),session);
+ const page=await context.newPage();let errors=[];page.on("pageerror",e=>errors.push(e.message));
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh"}).format(new Date());
+ const yesterday=new Date(Date.parse(today+"T12:00:00Z")-86400000).toISOString().slice(0,10);
+ const preset={id:"11111111-1111-4111-8111-111111111111",car_type:"سيارة صغيرة",service_type:"غسيل كامل",amount:25,active:true,sort_order:1};
+ const entry={id:"33333333-3333-4333-8333-333333333333",business_date:today,car_type:"سيارة صغيرة",service_type:"غسيل كامل",cash_paid:25,card_paid:0,gross:25,discount_amount:0,occurred_at:today+"T12:00:00+03:00",updated_at:new Date().toISOString(),deleted_at:null};
+ const payroll={startsOn:yesterday,opening:0,earned:40,wages:10,bonusTotal:30,paid:50,balance:-10,days:[{date:today,cars:1,earned:10,status:"open"}],payments:[{id:"44444444-4444-4444-8444-444444444444",date:today,cash:50,bank:0,at:new Date().toISOString()}],bonuses:[{id:"55555555-5555-4555-8555-555555555555",date:today,amount:30,reason:"مكافأة اختبار",at:new Date().toISOString(),paid:30}]};
+ const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"*","access-control-expose-headers":"content-range","content-type":"application/json"};
+ await page.route("https://placeholder.supabase.co/**",async route=>{
+  const req=route.request(),u=new URL(req.url());if(req.method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
+  if(u.pathname==="/auth/v1/user")return route.fulfill({headers:cors,json:user});
+  if(req.method()!=="GET"&&req.method()!=="HEAD")return route.fulfill({status:403,headers:cors,json:{message:"synthetic reads only"}});
+  const table=u.pathname.split("/").pop();let rows=table==="entries"?[entry]:table==="entry_presets"?[preset]:table==="carwash_days"?[{business_date:today,status:"open"},{business_date:yesterday,status:"approved"}]:table==="crew_shift_bonuses"?[{id:payroll.bonuses[0].id,shift_date:today,amount:30,reason:"مكافأة اختبار",created_at:new Date().toISOString(),deleted_at:null}]:[];
+  return route.fulfill({headers:{...cors,"content-range":rows.length?"0-"+(rows.length-1)+"/"+rows.length:"*/0"},json:rows});
+ });
+ await page.route("**/api/worker-links/**",async route=>{
+  const u=new URL(route.request().url());let data={};
+  if(u.pathname.endsWith("/catalog"))data={label:"QA",presets:[preset],addons:[],discountLimit:0,manualServiceEnabled:true};
+  if(u.pathname.endsWith("/summary"))data={today,days:[{date:today,status:"open",cars:1,cash:25,card:0,crew:10,undelivered:0}]};
+  if(u.pathname.endsWith("/active"))data={ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,carsList:[],truncated:false};
+  if(u.pathname.endsWith("/payroll"))data={statement:payroll};
+  if(u.pathname.endsWith("/day-report"))data={reportedDates:[],report:null,corrections:[],correctionsReady:true};
+  await route.fulfill({json:data});
+ });
+ await page.route("**/api/manager-overview",route=>route.fulfill({json:{alerts:[],todayStatus:null}}));
+ const go=async(key,selector)=>{await page.getByTestId("qa-page-"+key).click();await selector.waitFor({state:"visible"});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+4);assert.equal(overflow,false,key+" overflows viewport");};
+ await page.goto("http://localhost:3000/qa-modern-manager");
+ await page.getByTestId("registration-action-dock").waitFor();
+ await page.getByTestId("quick-vehicle-services").getByRole("button").first().click();
+ assert.equal(await page.getByTestId("payment-method-choices").getByRole("button").count(),3);
+ await go("dashboard",page.getByRole("button",{name:/إيرادات اليوم/}));await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
+ assert.equal(await page.getByRole("checkbox").count(),4);
+ await page.getByRole("button",{name:"تخصيص البطاقات"}).click();
+ await page.getByRole("button",{name:/إيرادات اليوم/}).click();await page.getByRole("dialog").waitFor();await page.getByRole("button",{name:"إغلاق",exact:true}).click();
+ await go("expenses",page.getByRole("button",{name:"إضافة مصروف",exact:true}));await page.getByRole("button",{name:"إضافة مصروف",exact:true}).click();await page.getByRole("dialog",{name:"تسجيل مصروف"}).waitFor();await page.getByRole("button",{name:"إغلاق",exact:true}).click();
+ await page.getByTestId("expense-section-tabs").getByRole("button",{name:"المخزون والمواد"}).click();await page.getByRole("heading",{name:"توقع نفاد المواد"}).waitFor();
+ await page.getByTestId("expense-section-tabs").getByRole("button",{name:"مراجعة المصروفات"}).click();await page.getByTestId("expense-review-panel").waitFor();
+ await go("workers",page.getByTestId("crew-section-tabs"));await page.getByTestId("crew-section-tabs").getByRole("button",{name:"أجور الفريق",exact:true}).click();await page.getByText("زيادة في الصرف",{exact:true}).waitFor();
+ await page.getByTestId("crew-section-tabs").getByRole("button",{name:"مكافآت الفريق",exact:true}).click();await page.getByRole("heading",{name:"مكافأة للفريق"}).waitFor();await page.getByText(/سجل المكافآت الإضافية/).click();await page.getByLabel("حالة المكافأة").selectOption("paid");
+ await go("settlement",page.getByRole("heading",{name:"تقويم الموازنات"}));await page.getByTestId("settlement-section-tabs").getByRole("button",{name:"الموازنة الشهرية"}).click();await page.getByRole("heading",{name:"إقفال واعتماد الشهور"}).waitFor();
+ await go("settings",page.getByTestId("settings-control-center"));await page.getByLabel("حجم الخط").selectOption("large");assert.equal(await page.locator("html").getAttribute("data-bright-scale"),"large");
+ await page.getByLabel("حجم الخط").selectOption("normal");await page.getByLabel("لون الهوية").selectOption("teal");assert.equal(await page.locator("html").getAttribute("data-bright-accent"),"teal");
+ await page.getByTestId("qa-sheet").click();await page.getByRole("dialog",{name:"QA modal"}).waitFor();assert.equal(await page.evaluate(()=>document.body.style.overflow),"hidden");await page.getByTestId("qa-sheet-last").focus();await page.keyboard.press("Tab");assert.equal(await page.evaluate(()=>document.activeElement.getAttribute("aria-label")),"إغلاق");await page.keyboard.press("Escape");assert.equal(await page.getByRole("dialog").count(),0);
+ assert.deepEqual(errors,[]);console.log("MODERN MANAGER: six actual page groups, expense sheet, payroll, settings, mobile width and modal keyboard checks passed");
+ await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

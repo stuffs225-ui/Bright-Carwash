@@ -1,0 +1,23 @@
+"use client";
+import {useState} from "react";
+import {CarRegistrationScreen} from "../components/CarRegistrationScreen";
+import {AnalysisTab} from "../components/AnalysisTab";
+import {ExpensesHub} from "../components/ExpensesHub";
+import {WorkersHub} from "../components/WorkersHub";
+import {SettlementHub} from "../components/SettlementHub";
+import {SettingsHub} from "../components/SettingsHub";
+import {AppearanceInitializer} from "../components/AppearanceSettings";
+import {Modal} from "../components/Modal";
+const userId="22222222-2222-4222-8222-222222222222";
+export default function Fixture(){
+ const [tab,setTab]=useState("car"),[modal,setModal]=useState(false);
+ return <div className="app-shell" dir="rtl"><AppearanceInitializer/><nav className="grid grid-cols-3 gap-2">{["car","dashboard","expenses","workers","settlement","settings"].map(key=><button key={key} className="btn-secondary" data-testid={"qa-page-"+key} onClick={()=>setTab(key)}>{key}</button>)}</nav><button data-testid="qa-sheet" type="button" onClick={()=>setModal(true)}>QA sheet</button>
+ <main className="content-section-wrapper">
+ {tab==="car"&&<CarRegistrationScreen manager managerUserId={userId}/>}
+ {tab==="dashboard"&&<AnalysisTab/>}
+ {tab==="expenses"&&<ExpensesHub/>}
+ {tab==="workers"&&<WorkersHub/>}
+ {tab==="settlement"&&<SettlementHub/>}
+ {tab==="settings"&&<SettingsHub identity={{userId,email:"qa@example.invalid",role:"manager"}}/>}
+ </main>{modal&&<Modal title="QA modal" onClose={()=>setModal(false)}><button type="button" data-testid="qa-sheet-last">last</button></Modal>}</div>;
+}
