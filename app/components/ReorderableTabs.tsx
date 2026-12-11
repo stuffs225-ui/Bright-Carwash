@@ -60,6 +60,7 @@ export function ReorderableTabs<T extends string>({items,active,onSelect,storage
   try{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}catch{}
  }
  function keyboard(e:KeyboardEvent<HTMLButtonElement>,id:T){
+  if(e.key==="Enter"||e.key===" ")suppress.current=false;
   if(!e.altKey||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
   e.preventDefault();
   const rect= e.currentTarget.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
@@ -75,7 +76,7 @@ export function ReorderableTabs<T extends string>({items,active,onSelect,storage
     aria-current={active===id?"page":undefined} title="اضغط مطولًا لمدة ثانيتين لتغيير المكان" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
     style={moving?{transform:`translate(${drag!.dx}px,${drag!.dy}px)`}:undefined}
     onPointerDown={e=>down(e,id)} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
-    onContextMenu={e=>e.preventDefault()} onKeyDown={e=>keyboard(e,id)} onClick={e=>{if(suppress.current&&e.detail!==0){e.preventDefault();suppress.current=false;return;}suppress.current=false;onSelect(id);}}>
+    onContextMenu={e=>e.preventDefault()} onKeyDown={e=>keyboard(e,id)} onClick={e=>{if(suppress.current){e.preventDefault();suppress.current=false;return;}suppress.current=false;onSelect(id);}}>
     {item.icon}<span>{item.label}</span>
    </button>})}
   </nav>
