@@ -12,7 +12,8 @@ describe("manager cancellation inside details only",()=>{
  });
  it("opens a manager-only details dialog from current-day cards without an external delete action",()=>{
   expect(ready).not.toContain('data-testid="manager-delete-car"');
-  expect(ready).toContain('data-testid="manager-car-details"');
+  expect(ready).toContain('data-testid={manager?"manager-car-details":"worker-car-details"}');
+  expect(ready).toContain('{!manager&&detail&&token&&<WorkerVehicleCorrectionDialog');
   expect(ready).toContain('{manager&&detail&&<Modal');
   expect(ready.indexOf('data-testid="manager-delete-car-detail"')).toBeGreaterThan(ready.indexOf('{manager&&detail&&<Modal'));
   expect(ready).toContain('{manager&&deleting&&<DeleteVehicleDialog');

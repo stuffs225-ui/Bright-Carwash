@@ -16,16 +16,20 @@ const assert=require('node:assert/strict');
  // verifies that untouched devices start in Hausa and remembers last choice.
  await context.addInitScript(()=>localStorage.setItem('bright_carwash_worker_lang_v1','ar'));
  const page=await context.newPage();
- const recorded=new Map();let releaseFirst;const firstReceipt=new Promise(resolve=>{releaseFirst=resolve;});let writes=0;let deliveryWrites=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
+ const recorded=new Map();let releaseFirst;const firstReceipt=new Promise(resolve=>{releaseFirst=resolve;});let writes=0;let deliveryWrites=0;const correctionWrites=[];const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
  const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
- const car={registrationOrigin:'manager',collectionSource:'oil_invoice',id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:20,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
+ const car={registrationOrigin:'manager',collectionSource:'oil_invoice',id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:20,card:0,updatedAt:new Date().toISOString(),oilAllowed:true,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
  const confirmedCars=()=>[car,...[...recorded.values()].map(p=>({...car,registrationOrigin:'worker',id:p.mutationId,cash:p.cash,card:p.card,collectionSource:p.collectionSource,occurredAt:p.recordedAt}))];
- const totals=()=>{const rows=confirmedCars();return {cars:rows.length,cash:rows.reduce((n,r)=>n+r.cash,0),card:rows.reduce((n,r)=>n+r.card,0),crew:rows.length*10};};
+ const totals=()=>{const rows=confirmedCars();return {cars:rows.length,cash:rows.reduce((n,r)=>n+r.cash,0),card:rows.reduce((n,r)=>n+r.card,0),crew:rows.reduce((n,r)=>n+(r.cash+r.card===15?5:10),0)};};
  await page.route('**/api/worker-links/**',async route=>{
   const url=route.request().url(),body=route.request().postDataJSON();let json={};
   if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset],addons:[],discountLimit:10,manualServiceEnabled:true};
   else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',...totals()}],today};
   else if(url.endsWith('/record')){writes++;if(writes===1)await firstReceipt;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
+  else if(url.endsWith('/correction')){
+   correctionWrites.push(body);assert.equal(body.entryId,car.id);assert.equal(body.expectedUpdatedAt,car.updatedAt);assert.equal(body.method,'card');assert.equal(body.amount,15);
+   car.corrections=[{id:'1',at:new Date().toISOString(),actor:'worker',before:{cash:20,card:0,method:'oil'},after:{cash:0,card:15,method:'card'}}];car.cash=0;car.card=15;car.collectionSource='direct';car.updatedAt=new Date().toISOString();json={ok:true,id:car.id};
+  }
   else if(url.endsWith('/active')){
    if(body.op==='today_summary')json={ok:true,today,matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),acceptsLocal:true,counts:{washing:car.status==='washing'?1:0,
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
@@ -127,6 +131,9 @@ const assert=require('node:assert/strict');
  assert.equal(await page.getByRole('button',{name:'تم التسليم',exact:true}).count(),0);
  await page.getByTestId('today-operations-center').locator('.modern-car-record').first().waitFor();
  const cardRow=page.locator('.modern-car-record[data-collection-source=oil_invoice]').first();await cardRow.waitFor();assert.equal(await cardRow.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 244, 232)');assert.equal(await cardRow.getByTestId('car-total').count(),1);assert.equal(await cardRow.getByTestId('car-payment-compact').locator('svg').count(),1);assert.equal(await cardRow.getByTestId('car-photo-options').isVisible(),false);await cardRow.getByTestId('car-photo-toggle').click();assert.equal(await cardRow.getByTestId('car-photo-options').isVisible(),true);await cardRow.getByTestId('car-photo-toggle').click();
+ const original=page.locator('.modern-car-record').filter({has:page.locator('[data-source=manager]')});await original.getByTestId('worker-car-details').click();
+ const edit=page.getByRole('dialog',{name:'تعديل العملية',exact:true});await edit.waitFor();await edit.getByTestId('worker-correction-payment').locator('[data-method=card]').click();await edit.getByLabel('المبلغ الصحيح (ر.س)').fill('15');await edit.getByRole('button',{name:'حفظ التعديل',exact:true}).click();
+ await page.getByTestId('financial-confirmation-cancel').click();assert.equal(correctionWrites.length,0);await edit.getByRole('button',{name:'حفظ التعديل',exact:true}).click();await page.getByTestId('financial-confirmation-accept').click();await edit.waitFor({state:'hidden'});assert.equal(correctionWrites.length,1);await original.getByTestId('vehicle-correction-note').waitFor();assert.match(await original.getByTestId('vehicle-correction-note').innerText(),/20.*15/);await page.waitForFunction(()=>document.querySelector('[data-testid=today-status-summary] .collection-summary-main .metric-card:nth-child(2) .metric-value')?.textContent?.trim().startsWith('60'));assert.equal(await page.locator('.modern-car-record').count(),3);checks.push('Worker confirmation, cancellation, amount/method update, note, and totals');
  assert.equal(deliveryWrites,0);
  checks.push('Today car list visible by default; no delivery state or action');
  console.log(JSON.stringify({browser:(process.env.BROWSER||'chromium')+' iPhone 13 emulation',checks,uniqueOperations:recorded.size,recordRequests:writes},null,2));

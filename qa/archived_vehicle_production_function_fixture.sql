@@ -239,3 +239,8 @@ begin
  on conflict (crew_business_date) where crew_business_date is not null
  do update set amount=excluded.amount,notes=excluded.notes,deleted_at=null;
 end $function$;
+
+-- Production trigger definition verified against pg_get_triggerdef on 2026-12-12.
+-- Amount edits must invoke the same accrual routine as live entries; this fixture is CI-only.
+drop trigger if exists carwash_crew_expense_sync on public.entries;
+create trigger carwash_crew_expense_sync after insert or delete or update of car_type, business_date, deleted_at, cash_paid, card_paid on public.entries for each row execute function private.sync_daily_crew_entry_trigger();
