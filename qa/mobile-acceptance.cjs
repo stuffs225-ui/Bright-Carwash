@@ -19,21 +19,23 @@ const assert=require('node:assert/strict');
  const recorded=new Map();let releaseFirst;const firstReceipt=new Promise(resolve=>{releaseFirst=resolve;});let writes=0;let deliveryWrites=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
  const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
  const car={collectionSource:'oil_invoice',id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:20,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
+ const confirmedCars=()=>[car,...[...recorded.values()].map(p=>({...car,id:p.mutationId,cash:p.cash,card:p.card,collectionSource:p.collectionSource,occurredAt:p.recordedAt}))];
+ const totals=()=>{const rows=confirmedCars();return {cars:rows.length,cash:rows.reduce((n,r)=>n+r.cash,0),card:rows.reduce((n,r)=>n+r.card,0),crew:rows.length*10};};
  await page.route('**/api/worker-links/**',async route=>{
   const url=route.request().url(),body=route.request().postDataJSON();let json={};
   if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset],addons:[],discountLimit:10,manualServiceEnabled:true};
-  else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',cars:recorded.size,cash:25*recorded.size,card:0,crew:10*recorded.size}],today};
+  else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',...totals()}],today};
   else if(url.endsWith('/record')){writes++;if(writes===1)await firstReceipt;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
   else if(url.endsWith('/active')){
    if(body.op==='today_summary')json={ok:true,today,matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),acceptsLocal:true,counts:{washing:car.status==='washing'?1:0,
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
-    cash:25*recorded.size,card:0,crew:10*recorded.size,cars:recorded.size,truncated:false};
+    ...totals(),truncated:false};
    if(body.op==='share_opened')car.status='ready';
    if(body.op==='delivered'){deliveryWrites++;await new Promise(resolve=>setTimeout(resolve,250));car.status='delivered';}
     // Reproduce slow refresh after delivery acknowledgement.
     if((body.op==='list'||body.op==='daily_list')&&car.status==='delivered')await new Promise(resolve=>setTimeout(resolve,500));
    if(body.op!=='today_summary')
-    json=(body.op==='list'||body.op==='daily_list')?{cars:[car],openDates:[today],matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),todaySummary:{ok:true,today,counts:{washing:1,ready:0,delivered:0},cars:1,cash:25,card:0,crew:10,truncated:false,acceptsLocal:true,matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id))},readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
+    json=(body.op==='list'||body.op==='daily_list')?{cars:confirmedCars(),openDates:[today],matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),todaySummary:{ok:true,today,counts:{washing:1,ready:0,delivered:0},...totals(),truncated:false,acceptsLocal:true,matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id))},readyMessage:'سيارتك جاهزة للاستلام'}:body.op==='delivered'?{ok:true,status:'delivered'}:{ok:true};
   }
   await route.fulfill({json});
  });
@@ -98,7 +100,7 @@ const assert=require('node:assert/strict');
  await page.getByRole('dialog').waitFor();assert.match(await page.getByRole('dialog').innerText(),/25/);const dialog=page.getByRole('dialog');for(const method of ['cash','card']){const row=dialog.locator('[data-method="'+method+'"]');assert.equal(await row.locator('svg').count(),1);assert.ok((await row.locator('svg').boundingBox()).width>=36);}await page.getByTestId('registration-cancel').click();assert.equal(writes,0);assert.deepEqual(await page.evaluate(()=>window.__vibrations),[]);
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByTestId('registration-confirm').click();
- await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,0);await page.locator('.modern-car-record [data-method=card]').waitFor();assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30]);releaseFirst();for(let i=0;i<100&&recorded.size!==1;i++)await page.waitForTimeout(100);assert.equal(recorded.size,1);assert.equal([...recorded.values()][0].cash,0);assert.equal([...recorded.values()][0].card,25);checks.push('Card payment saved once');
+ await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,0);await page.locator('.modern-car-record [data-method=card]').waitFor();await page.waitForFunction(()=>document.querySelector('[data-testid=today-status-summary] .collection-summary-main .metric-card:nth-child(2) .metric-value')?.textContent?.trim().startsWith('45'));assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30]);releaseFirst();for(let i=0;i<100&&recorded.size!==1;i++)await page.waitForTimeout(100);assert.equal(recorded.size,1);assert.equal([...recorded.values()][0].cash,0);assert.equal([...recorded.values()][0].card,25);checks.push('Card payment saved once');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  assert.equal(await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().getAttribute('aria-pressed'),'true',
   'Successful last service must preselect only for its own car size');
@@ -120,7 +122,7 @@ const assert=require('node:assert/strict');
  await context.setOffline(false);
  for(let i=0;i<120&&recorded.size!==2;i++)await page.waitForTimeout(100);assert.equal(recorded.size,2);assert.equal(writes,2);const oil=[...recorded.values()].find(x=>x.collectionSource==='oil_invoice');assert.ok(oil);assert.equal(oil.cash,20);assert.equal(oil.card,0);assert.deepEqual(oil.addons,[]);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
- await page.waitForTimeout(300);assert.equal(writes,2);checks.push('Reconnect and repeated online event do not duplicate');
+ await page.waitForTimeout(300);assert.equal(writes,2);await page.waitForFunction(()=>document.querySelector('[data-testid=today-status-summary] .collection-summary-main .metric-card:nth-child(2) .metric-value')?.textContent?.trim().startsWith('65'));assert.equal(await page.locator('.modern-car-record').count(),3);checks.push('Reconnect and repeated online event do not duplicate');
  assert.equal(await page.locator('.modern-car-status').count(),0);
  assert.equal(await page.getByRole('button',{name:'تم التسليم',exact:true}).count(),0);
  await page.getByTestId('today-operations-center').locator('.modern-car-record').first().waitFor();

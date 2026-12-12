@@ -4,7 +4,7 @@ Baseline production: 3688b4b9281c3fe7e0ad53fe3e409728a3b72030. Scope: 02,03,06,0
 02 Haptic after committed local transaction, single/group and fallback (hardware support optional).
 03 Publish confirmed local registrations immediately, scoped to the current access namespace; keep authoritative matched-ID reconciliation.
 13 Show latest individual purchase amount/date and difference; not a unit price when historical quantities unknown.
-14 Advisory on likely duplicate expense (same date/category/halalas, similar or missing notes). No automatic deletion or rejection.
+14 Advisory on likely duplicate expense (same date/category/halalas, identical normalized or missing notes). No automatic deletion or rejection.
 Status: candidate, tests and deployment verification required.
 ## Remaining stages
 B: 06/07 financial correction and historical entry parity; verify existing correction contracts and month/day locks; preserve oil source and historical mixed entries.
