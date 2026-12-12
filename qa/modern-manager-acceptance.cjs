@@ -42,7 +42,8 @@ const {createHash}=require("node:crypto");
   const u=new URL(route.request().url());let data={};
   if(u.pathname.endsWith("/catalog"))data={label:"QA",presets:[preset],addons:[],discountLimit:0,manualServiceEnabled:true};
   if(u.pathname.endsWith("/summary"))data={today,days:[{date:today,status:"open",cars:1,cash:25,card:0,crew:10,undelivered:0}]};
-  if(u.pathname.endsWith("/active"))data={ok:true,cars:[],todaySummary:{ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,truncated:false}};
+  if(u.pathname.endsWith("/active")&&route.request().postDataJSON()?.op==="registration_sources")data={ok:true,sources:{[entry.id]:"manager","33333333-3333-4333-8333-333333333334":"worker"}};
+  else if(u.pathname.endsWith("/active"))data={ok:true,cars:[],todaySummary:{ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,truncated:false}};
   if(u.pathname.endsWith("/payroll")){
    data={statement:payroll};
    if(route.request().postDataJSON()?.token==="qa-worker-only"){
@@ -127,6 +128,7 @@ const {createHash}=require("node:crypto");
  await page.getByTestId("crew-section-tabs").getByRole("button",{name:"مكافآت الفريق",exact:true}).click();await page.getByRole("heading",{name:"مكافأة للفريق"}).waitFor();await page.getByText(/سجل المكافآت الإضافية/).click();await page.getByLabel("حالة المكافأة").selectOption("paid");
  oilFixture=!process.env.CLEAN_CORE_PARITY;await go("settlement",page.getByRole("heading",{name:"تقويم الموازنات"}));if(!process.env.CLEAN_CORE_PARITY){await page.getByRole("button",{name:today+" غير معتمد",exact:true}).click();const oil=page.getByTestId("oil-day-breakdown");await oil.waitFor();assert.match(await oil.innerText(),/20/);assert.match(await oil.innerText(),/45/);assert.match(await oil.innerText(),/25/);console.log("Oil invoice source subtotal: 25 ordinary cash + 20 oil = 45 total cash");
  await page.locator("summary").filter({hasText:"العمليات (2)"}).click();
+ await page.getByTestId("settlement-selected-details").locator("[data-testid=registration-origin][data-source=manager]").waitFor();await page.getByTestId("settlement-selected-details").locator("[data-testid=registration-origin][data-source=worker]").waitFor();
  await page.getByTestId("settlement-selected-details").getByRole("button",{name:/سيارة صغيرة · غسيل كامل.*25/}).first().click();
  await page.getByRole("button",{name:"تصحيح طريقة الدفع",exact:true}).click();
  const correction=page.getByRole("dialog",{name:"تصحيح طريقة الدفع",exact:true});await correction.getByTestId("correction-payment-choices").waitFor();
