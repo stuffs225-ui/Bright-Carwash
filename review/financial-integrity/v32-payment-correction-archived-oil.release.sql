@@ -108,7 +108,7 @@ create function public.carwash_correct_payment(p_entry uuid,p_expected_updated_a
 returns jsonb language plpgsql security invoker set search_path='' as $fn$
 declare v public.entries%rowtype; n public.entries%rowtype; v_total numeric; v_cash numeric;v_card numeric;v_source text;
 begin
- if auth.uid() is null or private.current_app_role() not in ('owner','manager') then raise exception 'Manager required';end if;
+ if auth.uid() is null or coalesce(private.current_app_role(),'') not in ('owner','manager') then raise exception 'Manager required';end if;
  if p_entry is null or p_expected_updated_at is null or p_method is null or p_method not in ('cash','card','oil') or length(trim(coalesce(p_reason,''))) not between 5 and 250 then raise exception 'Invalid correction';end if;
  select * into v from public.entries where id=p_entry and deleted_at is null for update;
  if not found or v.updated_at is distinct from p_expected_updated_at then raise exception 'Operation changed; reload before confirming';end if;
