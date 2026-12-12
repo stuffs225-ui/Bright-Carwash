@@ -14,5 +14,5 @@ for(const path of ["app/globals.css","app/api/worker-links/payroll/route.ts"]){
  assert.equal(readFileSync(path,"utf8"),git(["show",base+":"+path]),"Protected source changed: "+path);
 }
 const sqlChanges=git(["diff","--name-only",base,"HEAD","--","supabase/migrations","review/financial-integrity"]).trim().split("\n").filter(Boolean);
-assert.ok(sqlChanges.every(x=>["supabase/migrations/20261211150000_worker_dated_replay.sql","supabase/migrations/20261211180000_oil_invoice.sql"].includes(x)),"Protected SQL history changed");
+assert.ok(sqlChanges.every(x=>["supabase/migrations/20261211150000_worker_dated_replay.sql","supabase/migrations/20261211180000_oil_invoice.sql","review/financial-integrity/v32-payment-correction-archived-oil.release.sql"].includes(x)),"Protected SQL history changed");
 console.log("Clean Core guard: no remaining executable references to retired components; protected sources unchanged.");

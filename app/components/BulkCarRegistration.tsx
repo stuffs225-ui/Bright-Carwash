@@ -1,6 +1,6 @@
 "use client";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
-import {PaymentIcon} from "./PaymentIcon";
+import {PaymentMethodChoices} from "./PaymentMethodChoices";
 import {useRef,useState} from "react";
 import {workerCarName,workerServiceName,workerText,type WorkerLocale} from "@/lib/workerI18n";
 import type {WorkerCatalog,WorkerSubmission} from "@/lib/workerOfflineQueue";
@@ -67,15 +67,9 @@ export function BulkCarRegistration({presets,locale,format,save}:{
      <option value="">{labels.choose}</option>{presets.filter(p=>p.car_type===row.car).map(p=><option key={p.id} value={p.id}>{workerServiceName(locale,p.service_type)} · {format(p.amount)}</option>)}
     </select></label>
    </div>
-   {row.preset&&<div className="payment-choice-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}} role="group" aria-label={t("reg.payment")} data-testid="bulk-payment-choices">
-    {(["cash","card","oil"] as const).map(method=>{
-     const selected=method==="oil"?row.oil:!row.oil&&(method==="card"?Number(row.card)>0:Number(row.cash)>0);
-     return <button type="button" key={method} className="payment-choice" data-method={method} aria-pressed={selected} style={method==="oil"?{"--pay-ink":"#a3541f","--pay-bg":"#ffe8d2",gridColumn:"1 / -1",background:selected?"#ffe8d2":"#fff4e8",color:"#a3541f",borderColor:selected?"#a3541f":"#e5b990",minHeight:64,flexDirection:"row"} as React.CSSProperties:undefined}
-      onClick={()=>{const amount=String(pricing.get(row.preset)?.amount||0);changes(row.key,{oil:method==="oil",cash:method==="oil"?"20":method==="cash"?amount:"0",card:method==="card"?amount:"0"});}}>
-       <PaymentIcon method={method}/><span>{t(method==="cash"?"reg.cash":method==="card"?"reg.pos":"reg.oil")}</span>
-     </button>;
-    })}
-   </div>}
+   {row.preset&&<PaymentMethodChoices testId="bulk-payment-choices" locale={locale} value={row.oil?"oil":Number(row.card)>0?"card":"cash"} disabled={busy} onChange={method=>{
+    const amount=String(pricing.get(row.preset)?.amount||0);changes(row.key,{oil:method==="oil",cash:method==="oil"?"20":method==="cash"?amount:"0",card:method==="card"?amount:"0"});
+   }}/>}
    <details><summary className="cursor-pointer text-sm">{t("reg.notes")}</summary><input aria-label={t("reg.notes")} maxLength={500} value={row.notes} onChange={e=>changes(row.key,{notes:e.target.value})}/></details>
    {rows.length>1&&<button type="button" className="btn-secondary" onClick={()=>setRows(old=>old.filter(x=>x.key!==row.key))}>{labels.remove}</button>}
   </fieldset>)}

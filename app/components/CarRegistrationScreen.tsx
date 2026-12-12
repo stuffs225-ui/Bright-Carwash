@@ -14,7 +14,7 @@ import {BulkCarRegistration,bulkRegistrationLabel} from "./BulkCarRegistration";
 import {ReadyCarsPanel} from "./ReadyCarsPanel";
 import {VehicleIllustration} from "./VehicleIllustration";
 import {NavIcon} from "./NavIcon";
-import {PaymentIcon} from "./PaymentIcon";
+import {PaymentMethodChoices,type NewPaymentMethod} from "./PaymentMethodChoices";
 import {workerText,workerCarName,workerServiceName,workerAddonName,workerMessage,workerMoney,readWorkerLocale,persistWorkerLocale,workerDirection,type WorkerLocale,type WorkerKey} from "@/lib/workerI18n";
 
 type Preset={id:string;car_type:string;service_type:string;amount:number;sort_order?:number};
@@ -74,7 +74,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [priceReason,setPriceReason]=useState("");
 
  const [selectedAddons,setSelectedAddons]=useState<string[]>([]);
- const [method,setMethod]=useState<"cash"|"card"|"oil">("cash");
+ const [method,setMethod]=useState<NewPaymentMethod>("cash");
  const [queued,setQueued]=useState(0);
  const [customerPhone,setCustomerPhone]=useState("");
  const [notes,setNotes]=useState("");
@@ -380,19 +380,10 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    {(preset||manualMode)&&<>
    <div className="space-y-2" ref={paymentSection} style={{scrollMarginTop:16}} data-testid="payment-section">
     <p className="form-label">{tt("reg.payment")}</p>
-    <div className="payment-choice-grid" style={{gridTemplateColumns:"repeat(2,minmax(0,1fr))"}} data-testid="payment-method-choices" role="group" aria-label={tt("reg.payment")}>
-     {(["cash","card","oil"] as const).map(x=>
-      <button type="button" key={x} className="payment-choice" style={x==="oil"?{"--pay-ink":"#a3541f","--pay-bg":"#ffe8d2",gridColumn:"1 / -1",background:oil?"#ffe8d2":"#fff4e8",color:"#a3541f",borderColor:oil?"#a3541f":"#e5b990",minHeight:64,flexDirection:"row"} as React.CSSProperties:undefined} data-method={x} aria-pressed={method===x}
-       onClick={()=>{
-        if(x==="oil"){if(!preset){setError(tt("reg.oilChoose"));return;}setManualMode(false);setSelectedAddons([]);setPriceReason("");setError("");}
-        setMethod(x);
-        try{localStorage.setItem("carwash_last_payment_v1",x==="oil"?"cash":x);}catch{}
-       }}>
-       <PaymentIcon method={x}/>
-       <span>{x==="cash"?tt("reg.cash"):x==="card"?tt("reg.pos"):tt("reg.oil")}</span>
-       <svg className="payment-selected-mark" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-7"/></svg>
-      </button>)}
-    </div>
+    <PaymentMethodChoices value={method} locale={locale} disabled={busy} onChange={x=>{
+     if(x==="oil"){if(!preset){setError(tt("reg.oilChoose"));return;}setManualMode(false);setSelectedAddons([]);setPriceReason("");setError("");}
+     setMethod(x);try{localStorage.setItem("carwash_last_payment_v1",x==="oil"?"cash":x);}catch{}
+    }}/>
    </div>
    {oil&&<p className="txt-muted text-sm" data-testid="oil-invoice-hint">{tt("reg.oilHint")}</p>}
    {(totalAddons+manualExtras)>0&&<div className="rounded-xl p-3 flex justify-between gap-2 text-sm" style={{background:"var(--surface-3)"}}><span>{tt("reg.extras")}</span><strong>{money(totalAddons+manualExtras)}</strong></div>}

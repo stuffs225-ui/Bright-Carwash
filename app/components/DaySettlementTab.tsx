@@ -13,6 +13,7 @@ import {arabicDate} from "./ArabicDateField";
 import {CollectionSummary} from "./CollectionSummary";
 import {ArchivedVehicleDialog} from "./ArchivedVehicleDialog";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
+import {PaymentCorrectionDialog} from "./PaymentCorrectionDialog";
 import {MetricCard} from "./MetricCard";
 import {ArchiveMonthSummary} from "./ArchiveMonthSummary";
 import type {Entry} from "@/lib/types";
@@ -51,6 +52,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [detail,setDetail]=useState<Entry|null>(null);
+ const [correcting,setCorrecting]=useState<string|null>(null);
  const [filter,setFilter]=useState<"all"|"cash"|"card"|"crew"|null>(null);
  const [syncConfirmed,setSyncConfirmed]=useState(false);
  const [cashActual,setCashActual]=useState("");
@@ -546,9 +548,11 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
     </div>
     {detail.notes?.trim()&&<div className="rounded-xl border p-3 text-sm"><span className="txt-muted block text-xs">ملاحظات</span>{detail.notes}</div>}
    </div>
+   {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{setCorrecting(detail.id);setDetail(null);}}>تصحيح طريقة الدفع</button>}
    {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{startEdit(detail);setDetail(null);}}>تصحيح العملية قبل الاعتماد</button>}
    {canApproveVariance&&<button type="button" className="btn-secondary w-full mt-3 txt-danger" data-testid="delete-vehicle-detail" onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>}
   </Modal>}
+  {correcting&&<PaymentCorrectionDialog entryId={correcting} onClose={()=>setCorrecting(null)} onSaved={async()=>{setCorrecting(null);await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setLateNotice("تم تصحيح طريقة الدفع مع الحفاظ على إجمالي التحصيل.");}}/>}
   {deleting&&<DeleteVehicleDialog entry={deleting} onClose={()=>setDeleting(null)} onSaved={async receipt=>{await reloadDay();window.dispatchEvent(new Event("carwash:data-changed"));setDeleting(null);setLateNotice("تم حذف السيارة من يوم "+receipt.day+" وتحديث الحسابات"+(receipt.month_reapproved?" والشهر المعتمد":"")+". فرق مستحقات الفريق "+formatCurrency(receipt.crew_delta)+".");}}/>}
   {editing&&<Modal title="تصحيح مالي موثق" onClose={()=>setEditing(null)}>
    <div className="space-y-3">

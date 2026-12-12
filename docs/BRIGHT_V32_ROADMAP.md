@@ -13,3 +13,5 @@ D: 25–27 analytics, improve existing break-even/service margins/hourly analyti
 E: 31–35/38 performance, design, shared UI, encrypted expense outbox and sync health; avoid losing legacy queues.
 F: 36/37 backup restore in isolated environment and security/migration audit; no fabricated historical evidence or live restore.
 Do not mark work complete without evidence. No live financial data mutations in stage A. No source/hosting split changes.
+
+Stage B candidate: shared three-tender picker for normal/group/prior-day registration and correction. Open-day reclassification requires reason and reviewed original version; fixed total, audit trigger, no approved-day bypass. Archived oil uses an additive source-specific transaction cloned from the existing guarded archived vehicle transaction; prior direct archive price flexibility retained, fixed oil SAR 20. Candidate SQL must pass synthetic tests and be verified against live schema before installation; stage B is not released yet.

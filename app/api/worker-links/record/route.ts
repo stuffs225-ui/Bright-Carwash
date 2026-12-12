@@ -87,11 +87,11 @@ export async function POST(request:Request){
    // Always resolve a known idempotency key before checking new price or date.
    // A previous response can be lost across midnight while the write succeeded.
    const already=await access.admin.from("entries")
-    .select("id,business_date,cash_paid,card_paid").eq("created_by",access.user.id)
+    .select("id,business_date,cash_paid,card_paid,collection_source").eq("created_by",access.user.id)
     .eq("client_mutation_id",body.mutationId).maybeSingle();
    if(already.error)return reply(503,"تعذر فحص تكرار الطلب");
    if(already.data?.id){
-    if(historical&&(already.data.business_date!==body.historicalDay||Number(already.data.cash_paid)!==cash||Number(already.data.card_paid)!==card))
+    if(historical&&(already.data.business_date!==body.historicalDay||Number(already.data.cash_paid)!==cash||Number(already.data.card_paid)!==card||already.data.collection_source!==(oil?"oil_invoice":"direct")))
      return reply(409,"معرف العملية مستخدم ببيانات أخرى");
     return NextResponse.json({ok:true,id:already.data.id,duplicate:true},{headers:NO_STORE});
    }

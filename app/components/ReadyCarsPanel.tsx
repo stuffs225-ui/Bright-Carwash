@@ -9,6 +9,7 @@ import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection
 import {CollectionSummary} from "./CollectionSummary";
 import {PaymentIcon,type PaymentMethod} from "./PaymentIcon";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
+import {PaymentCorrectionDialog} from "./PaymentCorrectionDialog";
 import {Modal} from "./Modal";
 import {formatCurrency} from "@/lib/business";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
@@ -74,6 +75,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
 
  const [deleting,setDeleting]=useState<Car|null>(null);
  const [detail,setDetail]=useState<Car|null>(null);
+ const [correcting,setCorrecting]=useState<string|null>(null);
  const headers=useCallback(async(contentType=true)=>{
   const h:Record<string,string>={};
   if(contentType)h["content-type"]="application/json";
@@ -282,9 +284,11 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
      {Number(detail.card)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card)}</strong></div>}
      {Number(detail.discount)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount)}</strong></div>}
     </div>
+    <button type="button" className="btn-secondary w-full" data-testid="manager-correct-payment" disabled={detail.localOnly||!!busy} onClick={()=>{setCorrecting(detail.id);setDetail(null);}}>تصحيح طريقة الدفع</button>
     <button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car-detail" disabled={detail.localOnly||!!busy||!!deleting} onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>
    </div>
   </Modal>}
+  {manager&&correcting&&<PaymentCorrectionDialog entryId={correcting} onClose={()=>setCorrecting(null)} onSaved={async()=>{setCorrecting(null);++revision.current;await load();window.dispatchEvent(new Event("carwash:data-changed"));setNotice("تم تصحيح طريقة الدفع.");}}/>}
   {manager&&deleting&&<DeleteVehicleDialog entry={{id:deleting.id,car_type:deleting.carType,service_type:deleting.serviceType,cash_paid:deleting.cash,card_paid:deleting.card}} onClose={()=>setDeleting(null)} onSaved={async()=>{++revision.current;setCars(rows=>rows.filter(row=>row.id!==deleting.id));setDeleting(null);await Promise.all([load(),loadSummary()]);window.dispatchEvent(new Event("carwash:data-changed"));setNotice("تم حذف السيارة وتحديث الحسابات.");}}/>}
  </section>;
 }
