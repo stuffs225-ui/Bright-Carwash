@@ -1,5 +1,7 @@
 "use client";
-export type RegistrationConfirmation={variant?:"expense"|"financial";dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string};
+import {mountRegistrationCamera} from "./registrationCamera";
+import type {WorkerLocale} from "./workerI18n";
+export type RegistrationConfirmation={variant?:"expense"|"financial";dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string;camera?:{locale:WorkerLocale;onPhoto:(data:string)=>void}};
 export function confirmRegistration(copy:RegistrationConfirmation):Promise<boolean>{
  if(document.querySelector('[data-registration-confirm]'))return Promise.resolve(false);
  return new Promise(resolve=>{
@@ -31,6 +33,7 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
    }
    name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir=expense||financial?"auto":"ltr";amount.textContent=value;amount.style.cssText=expense||financial?"font-size:16px;font-weight:750;overflow-wrap:anywhere;min-width:0;max-width:65%;text-align:end":"font-size:20px;font-weight:850;white-space:nowrap";line.append(name,amount);dialog.append(line);
   }
+  const camera=copy.camera&&!expense&&!financial?mountRegistrationCamera(dialog,copy.camera.locale):null;
   const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
   cancel.type=accept.type="button";cancel.textContent=copy.cancel;accept.textContent=copy.accept;
@@ -39,12 +42,12 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
-  const finish=(ok:boolean)=>{if(settled)return;settled=true;dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
+  const finish=(ok:boolean)=>{if(settled)return;settled=true;if(ok&&camera&&copy.camera)copy.camera.onPhoto(camera.getPhoto());camera?.dispose();dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
   cancel.onclick=()=>finish(false);accept.onclick=()=>finish(true);
   dialog.addEventListener("cancel",e=>{e.preventDefault();finish(false);});
   dialog.addEventListener("close",()=>finish(false));
   dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)finish(false);}});
   document.body.append(dialog);
-  try{dialog.showModal();cancel.focus({preventScroll:true});}catch{finish(false);}
+  try{dialog.showModal();cancel.focus({preventScroll:true});camera?.start();}catch{finish(false);}
  });
 }

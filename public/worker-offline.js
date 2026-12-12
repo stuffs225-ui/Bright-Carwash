@@ -286,10 +286,17 @@ function confirmRegistration(copy){
    const key=await deviceKey();
    for(const row of rows.filter(x=>x.linkHash===hash).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))){
     const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(row.iv)},key,new Uint8Array(row.cipher));
-    const payload=JSON.parse(new TextDecoder().decode(plain));
+    const {photoDataUrl,...payload}=JSON.parse(new TextDecoder().decode(plain));
     const response=await fetch("/api/worker-links/record",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...payload,token}),cache:"no-store",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
     const receipt=await response.json().catch(()=>null);
     if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){
+     if(photoDataUrl){try{
+      if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photoDataUrl)||photoDataUrl.length>180000)throw Error("Invalid photo");
+      const bytes=Uint8Array.from(atob(photoDataUrl.slice(23)),c=>c.charCodeAt(0));
+      const form=new FormData();form.append("entryId",receipt.id);form.append("token",token);form.append("registrationMutationId",payload.mutationId);form.append("photo",new Blob([bytes],{type:"image/jpeg"}),"carwash-registration.jpg");
+      const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,credentials:"same-origin",cache:"no-store",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
+      if(!upload.ok){if(upload.status>=500||upload.status===429)continue;notify("ready.imageError",true);}else if((await upload.json().catch(()=>null))?.ok!==true)continue;
+     }catch{continue;}}
      const tx=db.transaction("records","readwrite"),done=txDone(tx);tx.objectStore("records").delete(row.id);await done;continue;
     }
     if(response.status===429){retryAfter=Date.now()+65000;break;}

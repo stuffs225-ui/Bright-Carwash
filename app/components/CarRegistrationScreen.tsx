@@ -1,5 +1,6 @@
 "use client";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
+import {registrationPhotoFile,registrationPhotoFailure} from "@/lib/registrationCamera";
 import {announceCommittedCars,registrationHaptic} from "@/lib/registrationFeedback";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -81,6 +82,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [status,setStatus]=useState("");
  const [summaryVersion,setSummaryVersion]=useState(0);
  const [error,setError]=useState("");
+ const [photoNotice,setPhotoNotice]=useState("");
  const paymentSection=useRef<HTMLDivElement>(null);
  function revealPayment(){requestAnimationFrame(()=>{paymentSection.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});});}
  const syncActive=useRef(false);
@@ -156,13 +158,23 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    }
    for(const row of rows){
     try{
+     const {photoDataUrl,...financialPayload}=row.payload;
      const response=await fetch("/api/worker-links/record",{
       method:"POST",headers:{"content-type":"application/json",...(manager?{authorization:"Bearer "+bearer}:{})},
-      body:JSON.stringify({...row.payload,...(manager?{}:{token})}),cache:"no-store",
+      body:JSON.stringify({...financialPayload,...(manager?{}:{token})}),cache:"no-store",
       signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined
      });
      const receipt=await response.json().catch(()=>null);
      if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){
+      if(photoDataUrl&&!manager){
+       // The financial receipt is authoritative; retry the same immutable registration reference.
+       try{
+        const form=new FormData();form.append("entryId",receipt.id);form.append("token",token);form.append("registrationMutationId",row.payload.mutationId);form.append("photo",registrationPhotoFile(photoDataUrl));
+        const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,cache:"no-store",credentials:"same-origin",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
+        if(!upload.ok){if(upload.status>=500||upload.status===429){sent++;continue;}setPhotoNotice(registrationPhotoFailure(locale));}
+        else {const result=await upload.json().catch(()=>null);if(result?.ok!==true){sent++;continue;}}
+       }catch{sent++;continue;}
+      }
       await deleteWorkerRecord(row.id);sent++;continue;
      }
      if(response.status===429){retryAfter.current=Date.now()+65000;break;}
@@ -245,9 +257,10 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     service:manualMode?manualService.trim():preset?.service_type||"",
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
-  if(!await confirmRegistration({dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):tt("reg.cash"),money(c),oil?"oil":"cash"],[tt("reg.pos"),money(d),"card"]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  let photoDataUrl="";
+  if(!await confirmRegistration({camera:manager?undefined:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):tt("reg.cash"),money(c),oil?"oil":"cash"],[tt("reg.pos"),money(d),"card"]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
-  const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString()};
+  const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString(),...(photoDataUrl?{photoDataUrl}:{})};
   savingNow.current=true;setBusy(true);
   try{
    await queueWorkerRecord(outboxKey,payload);
@@ -300,6 +313,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    }finally{setBusy(false);}
   }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4 modern-registration">
    {status&&<p className="rounded-lg p-3 text-sm modern-success" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
+   {photoNotice&&<p className="txt-warning text-xs" role="status">{photoNotice}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
    <div className="space-y-3">
     <div className="flex items-center justify-between gap-2"><h2 className="form-label">{tt("reg.vehicle")}</h2>{catalog&&<button type="button" className="btn-secondary text-xs" style={{minHeight:44,padding:"6px 10px"}} disabled={busy} onClick={()=>setBulk(true)}>{bulkRegistrationLabel(locale,false)}</button>}</div>
