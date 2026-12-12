@@ -10,12 +10,14 @@ import {CollectionSummary} from "./CollectionSummary";
 import {PaymentIcon,type PaymentMethod} from "./PaymentIcon";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {PaymentCorrectionDialog} from "./PaymentCorrectionDialog";
+import {RegistrationOriginMark} from "./RegistrationOriginMark";
+import type {RegistrationOrigin} from "@/lib/registrationOrigin";
 import {Modal} from "./Modal";
 import {formatCurrency} from "@/lib/business";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
  status:"washing"|"ready"|"delivered";photoAvailable:boolean;readyAt:string|null;
- deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean;collectionSource?:string|null};
+ deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean;collectionSource?:string|null;registrationOrigin?:RegistrationOrigin};
 type Status="washing"|"ready"|"delivered";
 type TodaySummary={today:string;cars:number;cash:number;card:number;crew:number;
  counts:Record<Status,number>;truncated:boolean;updatedAt:string;archived?:boolean;acceptsLocal?:boolean;matchedRegistrationIds?:string[]};
@@ -246,7 +248,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
      const method:PaymentMethod=car.collectionSource==="oil_invoice"?"oil":Number(car.cash)>0&&Number(car.card)>0?"mixed":Number(car.card)>0?"card":"cash";
      const payLabel=tt(method==="oil"?"reg.oil":method==="mixed"?"reg.mixed":method==="card"?"reg.pos":"reg.cash");
      const payColor=method==="cash"?"var(--cash)":method==="card"?"var(--card)":method==="oil"?"#a3541f":"var(--tone-blue-fg)";
-     const name=<><strong className="text-sm">{workerCarName(locale,car.carType)} · {workerServiceName(locale,car.serviceType)}</strong><span className="txt-muted text-xs" style={{whiteSpace:"nowrap"}}><bdi dir="ltr">{car.date.slice(5)} · {workerTime(car.occurredAt,locale)}</bdi></span></>;
+     const name=<><strong className="text-sm"><RegistrationOriginMark source={car.localOnly?(manager?"manager":"worker"):("registrationOrigin" in car?car.registrationOrigin:undefined)} locale={locale}/>{workerCarName(locale,car.carType)} · {workerServiceName(locale,car.serviceType)}</strong><span className="txt-muted text-xs" style={{whiteSpace:"nowrap"}}><bdi dir="ltr">{car.date.slice(5)} · {workerTime(car.occurredAt,locale)}</bdi></span></>;
      return <div key={car.id} className="modern-car-record rounded-xl border" data-collection-source={car.collectionSource==="oil_invoice"?"oil_invoice":"direct"} style={{borderColor:method==="oil"?"#e5b990":"var(--border)",background:method==="oil"?"#fff4e8":"var(--surface-2)",color:method==="oil"?"#713d1c":undefined,padding:"9px 10px"}}>
       {manager?<button type="button" className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>{name}</button>:<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">{name}</div>}
       <div className="flex items-center gap-2 mt-1">
@@ -275,7 +277,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   {manager&&detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
    <div className="space-y-3" dir="rtl">
     <div className="rounded-xl p-4 tone-emerald text-center">
-     <span className="block text-sm">{workerCarName(locale,detail.carType)} · {workerServiceName(locale,detail.serviceType)}</span>
+     <span className="block text-sm"><RegistrationOriginMark source={detail.localOnly?"manager":detail.registrationOrigin} locale={locale}/>{workerCarName(locale,detail.carType)} · {workerServiceName(locale,detail.serviceType)}</span>
      <strong className="block text-2xl mt-1" dir="ltr">{formatCurrency(Number(detail.cash)+Number(detail.card))}</strong>
      <span className="block text-xs mt-1">{detail.date} · {workerTime(detail.occurredAt,locale)}</span>
     </div>

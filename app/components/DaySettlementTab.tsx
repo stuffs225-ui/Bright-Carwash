@@ -14,6 +14,8 @@ import {CollectionSummary} from "./CollectionSummary";
 import {ArchivedVehicleDialog} from "./ArchivedVehicleDialog";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {PaymentCorrectionDialog} from "./PaymentCorrectionDialog";
+import {RegistrationOriginMark} from "./RegistrationOriginMark";
+import type {RegistrationOrigin} from "@/lib/registrationOrigin";
 import {MetricCard} from "./MetricCard";
 import {ArchiveMonthSummary} from "./ArchiveMonthSummary";
 import type {Entry} from "@/lib/types";
@@ -43,6 +45,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const selectedDateRef=useRef("");
  const [loadingDays,setLoadingDays]=useState(true);
  const [rows,setRows]=useState<Entry[]>([]);
+ const [origins,setOrigins]=useState<Record<string,RegistrationOrigin>>({});
  const [lateDay,setLateDay]=useState<{date:string;open:boolean}|null>(null);
  const [deleting,setDeleting]=useState<Entry|null>(null);
  const [lateNotice,setLateNotice]=useState("");
@@ -160,6 +163,8 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    setSettlement((proof.data as Settlement)||null);
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw Error("جلسة المدير غير متاحة");
+   // Source display is independent of settlement readiness and never blocks approval.
+   void fetch("/api/worker-links/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:JSON.stringify({op:"registration_sources",day:requestedDay}),cache:"no-store"}).then(async r=>{if(!r.ok)return;const data=await r.json();if(stillSelected()&&data.ok===true&&data.sources&&typeof data.sources==="object")setOrigins(data.sources);}).catch(()=>{});
    const summaryResponse=await fetch("/api/worker-links/summary",{
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
     body:"{}",cache:"no-store"
@@ -198,7 +203,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   scrollToDayRef.current=true;
   selectedDateRef.current=date;dayReadVersion.current++;
   setDayDataReady(false);
-  setRows([]);setDevices([]);
+  setRows([]);setOrigins({});setDevices([]);
   setSettlement(null);setPendingDeliveries(null);
   setSelected(date);setWorkerReport(null);setManagerProof(null);setLateNotice("");
   setCashActual("");setPosActual("");setReason("");setError("");setDetail(null);
@@ -370,7 +375,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
      <div className="mt-3 space-y-2">{rows.map(e=>
       <div key={e.id} className="flex items-center gap-2 border-b py-2" style={e.collection_source==="oil_invoice"?{background:"#fff4e8",borderColor:"#e5b990",borderRadius:10,paddingInline:8}:undefined}>
        <button type="button" className="flex-1 min-w-0 flex justify-between text-start items-center gap-2 py-2 link-inline" onClick={()=>setDetail(e)}>
-        <span>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block font-bold" style={{color:"#a3541f"}}>فاتورة الزيت</small>}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
+        <span><RegistrationOriginMark source={origins[e.id]}/>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block font-bold" style={{color:"#a3541f"}}>فاتورة الزيت</small>}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
        </button>
       </div>)}</div>
     </details>
@@ -529,14 +534,14 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    {filtered.length===0&&<p className="txt-muted">لا توجد عمليات مطابقة لهذا العرض.</p>}
    {filtered.map(e=><div key={e.id} className="flex items-center gap-2 border-b py-2" style={e.collection_source==="oil_invoice"?{background:"#fff4e8",borderColor:"#e5b990",borderRadius:10,paddingInline:8}:undefined}>
     <button type="button" className="flex-1 min-w-0 text-start" onClick={()=>{setFilter(null);setDetail(e);}}>
-     <strong>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block font-bold" style={{color:"#a3541f"}}>فاتورة الزيت</small>}</strong><span className="block txt-muted text-xs">{[Number(e.cash_paid)>0&&"نقد "+formatCurrency(e.cash_paid),Number(e.card_paid)>0&&"شبكة "+formatCurrency(e.card_paid),filter==="crew"&&"مستحق الفريق "+formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))].filter(Boolean).join(" · ")}</span>
+     <strong><RegistrationOriginMark source={origins[e.id]}/>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block font-bold" style={{color:"#a3541f"}}>فاتورة الزيت</small>}</strong><span className="block txt-muted text-xs">{[Number(e.cash_paid)>0&&"نقد "+formatCurrency(e.cash_paid),Number(e.card_paid)>0&&"شبكة "+formatCurrency(e.card_paid),filter==="crew"&&"مستحق الفريق "+formatCurrency(vehicleCrewWage(e.cash_paid,e.card_paid))].filter(Boolean).join(" · ")}</span>
     </button>
    </div>)}
   </Modal>}
   {detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
    <div className="space-y-3" dir="rtl">
     <div className="rounded-xl p-4 tone-emerald text-center">
-     <span className="block text-sm">{detail.car_type} · {detail.service_type}</span>
+     <span className="block text-sm"><RegistrationOriginMark source={origins[detail.id]}/>{detail.car_type} · {detail.service_type}</span>
      <strong className="block text-2xl mt-1" dir="ltr">{formatCurrency(Number(detail.cash_paid)+Number(detail.card_paid))}</strong>
      <span className="block text-xs mt-1">{new Date(detail.occurred_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</span>
     </div>
