@@ -24,7 +24,8 @@ const assert=require("node:assert/strict");
  await page.getByRole("button",{name:"Small car",exact:true}).click();
  // The browser may reuse the application shell and hashed assets instead of
  // the public fallback; both must support durable offline registration.
- if(await page.getByTestId("service-choices").count())await page.getByTestId("service-choices").getByRole("button",{name:/Full wash/}).first().click();
+ if(await page.getByTestId("fixed-price-grid").count())await page.getByTestId("fixed-price-grid").locator('[data-price="25"]').click();
+  else if(await page.getByTestId("service-choices").count())await page.getByTestId("service-choices").getByRole("button",{name:/Full wash/}).first().click();
  else if(await page.locator("#preset").count())await page.locator("#preset").selectOption(preset.id);
  await page.getByRole("button",{name:"Register car",exact:true}).click();
  await page.getByTestId("registration-confirm").click();

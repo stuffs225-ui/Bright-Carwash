@@ -1,6 +1,7 @@
 "use client";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
 import {registrationPhotoFile,registrationPhotoFailure} from "@/lib/registrationCamera";
+import {COMMON_PRICES,isFixedCar,sharedPriceAmounts,priceChoice,defaultPrice,officialOilPreset,type FixedPriceChoice} from "@/lib/fixedRegistrationPrices";
 import {announceCommittedCars,registrationHaptic} from "@/lib/registrationFeedback";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -70,6 +71,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [showServiceChoices,setShowServiceChoices]=useState(false);
  const [showMoreServices,setShowMoreServices]=useState(false);
  const [manualMode,setManualMode]=useState(false);
+ const [quickException,setQuickException]=useState(false);
+ const [advancedPrice,setAdvancedPrice]=useState(false);
  const [manualService,setManualService]=useState("");
  const [manualPrice,setManualPrice]=useState("");
  const [priceReason,setPriceReason]=useState("");
@@ -207,17 +210,33 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   .filter(name=>!carChoices.some(c=>c.name===name));
  const filteredPresets=recommendedForCar(catalog?.presets||[],carType,recentByCar);
  const serviceSuggestions=Array.from(new Set((catalog?.presets||[]).map(p=>p.service_type)));
+ const fixedGrid=isFixedCar(carType);
+ const allPrices=sharedPriceAmounts(catalog?.presets||[]);
+ const extraPrices=allPrices.filter(n=>!(COMMON_PRICES as readonly number[]).includes(n));
+ const priceCopy=locale==="ar"?{heading:"اختر السعر",other:"أسعار أخرى",custom:"تعديل الخدمة أو السعر",oil:"فاتورة الزيت: 20 ر.س ثابتة",unavailable:"السعر غير متاح"}:locale==="en"?{heading:"Choose price",other:"Other prices",custom:"Edit service or price",oil:"Oil invoice: fixed SAR 20",unavailable:"Price unavailable"}:{heading:"Zaɓi farashi",other:"Sauran farashi",custom:"Gyara aiki ko farashi",oil:"Rasidin mai: SAR 20",unavailable:"Ba a samun farashin"};
+ function selectFixed(choice:FixedPriceChoice<Preset>){
+  setPresetId(choice.preset?.id||"");setManualMode(!choice.preset);setQuickException(!choice.preset);setAdvancedPrice(false);
+  setManualService(choice.preset?"":choice.service);setManualPrice(choice.preset?"":String(choice.amount));
+  setPriceReason(choice.preset?"":"اختيار من قائمة الأسعار الموحدة");setError("");
+ }
  function chooseCarType(name:string,chosenPreset?:string){
   setShowServiceChoices(chosenPreset===undefined);
   if(chosenPreset===undefined&&name===carType)return;
-  const last=catalog?.fastRecentEnabled===false?null:
-   recentPresetForCar(catalog?.presets||[],name,recentByCar);
-  setCarType(name);setPresetId(chosenPreset??last?.id??"");
-  setManualMode(false);setShowMoreServices(false);
-  setManualPrice("");setManualService("");setPriceReason("");setSelectedAddons([]);
+  setCarType(name);setShowMoreServices(false);setSelectedAddons([]);setAdvancedPrice(false);setQuickException(false);
+  if(isFixedCar(name)&&chosenPreset===undefined){
+   const available=catalog?.presets||[];
+   const suggested=defaultPrice(available,name,manager||catalog?.manualServiceEnabled!==false);
+   const oilPreset=method==="oil"?officialOilPreset(available,name):null;
+   if(oilPreset){selectFixed({...priceChoice(available,name,Number(oilPreset.amount)),preset:oilPreset});return;}
+   if(method==="oil")setMethod("cash");
+   if(suggested){selectFixed(suggested);return;}
+  }
+  const last=catalog?.fastRecentEnabled===false?null:recentPresetForCar(catalog?.presets||[],name,recentByCar);
+  setPresetId(chosenPreset??last?.id??"");
+  setManualMode(false);setManualPrice("");setManualService("");setPriceReason("");
  }
  function rememberServiceChoice(){
-  if(manualMode||!preset)return;
+  if(fixedGrid||manualMode||!preset)return;
   const next={...recentByCar,[carType]:preset.id};
   setRecentByCar(next);
   try{localStorage.setItem(RECENT_SERVICE_STORAGE_KEY,JSON.stringify(next));}catch{}
@@ -269,7 +288,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    rememberServiceChoice();
    setStatus("تم تسجيل السيارة بنجاح.");
    setNotes("");setSelectedAddons([]);
-   setManualMode(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
+   setManualMode(false);setQuickException(false);setAdvancedPrice(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
    setManualService("");setManualPrice("");setCustomerPhone("");if(oil)setMethod("cash");
    if(navigator.onLine)void replay();
    window.scrollTo({top:0,behavior:"smooth"});
@@ -334,7 +353,12 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      </div>
     </details>}
    </div>
-   {carType&&showServiceChoices&&<div className="space-y-3" data-testid="service-choices">
+   {fixedGrid&&showServiceChoices&&<div className="space-y-2" data-testid="service-choices">
+    <div className="flex items-center justify-between gap-2"><h2 className="form-label">{priceCopy.heading}</h2>{oil&&<span className="text-xs" style={{color:"#a3541f"}}>{priceCopy.oil}</span>}</div>
+    {(() => {const selected=oil?20:basePrice;const tile=(amount:number)=>{const choice=priceChoice(catalog?.presets||[],carType,amount);const selectedChoice=amount===selected&&!!(preset||manualMode);const disabled=busy||oil||(!choice.preset&&!manualServiceAllowed);return <button type="button" key={amount} data-price={amount} aria-pressed={selectedChoice} disabled={disabled} title={disabled&&!oil?priceCopy.unavailable:undefined} className={selectedChoice?"btn-primary":"btn-secondary"} style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,padding:"4px 2px",minHeight:48,minWidth:0}} onClick={()=>selectFixed(choice)}><strong dir="ltr" style={{fontSize:"1.14rem",lineHeight:1.15}}>{amount}</strong><span style={{fontSize:11,lineHeight:1.2,textAlign:"center"}}>{workerServiceName(locale,oil&&amount===20&&preset?preset.service_type:choice.service)}</span></button>;};return <><div className="grid grid-cols-3 gap-1.5" data-testid="fixed-price-grid">{COMMON_PRICES.map(tile)}</div><details className="rounded-lg border p-2" open={showMoreServices||undefined} onToggle={e=>setShowMoreServices(e.currentTarget.open)}><summary className="cursor-pointer text-xs font-semibold">{priceCopy.other} ({extraPrices.length})</summary><div className="grid grid-cols-3 gap-1.5 mt-2" data-testid="historical-price-grid">{extraPrices.map(tile)}</div></details></>;})()}
+    {!oil&&(()=>{const choices=priceChoice(catalog?.presets||[],carType,basePrice).alternatives;if(choices.length<2)return null;return <div className="flex flex-wrap gap-1">{choices.map(p=><button key={p.id} type="button" className={p.id===presetId?"btn-primary text-xs":"btn-secondary text-xs"} onClick={()=>selectFixed({amount:Number(p.amount),service:p.service_type,preset:p,alternatives:choices})}>{workerServiceName(locale,p.service_type)}</button>)}</div>;})()}
+   </div>}
+   {carType&&!fixedGrid&&showServiceChoices&&<div className="space-y-3" data-testid="service-choices">
     <h2 className="form-label">{tt("reg.wash")}</h2>
     {filteredPresets.length>0?<div className="grid grid-cols-2 gap-2">
      {filteredPresets.slice(0,showMoreServices?100:6).map(p=><button type="button" key={p.id}
@@ -374,7 +398,13 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      </label>
     </div>}
    </div>}
-   {!oil&&(preset||manualMode)&&(catalog?.addons.length||0)>0&&<details className="border rounded-lg p-3">
+   {fixedGrid&&!oil&&manualServiceAllowed&&(preset||manualMode)&&<details className="border rounded-lg p-2" open={advancedPrice||undefined} onToggle={e=>setAdvancedPrice(e.currentTarget.open)}>
+    <summary className="cursor-pointer text-xs font-semibold">{priceCopy.custom}</summary>
+    <div className="space-y-2 mt-2"><button type="button" className="btn-secondary w-full text-xs" onClick={()=>{if(manualMode&&!quickException&&preset){selectFixed(priceChoice(catalog?.presets||[],carType,Number(preset.amount)));return;}setManualService(manualMode?manualService:preset?.service_type||"");setManualPrice(String(basePrice||""));setPriceReason("تعديل السعر يدويًا");setManualMode(true);setQuickException(false);}}>{manualMode&&!quickException&&preset?tt("reg.official"):tt("reg.manual")}</button>
+    {manualMode&&!quickException&&<><label className="form-label">{tt("reg.service")}<input maxLength={80} value={manualService} onChange={e=>setManualService(e.target.value)}/></label><label className="form-label">{tt("reg.manualPrice")}<input type="number" inputMode="decimal" min=".01" max="5000" step=".01" value={manualPrice} onChange={e=>setManualPrice(e.target.value)}/></label></>}
+    </div>
+   </details>}
+   {!oil&&(preset||manualMode)&&(catalog?.addons.length||0)>0&&<details className="border rounded-lg p-2">
     <summary className="cursor-pointer font-semibold">{tt("reg.addons")}
      {selectedAddons.length>0&&<span className="ms-2 txt-muted">({selectedAddons.length})</span>}
     </summary>
@@ -386,7 +416,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     </label>)}
    </div></details>}
 
-   {useException&&<details className="border rounded-lg p-3">
+   {useException&&!quickException&&<details className="border rounded-lg p-2">
     <summary className="cursor-pointer text-sm">{tt("reg.reason")}</summary>
     <input type="text" className="w-full mt-2" maxLength={300} required value={!manager&&["تعديل السعر يدويًا","تسعير يدوي للخدمة"].includes(priceReason)?tt("reg.manual"):priceReason}
      onChange={e=>setPriceReason(e.target.value)} placeholder={tt("reg.reasonHint")}/>
@@ -394,16 +424,16 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    {(preset||manualMode)&&<>
    <div className="space-y-2" ref={paymentSection} style={{scrollMarginTop:16}} data-testid="payment-section">
     <p className="form-label">{tt("reg.payment")}</p>
-    <PaymentMethodChoices value={method} locale={locale} disabled={busy} onChange={x=>{
-     if(x==="oil"){if(!preset){setError(tt("reg.oilChoose"));return;}setManualMode(false);setSelectedAddons([]);setPriceReason("");setError("");}
+    <PaymentMethodChoices compact={fixedGrid} value={method} locale={locale} disabled={busy} oilAllowed={!!preset||!!(fixedGrid&&officialOilPreset(catalog?.presets||[],carType))} onChange={x=>{
+     if(x==="oil"){const chosen=preset||officialOilPreset(catalog?.presets||[],carType);if(!chosen){setError(tt("reg.oilChoose"));return;}setPresetId(chosen.id);setManualMode(false);setQuickException(false);setAdvancedPrice(false);setSelectedAddons([]);setPriceReason("");setError("");}
      setMethod(x);try{localStorage.setItem("carwash_last_payment_v1",x==="oil"?"cash":x);}catch{}
     }}/>
    </div>
    {oil&&<p className="txt-muted text-sm" data-testid="oil-invoice-hint">{tt("reg.oilHint")}</p>}
    {(totalAddons+manualExtras)>0&&<div className="rounded-xl p-3 flex justify-between gap-2 text-sm" style={{background:"var(--surface-3)"}}><span>{tt("reg.extras")}</span><strong>{money(totalAddons+manualExtras)}</strong></div>}
    </>}
-   <details className="border rounded-lg p-3">
-    <summary className="cursor-pointer font-semibold">{tt("reg.info")}</summary>
+   <details className="border rounded-lg p-2">
+    <summary className="cursor-pointer text-xs font-semibold">{tt("reg.info")}</summary>
     <div className="space-y-3 pt-3">
      <label className="form-label">{tt("reg.notes")}
       <input type="text" maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)}

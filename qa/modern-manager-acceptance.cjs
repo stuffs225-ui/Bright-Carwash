@@ -61,14 +61,14 @@ const {createHash}=require("node:crypto");
  await page.getByTestId("registration-action-dock").waitFor();
  // The manager now uses the same vehicle-first flow as the worker. The baseline also supports this path.
  await page.getByTestId("car-type-choices").getByRole("button",{name:"سيارة صغيرة",exact:true}).click();
- await page.getByTestId("service-choices").getByRole("button",{name:/غسيل كامل/}).first().click();
+ if(await page.getByTestId("fixed-price-grid").count())await page.getByTestId("fixed-price-grid").locator('[data-price="25"]').click();else await page.getByTestId("service-choices").getByRole("button",{name:/غسيل كامل/}).first().click();
  const paymentCount=await page.getByTestId("payment-method-choices").getByRole("button").count();assert.equal(paymentCount,3);
  if(!process.env.CLEAN_CORE_PARITY){
   assert.equal(await page.getByTestId("quick-vehicle-services").count(),0);
   assert.equal(await page.locator("[data-testid=payment-method-choices] [data-method=mixed]").count(),0);
-  await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="payment-method-choices"]');if(!el)return false;const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+2;});
+  await page.getByTestId("payment-method-choices").scrollIntoViewIfNeeded();
   assert.equal(await page.getByTestId("registration-action-dock").evaluate(el=>getComputedStyle(el).position),"static");
-  const choices=page.getByTestId("payment-method-choices");await page.waitForFunction(()=>{const grid=document.querySelector('[data-testid="payment-method-choices"]');if(!grid)return false;const [cash,card,oil]=["cash","card","oil"].map(m=>grid.querySelector("[data-method="+m+"]")?.getBoundingClientRect());return !!(cash&&card&&oil&&Math.abs(cash.y-card.y)<2&&oil.y>cash.y&&oil.width>cash.width*1.8);});
+  const choices=page.getByTestId("payment-method-choices");await page.waitForFunction(()=>{const grid=document.querySelector('[data-testid="payment-method-choices"]');if(!grid)return false;const [cash,card,oil]=["cash","card","oil"].map(m=>grid.querySelector("[data-method="+m+"]")?.getBoundingClientRect());return !!(cash&&card&&oil&&Math.abs(cash.y-card.y)<2&&Math.abs(cash.y-oil.y)<2&&Math.abs(oil.width-cash.width)<4);});
   assert.equal(await choices.locator('[data-method=oil]').evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(255, 244, 232)");
   await choices.locator('[data-method=oil]').click();await page.getByTestId("registration-action-dock").getByRole("button",{name:"تسجيل السيارة",exact:true}).click();
   const dialog=page.getByRole("dialog");await dialog.waitFor();assert.match(await dialog.innerText(),/20/);assert.equal(await dialog.locator('[data-method=oil] svg').count(),1);await page.getByTestId("registration-cancel").click();

@@ -22,7 +22,7 @@ const assert=require('node:assert/strict');
  await context.addInitScript(()=>localStorage.setItem('bright_carwash_worker_lang_v1','ar'));
  const page=await context.newPage();
  const recorded=new Map();let releaseFirst;const firstReceipt=new Promise(resolve=>{releaseFirst=resolve;});let writes=0;let deliveryWrites=0;const correctionWrites=[],photoWrites=[],photos=new Set();const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
- const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
+ const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};const bigPreset={...preset,id:'11111111-1111-4111-8111-111111111112',car_type:'سيارة كبيرة',amount:30};
  const car={registrationOrigin:'manager',collectionSource:'oil_invoice',id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:20,card:0,updatedAt:new Date().toISOString(),oilAllowed:true,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
  const confirmedCars=()=>[car,...[...recorded.values()].map(p=>({...car,registrationOrigin:'worker',id:p.mutationId,cash:p.cash,card:p.card,collectionSource:p.collectionSource,occurredAt:p.recordedAt,photoAvailable:photos.has(p.mutationId)}))];
  const totals=()=>{const rows=confirmedCars();return {cars:rows.length,cash:rows.reduce((n,r)=>n+r.cash,0),card:rows.reduce((n,r)=>n+r.card,0),crew:rows.reduce((n,r)=>n+(r.cash+r.card===15?5:10),0)};};
@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');
   const url=route.request().url();
   if(url.endsWith('/photo')){const raw=route.request().postDataBuffer().toString('latin1'),id=raw.match(/name="entryId"\r\n\r\n([^\r\n]+)/)?.[1],mutation=raw.match(/name="registrationMutationId"\r\n\r\n([^\r\n]+)/)?.[1];assert.ok(id&&recorded.has(id));assert.equal(mutation,id);assert.match(raw,/Content-Type: image\/jpeg/i);photoWrites.push(id);photos.add(id);return route.fulfill({json:{ok:true,photoAvailable:true}});}
   const body=route.request().postDataJSON();let json={};
-  if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset],addons:[],discountLimit:10,manualServiceEnabled:true};
+  if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset,bigPreset],addons:[],discountLimit:10,manualServiceEnabled:true};
   else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',...totals()}],today};
   else if(url.endsWith('/record')){assert.equal(body.photoDataUrl,undefined,'JPEG must not enter financial API');writes++;if(writes===1)await firstReceipt;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
   else if(url.endsWith('/correction')){
@@ -65,8 +65,12 @@ const assert=require('node:assert/strict');
  assert.equal(await page.getByLabel(/السعر لهذه السيارة/).inputValue(),'');
  await page.getByLabel(/السعر لهذه السيارة/).fill('55');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
- await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
- await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="payment-method-choices"]');if(!el)return false;const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=window.innerHeight+2;});
+ const priceGrid=page.getByTestId('fixed-price-grid');const amounts=await priceGrid.locator('button').evaluateAll(els=>els.map(e=>e.dataset.price));assert.deepEqual(amounts,['10','15','20','25','30','35','40','45','50']);assert.equal(await priceGrid.locator('[data-price="25"]').getAttribute('aria-pressed'),'true');
+ await priceGrid.locator('[data-price="15"]').click();assert.equal(await priceGrid.locator('[data-price="15"]').getAttribute('aria-pressed'),'true');
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة كبيرة',exact:true}).click();assert.deepEqual(await priceGrid.locator('button').evaluateAll(els=>els.map(e=>e.dataset.price)),amounts);assert.equal(await priceGrid.locator('[data-price="30"]').getAttribute('aria-pressed'),'true');
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();assert.equal(await priceGrid.locator('[data-price="25"]').getAttribute('aria-pressed'),'true');
+ await page.getByText('أسعار أخرى (34)').click();assert.equal(await page.getByTestId('historical-price-grid').locator('[data-price="130"]').count(),1);await page.getByText('أسعار أخرى (34)').click();
+ checks.push('Fixed nine prices, historical choices, switching sizes resets historical default');
  assert.equal(await page.getByTestId('registration-action-dock').evaluate(el=>getComputedStyle(el).position),'static');
  checks.push('Price selection reveals all three payment choices without dock obstruction');
  const dayDetails=page.getByTestId('worker-day').first();
@@ -91,7 +95,7 @@ const assert=require('node:assert/strict');
  await page.getByTestId('worker-day').first().waitFor({state:'attached'});
  assert.equal(await page.locator('details[open]').count(),0,'Accordions must reset closed after reload');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
- await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
+ await page.getByTestId('fixed-price-grid').locator('[data-price="25"]').click();
  await page.getByText('معلومات إضافية (اختيارية)').click();
  assert.equal(await page.getByPlaceholder('ملاحظات عن السيارة').inputValue(),'');
  assert.equal(await page.getByPlaceholder('05XXXXXXXX').inputValue(),'');
@@ -99,7 +103,7 @@ const assert=require('node:assert/strict');
  const paymentChoices=page.getByTestId('payment-method-choices');
  assert.equal(await paymentChoices.getByRole('button').count(),3);
  assert.equal(await paymentChoices.locator('[data-method=mixed]').count(),0);
- const cashBox=await paymentChoices.locator('[data-method=cash]').boundingBox(),cardBox=await paymentChoices.locator('[data-method=card]').boundingBox(),oilBox=await paymentChoices.locator('[data-method=oil]').boundingBox();assert.ok(Math.abs(cashBox.y-cardBox.y)<2&&oilBox.y>cashBox.y&&oilBox.width>cashBox.width*1.8);
+ const cashBox=await paymentChoices.locator('[data-method=cash]').boundingBox(),cardBox=await paymentChoices.locator('[data-method=card]').boundingBox(),oilBox=await paymentChoices.locator('[data-method=oil]').boundingBox();assert.ok(Math.abs(cashBox.y-cardBox.y)<2&&Math.abs(cashBox.y-oilBox.y)<2&&Math.abs(oilBox.width-cashBox.width)<4);
  assert.equal(await paymentChoices.locator('[data-method=oil]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 244, 232)');
  for(const key of ['cash','card','oil']){
   const option=paymentChoices.locator('[data-method="'+key+'"]');
@@ -118,9 +122,9 @@ const assert=require('node:assert/strict');
  await capturePhoto();await page.getByTestId('registration-confirm').click();
  await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,0);await page.locator('.modern-car-record [data-method=card]').waitFor();await page.locator('.modern-car-record').filter({has:page.locator('[data-method=card]')}).getByTestId('registration-origin').waitFor();assert.equal(await page.locator('.modern-car-record').filter({has:page.locator('[data-method=card]')}).getByTestId('registration-origin').getAttribute('data-source'),'worker');await page.waitForFunction(()=>document.querySelector('[data-testid=today-status-summary] .collection-summary-main .metric-card:nth-child(2) .metric-value')?.textContent?.trim().startsWith('45'));assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30]);await page.getByTestId('car-photo-thumbnail').waitFor();assert.match(await page.getByTestId('car-photo-thumbnail').getAttribute('src'),/^data:image\/jpeg/);releaseFirst();for(let i=0;i<100&&recorded.size!==1;i++)await page.waitForTimeout(100);assert.equal(recorded.size,1);assert.equal([...recorded.values()][0].cash,0);assert.equal([...recorded.values()][0].card,25);for(let i=0;i<100&&photoWrites.length!==1;i++)await page.waitForTimeout(100);assert.equal(photoWrites.length,1);assert.equal(photoWrites[0],[...recorded.keys()][0]);const savedCard=page.locator('.modern-car-record').filter({has:page.locator('[data-method=card]')});await savedCard.getByTestId('car-photo-toggle').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('[data-testid=car-photo-thumbnail]')?.getAttribute('src')?.startsWith('https://photo.test/'));checks.push('Optional photo capture/cancel, stopped camera, correct receipt attachment, local and private thumbnail');checks.push('Card payment saved once');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
- assert.equal(await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().getAttribute('aria-pressed'),'true',
-  'Successful last service must preselect only for its own car size');
- checks.push('Recent successful service is preselected with current official price');
+ assert.equal(await page.getByTestId('fixed-price-grid').locator('[data-price="25"]').getAttribute('aria-pressed'),'true',
+  'Historically common service must be selected for this car size');
+ checks.push('Common historical service preselected with current official price');
  await page.getByTestId('today-status-summary').waitFor();
  const todayCenter=page.getByTestId('today-status-summary');
  assert.equal(await todayCenter.locator('button').count(),1,
@@ -132,7 +136,7 @@ const assert=require('node:assert/strict');
  await context.setOffline(true);
  await page.getByRole('button',{name:'فاتورة الزيت',exact:true}).click();
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
- await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
+ assert.equal(await page.getByTestId('fixed-price-grid').locator('[data-price="20"]').getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByTestId('registration-confirm').click();
  await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(photoWrites.length,1);assert.equal(await page.getByText('عمليات بانتظار المزامنة: 1',{exact:true}).count(),0);assert.equal(recorded.size,1);assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30,30]);checks.push('Offline write stored with ordinary confirmation');
