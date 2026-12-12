@@ -1,7 +1,7 @@
 "use client";
 import {useRef,useState} from "react";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
-import {workerCarName,workerServiceName,workerDirection,workerMoney,workerText,type WorkerLocale} from "@/lib/workerI18n";
+import {workerCarName,workerServiceName,workerDirection,workerMoney,type WorkerLocale} from "@/lib/workerI18n";
 import {correctionValue,sameCollection,validCorrectionAmount,type VehicleCorrection} from "@/lib/vehicleCorrections";
 import {PaymentMethodChoices,type NewPaymentMethod} from "./PaymentMethodChoices";
 import {Modal} from "./Modal";
