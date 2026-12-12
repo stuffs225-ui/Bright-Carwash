@@ -153,6 +153,19 @@ const assert=require('node:assert/strict');
  await page.getByTestId('financial-confirmation-cancel').click();assert.equal(correctionWrites.length,0);await edit.getByRole('button',{name:'حفظ التعديل',exact:true}).click();await page.getByTestId('financial-confirmation-accept').click();await edit.waitFor({state:'hidden'});assert.equal(correctionWrites.length,1);await original.getByTestId('vehicle-correction-note').waitFor();assert.match(await original.getByTestId('vehicle-correction-note').innerText(),/20.*15/);await page.waitForFunction(()=>document.querySelector('[data-testid=today-status-summary] .collection-summary-main .metric-card:nth-child(2) .metric-value')?.textContent?.trim().startsWith('60'));assert.equal(await page.locator('.modern-car-record').count(),3);checks.push('Worker confirmation, cancellation, amount/method update, note, and totals');
  assert.equal(deliveryWrites,0);
  checks.push('Today car list visible by default; no delivery state or action');
+ // A cross-size amount without an official preset must use the existing audited
+ // exception route, not borrow a small-car preset or invent an official tariff.
+ await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة كبيرة',exact:true}).click();
+ await page.getByTestId('fixed-price-grid').locator('[data-price="25"]').click();
+ await page.getByTestId('payment-method-choices').locator('[data-method=cash]').click();
+ await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
+ const exceptionDialog=page.getByRole('dialog');await exceptionDialog.waitFor();assert.match(await exceptionDialog.innerText(),/25/);
+ await page.getByTestId('registration-confirm').click();
+ for(let i=0;i<100&&recorded.size!==3;i++)await page.waitForTimeout(100);
+ assert.equal(recorded.size,3);assert.equal(writes,3);
+ const exceptional=[...recorded.values()].find(p=>p.oneTime?.enabled);
+ assert.ok(exceptional);assert.equal(exceptional.presetId,'');assert.equal(exceptional.oneTime.carType,'سيارة كبيرة');assert.equal(exceptional.oneTime.service,'غسيل كامل');assert.equal(exceptional.oneTime.price,25);assert.equal(exceptional.cash,25);assert.equal(exceptional.card,0);assert.equal(exceptional.discount,0);
+ assert.equal(photoWrites.length,1);checks.push('Cross-size fixed price uses authorized one-time service and exactly one cash registration');
  console.log(JSON.stringify({browser:(process.env.BROWSER||'chromium')+' iPhone 13 emulation',checks,uniqueOperations:recorded.size,recordRequests:writes},null,2));
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});
