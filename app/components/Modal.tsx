@@ -6,11 +6,13 @@ import {createPortal} from "react-dom";
 export function Modal({
   title,
   onClose,
-  children,
+  children, dir="rtl", closeLabel="إغلاق",
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  dir?: "rtl"|"ltr";
+  closeLabel?:string;
 }) {
   const titleId=useId();
   const [mounted,setMounted]=useState(false);
@@ -48,14 +50,14 @@ export function Modal({
   if(!mounted)return null;
   return createPortal(
     <div
-      className="modal show modern-sheet" dir="rtl"
+      className="modal show modern-sheet" dir={dir}
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="modal-content">
-        <button type="button" className="close-button" onClick={onClose} aria-label="إغلاق">&times;</button>
+        <button type="button" className="close-button" onClick={onClose} aria-label={closeLabel}>&times;</button>
         <h2 id={titleId} className="modern-sheet-title">{title}</h2>
         {children}
       </div>

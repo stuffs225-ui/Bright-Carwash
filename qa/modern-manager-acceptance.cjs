@@ -42,7 +42,7 @@ const {createHash}=require("node:crypto");
   const u=new URL(route.request().url());let data={};
   if(u.pathname.endsWith("/catalog"))data={label:"QA",presets:[preset],addons:[],discountLimit:0,manualServiceEnabled:true};
   if(u.pathname.endsWith("/summary"))data={today,days:[{date:today,status:"open",cars:1,cash:25,card:0,crew:10,undelivered:0}]};
-  if(u.pathname.endsWith("/active")&&route.request().postDataJSON()?.op==="registration_sources")data={ok:true,sources:{[entry.id]:"manager","33333333-3333-4333-8333-333333333334":"worker"}};
+  if(u.pathname.endsWith("/active")&&route.request().postDataJSON()?.op==="registration_sources")data={ok:true,sources:{[entry.id]:"manager","33333333-3333-4333-8333-333333333334":"worker"},corrections:{}};
   else if(u.pathname.endsWith("/active"))data={ok:true,cars:[],todaySummary:{ok:true,today,counts:{washing:0,ready:0,delivered:1},cash:25,card:0,crew:10,cars:1,truncated:false}};
   if(u.pathname.endsWith("/payroll")){
    data={statement:payroll};

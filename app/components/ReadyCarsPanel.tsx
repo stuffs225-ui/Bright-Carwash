@@ -10,6 +10,9 @@ import {CollectionSummary} from "./CollectionSummary";
 import {PaymentIcon,type PaymentMethod} from "./PaymentIcon";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {PaymentCorrectionDialog} from "./PaymentCorrectionDialog";
+import {WorkerVehicleCorrectionDialog} from "./WorkerVehicleCorrectionDialog";
+import {VehicleCorrectionNote} from "./VehicleCorrectionNote";
+import type {VehicleCorrection} from "@/lib/vehicleCorrections";
 import {RegistrationOriginMark} from "./RegistrationOriginMark";
 import type {RegistrationOrigin} from "@/lib/registrationOrigin";
 import {Modal} from "./Modal";
@@ -17,7 +20,7 @@ import {formatCurrency} from "@/lib/business";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
  status:"washing"|"ready"|"delivered";photoAvailable:boolean;readyAt:string|null;
- deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean;collectionSource?:string|null;registrationOrigin?:RegistrationOrigin};
+ deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean;collectionSource?:string|null;registrationOrigin?:RegistrationOrigin;updatedAt?:string;oilAllowed?:boolean;corrections?:VehicleCorrection[]};
 type Status="washing"|"ready"|"delivered";
 type TodaySummary={today:string;cars:number;cash:number;card:number;crew:number;
  counts:Record<Status,number>;truncated:boolean;updatedAt:string;archived?:boolean;acceptsLocal?:boolean;matchedRegistrationIds?:string[]};
@@ -224,7 +227,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const currentSummary=serverSummary?.today===today?serverSummary:null;
  const localCars=localActiveCars(localRows,presets,today,currentSummary?.acceptsLocal??!currentSummary?.archived,openDates,truncated||!!currentSummary?.truncated);
  const summary=currentSummary?addLocalActiveTotals(currentSummary,localCars):localCars.some(c=>c.date===today)?addLocalActiveTotals({today,cars:0,cash:0,card:0,crew:0,counts:{washing:0,ready:0,delivered:0},truncated:false,updatedAt:""} satisfies TodaySummary,localCars):null;
- const visibleCars=[...cars,...localCars].filter(c=>c.date===today).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt));
+ const visibleCars:Car[]=[...cars,...localCars].filter(c=>c.date===today).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt));
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale} data-testid="today-operations-center">
   <button type="button" className="w-full flex items-center justify-between text-start gap-2"
    aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
@@ -250,12 +253,12 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
      const payColor=method==="cash"?"var(--cash)":method==="card"?"var(--card)":method==="oil"?"#a3541f":"var(--tone-blue-fg)";
      const name=<><strong className="text-sm"><RegistrationOriginMark source={car.localOnly?(manager?"manager":"worker"):("registrationOrigin" in car?car.registrationOrigin:undefined)} locale={locale}/>{workerCarName(locale,car.carType)} · {workerServiceName(locale,car.serviceType)}</strong><span className="txt-muted text-xs" style={{whiteSpace:"nowrap"}}><bdi dir="ltr">{car.date.slice(5)} · {workerTime(car.occurredAt,locale)}</bdi></span></>;
      return <div key={car.id} className="modern-car-record rounded-xl border" data-collection-source={car.collectionSource==="oil_invoice"?"oil_invoice":"direct"} style={{borderColor:method==="oil"?"#e5b990":"var(--border)",background:method==="oil"?"#fff4e8":"var(--surface-2)",color:method==="oil"?"#713d1c":undefined,padding:"9px 10px"}}>
-      {manager?<button type="button" className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full text-start" data-testid="manager-car-details" aria-label="تفاصيل السيارة" onClick={()=>setDetail(car)}>{name}</button>:<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">{name}</div>}
+      <button type="button" className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full text-start" data-testid={manager?"manager-car-details":"worker-car-details"} aria-label={manager?"تفاصيل السيارة":locale==="ar"?"تعديل العملية":locale==="en"?"Edit transaction":"Gyara rajista"} onClick={()=>setDetail(car)}>{name}</button>
       <div className="flex items-center gap-2 mt-1">
-       <div data-testid="car-payment-compact" data-method={method} className="flex items-center justify-between flex-1 min-w-0 gap-2" style={{color:payColor}}>
+       <button type="button" onClick={()=>setDetail(car)} data-testid="car-payment-compact" data-method={method} className="flex items-center justify-between flex-1 min-w-0 gap-2 text-start" style={{color:payColor}}>
         <span className="flex items-center gap-1 font-bold text-sm"><span style={{display:"inline-block",width:32,height:28,flexShrink:0}}><PaymentIcon method={method}/></span>{payLabel}</span>
         <strong data-testid="car-total" dir="ltr" style={{fontSize:"1.15rem",fontWeight:850,color:method==="oil"?"#a3541f":"var(--text)",whiteSpace:"nowrap"}}>{formatCurrency(Number(car.cash)+Number(car.card))}</strong>
-       </div>
+       </button>
        <details className="shrink-0" style={{position:"relative"}}>
         <summary className="cursor-pointer list-none flex items-center justify-center rounded-lg" style={{width:44,height:44,color:"var(--text-2)"}} aria-label={tt("ready.photoOptional")} title={tt("ready.photoOptional")} data-testid="car-photo-toggle">
          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h4l2-3h4l2 3h4v14H4z"/><circle cx="12" cy="13" r="4"/>{car.photoAvailable&&<path d="m17 4 2 2 3-4"/>}</svg>
@@ -268,13 +271,15 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
         </div>
        </details>
       </div>
-      {method==="mixed"&&<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs txt-muted"><span>{tt("reg.cash")} <bdi>{formatCurrency(car.cash)}</bdi></span><span>{tt("reg.pos")} <bdi>{formatCurrency(car.card)}</bdi></span></div>}
+      <VehicleCorrectionNote changes={car.corrections} locale={locale}/>
+       {method==="mixed"&&<div className="flex flex-wrap gap-x-3 gap-y-1 text-xs txt-muted"><span>{tt("reg.cash")} <bdi>{formatCurrency(car.cash)}</bdi></span><span>{tt("reg.pos")} <bdi>{formatCurrency(car.card)}</bdi></span></div>}
      </div>;
     })}</div>}
 
 
   </>}
-  {manager&&detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
+  {!manager&&detail&&token&&<WorkerVehicleCorrectionDialog car={detail} token={token} locale={locale} editable={!detail.localOnly&&!!detail.updatedAt&&openDates.includes(today)&&detail.date===today} onClose={()=>setDetail(null)} onSaved={async()=>{setDetail(null);++revision.current;await Promise.all([load(),loadSummary()]);window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
+   {manager&&detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
    <div className="space-y-3" dir="rtl">
     <div className="rounded-xl p-4 tone-emerald text-center">
      <span className="block text-sm"><RegistrationOriginMark source={detail.localOnly?"manager":detail.registrationOrigin} locale={locale}/>{workerCarName(locale,detail.carType)} · {workerServiceName(locale,detail.serviceType)}</span>
@@ -286,7 +291,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
      {Number(detail.card)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card)}</strong></div>}
      {Number(detail.discount)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount)}</strong></div>}
     </div>
-    <button type="button" className="btn-secondary w-full" data-testid="manager-correct-payment" disabled={detail.localOnly||!!busy} onClick={()=>{setCorrecting(detail.id);setDetail(null);}}>تصحيح طريقة الدفع</button>
+    <VehicleCorrectionNote changes={detail.corrections} expanded/>
+     <button type="button" className="btn-secondary w-full" data-testid="manager-correct-payment" disabled={detail.localOnly||!!busy} onClick={()=>{setCorrecting(detail.id);setDetail(null);}}>تصحيح طريقة الدفع</button>
     <button type="button" className="btn-secondary txt-danger w-full" data-testid="manager-delete-car-detail" disabled={detail.localOnly||!!busy||!!deleting} onClick={()=>{setDeleting(detail);setDetail(null);}}>حذف السيارة</button>
    </div>
   </Modal>}

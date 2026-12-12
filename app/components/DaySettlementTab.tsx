@@ -14,6 +14,8 @@ import {CollectionSummary} from "./CollectionSummary";
 import {ArchivedVehicleDialog} from "./ArchivedVehicleDialog";
 import {DeleteVehicleDialog} from "./DeleteVehicleDialog";
 import {PaymentCorrectionDialog} from "./PaymentCorrectionDialog";
+import {VehicleCorrectionNote} from "./VehicleCorrectionNote";
+import type {VehicleCorrections} from "@/lib/vehicleCorrections";
 import {RegistrationOriginMark} from "./RegistrationOriginMark";
 import type {RegistrationOrigin} from "@/lib/registrationOrigin";
 import {MetricCard} from "./MetricCard";
@@ -46,6 +48,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const [loadingDays,setLoadingDays]=useState(true);
  const [rows,setRows]=useState<Entry[]>([]);
  const [origins,setOrigins]=useState<Record<string,RegistrationOrigin>>({});
+ const [vehicleCorrections,setVehicleCorrections]=useState<VehicleCorrections>({});
  const [lateDay,setLateDay]=useState<{date:string;open:boolean}|null>(null);
  const [deleting,setDeleting]=useState<Entry|null>(null);
  const [lateNotice,setLateNotice]=useState("");
@@ -163,8 +166,14 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    setSettlement((proof.data as Settlement)||null);
    const {data:{session}}=await supabase.auth.getSession();
    if(!session)throw Error("جلسة المدير غير متاحة");
-   // Source display is independent of settlement readiness and never blocks approval.
-   void fetch("/api/worker-links/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:JSON.stringify({op:"registration_sources",day:requestedDay}),cache:"no-store"}).then(async r=>{if(!r.ok)return;const data=await r.json();if(stillSelected()&&data.ok===true&&data.sources&&typeof data.sources==="object")setOrigins(data.sources);}).catch(()=>{});
+   // The selected day must include the verified correction history before approval.
+   const sourceResponse=await fetch("/api/worker-links/active",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},body:JSON.stringify({op:"registration_sources",day:requestedDay}),cache:"no-store"});
+   if(!stillSelected())return;
+   if(!sourceResponse.ok)throw Error("تعذر قراءة تعديلات السيارات");
+   const sourceData=await sourceResponse.json();
+   if(!stillSelected())return;
+   if(sourceData.ok!==true||!sourceData.corrections||typeof sourceData.corrections!=="object")throw Error("سجل تعديلات السيارات غير مكتمل");
+   setOrigins(sourceData.sources||{});setVehicleCorrections(sourceData.corrections);
    const summaryResponse=await fetch("/api/worker-links/summary",{
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
     body:"{}",cache:"no-store"
@@ -203,7 +212,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   scrollToDayRef.current=true;
   selectedDateRef.current=date;dayReadVersion.current++;
   setDayDataReady(false);
-  setRows([]);setOrigins({});setDevices([]);
+  setRows([]);setOrigins({});setVehicleCorrections({});setDevices([]);
   setSettlement(null);setPendingDeliveries(null);
   setSelected(date);setWorkerReport(null);setManagerProof(null);setLateNotice("");
   setCashActual("");setPosActual("");setReason("");setError("");setDetail(null);
@@ -371,11 +380,11 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
      {oil.cars>0&&<div className="mt-3 rounded-xl border p-3 space-y-2" data-testid="oil-day-breakdown" style={{background:"#fff4e8",borderColor:"#e5b990",color:"#713d1c"}}><h4 className="font-bold">تفصيل مصادر النقد</h4><div className="flex justify-between"><span>نقد من العملاء</span><strong>{formatCurrency(directCash(totals.cash,oil.cash))}</strong></div><div className="flex justify-between"><span>فاتورة الزيت · {oil.cars} سيارة</span><strong>{formatCurrency(oil.cash)}</strong></div><div className="flex justify-between border-t pt-2"><span>إجمالي النقد (شامل الزيت)</span><strong>{formatCurrency(totals.cash)}</strong></div>{selected>=CREW_PAYROLL_START&&<div className="flex justify-between text-sm"><span>مستحقات الفريق عن سيارات الزيت</span><strong>{formatCurrency(oil.cars*10)}</strong></div>}<p className="txt-muted text-xs">فاتورة الزيت جزء من النقد وليست إيرادًا إضافيًا.</p></div>}
      {selected>=CREW_PAYROLL_START&&<p className="txt-muted text-sm mt-3">صرف المستحقات من صفحة العمال ← أجور الفريق.</p>}
     <details className="mt-3 border rounded-xl p-3" style={{borderColor:"var(--border)"}}>
-     <summary className="cursor-pointer font-semibold">العمليات ({rows.length})</summary>
+     <summary className="cursor-pointer font-semibold">العمليات ({rows.length}){rows.some(e=>vehicleCorrections[e.id]?.length)&&<small className="ms-2 txt-muted">· {rows.filter(e=>vehicleCorrections[e.id]?.length).length} معدلة</small>}</summary>
      <div className="mt-3 space-y-2">{rows.map(e=>
       <div key={e.id} className="flex items-center gap-2 border-b py-2" style={e.collection_source==="oil_invoice"?{background:"#fff4e8",borderColor:"#e5b990",borderRadius:10,paddingInline:8}:undefined}>
        <button type="button" className="flex-1 min-w-0 flex justify-between text-start items-center gap-2 py-2 link-inline" onClick={()=>setDetail(e)}>
-        <span><RegistrationOriginMark source={origins[e.id]}/>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block font-bold" style={{color:"#a3541f"}}>فاتورة الزيت</small>}</span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
+        <span><RegistrationOriginMark source={origins[e.id]}/>{e.car_type} · {e.service_type}{e.collection_source==="oil_invoice"&&<small className="block font-bold" style={{color:"#a3541f"}}>فاتورة الزيت</small>}<VehicleCorrectionNote changes={vehicleCorrections[e.id]}/></span><strong>{formatCurrency(Number(e.cash_paid)+Number(e.card_paid))}</strong>
        </button>
       </div>)}</div>
     </details>
@@ -383,6 +392,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    {current.status==="open"?(dayIsFinished(selected,now)?
     <section className="card space-y-4">
      <h3 className="section-title">اعتماد يوم {selected}</h3>
+     {rows.some(e=>vehicleCorrections[e.id]?.length)&&<details className="rounded-xl border p-3" data-testid="settlement-corrected-vehicles" open><summary className="cursor-pointer font-bold text-sm">عمليات معدلة ({rows.filter(e=>vehicleCorrections[e.id]?.length).length})</summary>{rows.filter(e=>vehicleCorrections[e.id]?.length).map(e=><div className="border-t py-2 mt-1" key={e.id}><span className="text-sm">{e.car_type} · {e.service_type}</span><VehicleCorrectionNote changes={vehicleCorrections[e.id]} expanded/></div>)}</details>}
      <div className="rounded-xl border p-3 space-y-2" style={{borderColor:"var(--border)"}}
       data-testid="day-close-checklist">
       <div className="flex items-center justify-between gap-2">
@@ -551,6 +561,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
      {Number(detail.card_paid)>0&&<div className="flex justify-between py-3"><span>شبكة</span><strong dir="ltr">{formatCurrency(detail.card_paid)}</strong></div>}
      {Number(detail.discount_amount||0)>0&&<div className="flex justify-between py-3"><span>خصم</span><strong dir="ltr">{formatCurrency(detail.discount_amount||0)}</strong></div>}
     </div>
+    <VehicleCorrectionNote changes={vehicleCorrections[detail.id]} expanded/>
     {detail.notes?.trim()&&<div className="rounded-xl border p-3 text-sm"><span className="txt-muted block text-xs">ملاحظات</span>{detail.notes}</div>}
    </div>
    {current?.status==="open"&&<button type="button" className="btn-secondary w-full mt-3" onClick={()=>{setCorrecting(detail.id);setDetail(null);}}>تصحيح طريقة الدفع</button>}

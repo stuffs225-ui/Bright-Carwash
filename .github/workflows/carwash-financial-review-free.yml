@@ -1,7 +1,7 @@
 name: Carwash financial review - free synthetic checks
 on:
   push:
-    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211, chatgpt/bright-modern-v25]
+    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211, chatgpt/bright-modern-v25, codex/bright-worker-today-corrections]
 permissions:
   contents: read
 jobs:
@@ -101,6 +101,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f qa/oil_invoice_e2e.sql
             psql -v ON_ERROR_STOP=1 -f review/financial-integrity/v32-payment-correction-archived-oil.release.sql
             psql -v ON_ERROR_STOP=1 -f qa/v32_payment_correction_e2e.sql
+            psql -v ON_ERROR_STOP=1 -f review/financial-integrity/worker-today-correction.candidate.sql
+            psql -v ON_ERROR_STOP=1 -f qa/worker_today_correction_e2e.sql
           '
 
   clean-core-parity:
