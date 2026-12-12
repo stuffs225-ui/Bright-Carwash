@@ -39,4 +39,8 @@ describe("material purchase estimates",()=>{
   expect(materialPurchaseInsights(rows,"2026-12-02")[0]).toMatchObject({suggestedPrice:null,purchases:2});
   expect(materialPurchaseInsights(rows,"2026-12-05")[0].suggestedPrice).toBe(150);
  });
+ it("uses the latest individual purchase by timestamp, excluding combined bills and future dates",()=>{
+  const rows=[expense("2026-12-02",100,"وايت ماء"),{...expense("2026-12-02",125,"وايت مويا"),occurred_at:"2026-12-02T11:00:00Z"},expense("2026-12-03",300,"وايت مويا حساب قديم وجديد"),expense("2026-12-05",999,"وايت ماء")];
+  expect(materialPurchaseInsights(rows,"2026-12-04")[0]).toMatchObject({comparableDay:"2026-12-02",comparableCost:125,latestCost:null});
+ });
 });

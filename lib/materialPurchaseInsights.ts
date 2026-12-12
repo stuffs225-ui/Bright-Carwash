@@ -16,7 +16,7 @@ const materials=[
  {id:"trash",name:"أكياس النفايات",match:/اكياس\s*(?:زبال|نفايات)/},
 ] as const;
 type MaterialId=(typeof materials)[number]["id"];
-type Purchase={day:string;date:number;amount:number|null};
+type Purchase={day:string;date:number;stamp:number;amount:number|null};
 const normalize=(s:string)=>s.normalize("NFKC").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/[\u064b-\u065fـ]/g,"").trim();
 const median=(values:number[])=>{
  const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
@@ -52,14 +52,14 @@ export function materialPurchaseInsights(expenses:Expense[],asOf:string){
    /\+|(?:اكياس|اسفنج|بنزين|كهرباء|عشاء|رز للعمال|كراتين مويا|صيان[هه]|ايجار)/.test(note.replace(/اكياس\s*(?:فرشات|زبال[هه]|نفايات)/g,""));
   for(const {id} of matches){
    const purchases=grouped.get(id)??[];
-   purchases.push({day,date,amount:mixed?null:amount});
+   purchases.push({day,date,stamp:stamp.getTime(),amount:mixed?null:amount});
    grouped.set(id,purchases);
   }
  }
  return materials.flatMap(material=>{
   const purchases=grouped.get(material.id);
   if(!purchases?.length)return [];
-  purchases.sort((a,b)=>b.date-a.date);
+  purchases.sort((a,b)=>b.stamp-a.stamp);
   const latest=purchases[0],distinct=[...new Set(purchases.map(p=>p.date))];
   const intervals=distinct.slice(0,7).slice(1).map((date,i)=>distinct[i]-date);
   const typicalDays=intervals.length>=2?Math.round(median(intervals)):null;
@@ -75,6 +75,7 @@ export function materialPurchaseInsights(expenses:Expense[],asOf:string){
   const total30Days=purchases.reduce((total,p)=>p.date>anchor-30?total+(p.amount??0):total,0);
   return [{
    id:material.id,name:material.name,latestDay:latest.day,latestCost:latest.amount,
+   comparableDay:individual[0]?.day??null,comparableCost:individual[0]?.amount??null,
    purchases:purchases.length,individualPurchases:individual.length,typicalDays,expectedDay,
    daysRemaining:typicalDays===null?null:latest.date+typicalDays-anchor,
    suggestedPrice,avgCost,total30Days

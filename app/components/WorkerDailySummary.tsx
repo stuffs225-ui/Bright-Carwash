@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {listWorkerRecords,type QueuedWorkerRecord} from "@/lib/workerOfflineQueue";
 import {mergeLocalDayTotals,type OperationalDay} from "@/lib/localDayTotals";
+import {subscribeCommittedCars} from "@/lib/registrationFeedback";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {supabase} from "@/lib/supabaseClient";
 import {WorkerDayReport} from "./WorkerDayReport";
@@ -23,6 +24,12 @@ export function WorkerDailySummary({token,manager=false,locale="ar",refreshKey=0
  const revision=useRef(0);
  const lastOutbox=useRef(outboxKey);
  useEffect(()=>{if(lastOutbox.current!==outboxKey){lastOutbox.current=outboxKey;overlay.current.clear();snapshot.current={days:[],matched:[],today:"",todayAcceptsLocal:true};++revision.current;setDays([]);}},[outboxKey]);
+ useEffect(()=>subscribeCommittedCars(outboxKey,rows=>{
+  if(lastOutbox.current!==outboxKey)return;
+  ++revision.current;for(const row of rows)overlay.current.set(row.id,row);
+  const today=riyadhDayKey(new Date());const s=snapshot.current;
+  setDays(mergeLocalDayTotals(s.days,[...overlay.current.values()],s.matched,today,s.today!==today||s.todayAcceptsLocal));setLoading(false);
+ }),[outboxKey]);
  const refresh=useCallback(async()=>{
   const rev=++revision.current;
   let local:QueuedWorkerRecord[]=[];

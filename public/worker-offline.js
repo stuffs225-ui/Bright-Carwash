@@ -350,6 +350,7 @@ function confirmRegistration(copy){
    records.add({id:payload.mutationId,linkHash:hash,createdAt:new Date().toISOString(),
     iv:Array.from(iv),cipher:Array.from(cipher)});
    await done;
+   try{if(typeof navigator.vibrate==="function")navigator.vibrate(30);}catch{}
    $("notes").value="";$("phone").value="";
    if(workerMode){carType="";$("service-panel").hidden=true;
     for(const btn of document.querySelectorAll("[data-car]"))btn.setAttribute("aria-pressed","false");}

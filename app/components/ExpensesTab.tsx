@@ -1,6 +1,7 @@
 "use client";
 import {Modal} from "./Modal";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
+import {possibleDuplicateExpenses} from "@/lib/expenseDuplicate";
 import {ExpenseCategoryDetail} from "./ExpenseCategoryDetail";
 import {Droplets,Package,Wrench,Receipt,Plus} from "lucide-react";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -121,6 +122,9 @@ export function ExpensesTab(){
  const records=(current?.entries||[]).filter(e=>(!categoryFilter||canonicalExpenseType(e.expense_type,e.notes)===categoryFilter)&&(!search.trim()||[e.expense_type,e.notes||"",String(e.amount)].join(" ").toLowerCase().includes(search.trim().toLowerCase())));
  const insights=useMemo(()=>materialPurchaseInsights(expenses,expenseDate),[expenses,expenseDate]);
  const suggested=autoMaterial?insights.find(item=>item.id===autoMaterial)?.suggestedPrice:null;
+ const comparison=expenseType&&canonicalExpenseType(expenseType)==="مواد استهلاكية"?insights.find(item=>item.id===quickMaterialId(notes)):undefined;
+ const comparedAmount=Number(amount);const previousCost=comparison?.comparableCost??null;
+ const costDelta=previousCost!==null&&Number.isFinite(comparedAmount)&&comparedAmount>0?Math.round((comparedAmount-previousCost)*100)/100:null;
  useEffect(()=>{
   if(autoMaterial)setAmount(suggested==null?"":String(suggested));
  },[autoMaterial,suggested]);
@@ -172,10 +176,12 @@ export function ExpensesTab(){
   submitLock.current=true;setSubmitting(true);
   try{
    const source=SOURCE_LABELS.find(item=>item.value===paymentSource)?.label||paymentSource;
+   const duplicates=possibleDuplicateExpenses(expenses,{expenseType,amount:value,date:expenseDate,notes:payload.notes||""});
    const rows:Parameters<typeof confirmRegistration>[0]["rows"]=[
     ["نوع المصروف",canonicalExpenseType(expenseType,fullNotes)],
     ["طريقة الدفع",source,paymentSource==="cash"?"cash":paymentSource==="network"?"card":undefined],
     ["تاريخ المصروف",expenseDate],
+    ...(duplicates.length?[["تنبيه: مصروف مشابه",`${duplicates.length} عملية في اليوم نفسه بنفس الفئة والمبلغ. تحقق قبل الحفظ.`] as [string,string]]:[]),
     ...(supplier.trim()?[["المورد",supplier.trim()] as [string,string]]:[]),
     ...(fullNotes?[["التفاصيل",fullNotes] as [string,string]]:[]),
     ...(receipt?[["الإيصال","صورة مرفقة"] as [string,string]]:[])
@@ -289,6 +295,7 @@ export function ExpensesTab(){
      <input type="number" inputMode="decimal" min=".01" step=".01" placeholder="0.00"
       required value={amount} onChange={e=>{setAutoMaterial(undefined);setAmount(e.target.value);}}/>
      {suggested!=null&&<span className="txt-muted text-xs">سعر مقترح من مشتريات سابقة · قابل للتعديل</span>}
+     {previousCost!==null&&<span className="block rounded-lg border p-2 text-xs" data-testid="purchase-price-comparison" style={{borderColor:"var(--border)",background:"var(--surface-2)"}}>آخر مبلغ شراء منفرد: <strong dir="ltr">{formatCurrency(previousCost)}</strong> · {comparison?.comparableDay}{costDelta!==null&&<span className="block mt-1" style={{color:costDelta>0?"var(--expense)":"var(--text)"}}>الفرق: {costDelta>0?"+":""}{formatCurrency(costDelta)}</span>}<span className="block txt-muted">مقارنة مبلغ الفاتورة، وليست مقارنة سعر الوحدة؛ تحقق من تطابق الكمية.</span></span>}
     </label>
       <label className="form-label">طريقة دفع المصروف
        <select value={paymentSource} onChange={e=>setPaymentSource(e.target.value as PaySource|"")}>

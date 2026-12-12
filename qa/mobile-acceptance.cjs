@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
  const browser=await engine.launch({headless:true});
  const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
  await context.addInitScript(()=>{
+  window.__vibrations=[];Object.defineProperty(navigator,"vibrate",{configurable:true,value:n=>{window.__vibrations.push(n);return true;}});
   Object.defineProperty(navigator,"canShare",{configurable:true,value:p=>p.files?.length===1});
   Object.defineProperty(navigator,"share",{configurable:true,value:async p=>{
    window.__share={name:p.files[0].name,mime:p.files[0].type,caption:p.text,size:p.files[0].size};
@@ -15,14 +16,14 @@ const assert=require('node:assert/strict');
  // verifies that untouched devices start in Hausa and remembers last choice.
  await context.addInitScript(()=>localStorage.setItem('bright_carwash_worker_lang_v1','ar'));
  const page=await context.newPage();
- const recorded=new Map();let writes=0;let deliveryWrites=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
+ const recorded=new Map();let releaseFirst;const firstReceipt=new Promise(resolve=>{releaseFirst=resolve;});let writes=0;let deliveryWrites=0;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh'}).format(new Date());
  const preset={id:'11111111-1111-4111-8111-111111111111',car_type:'سيارة صغيرة',service_type:'غسيل كامل',amount:25};
  const car={collectionSource:'oil_invoice',id:'22222222-2222-4222-8222-222222222222',carType:'سيارة صغيرة',serviceType:'غسيل كامل',date:today,occurredAt:new Date().toISOString(),cash:20,card:0,discount:0,phone:'+966500000000',consent:true,status:'washing',photoAvailable:false};
  await page.route('**/api/worker-links/**',async route=>{
   const url=route.request().url(),body=route.request().postDataJSON();let json={};
   if(url.endsWith('/catalog'))json={label:'اختبار اصطناعي',presets:[preset],addons:[],discountLimit:10,manualServiceEnabled:true};
   else if(url.endsWith('/summary'))json={matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),days:[{date:today,status:'open',cars:recorded.size,cash:25*recorded.size,card:0,crew:10*recorded.size}],today};
-  else if(url.endsWith('/record')){writes++;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
+  else if(url.endsWith('/record')){writes++;if(writes===1)await firstReceipt;recorded.set(body.mutationId,body);json={ok:true,id:body.mutationId};}
   else if(url.endsWith('/active')){
    if(body.op==='today_summary')json={ok:true,today,matchedRegistrationIds:(body.registrationIds||[]).filter(id=>recorded.has(id)),acceptsLocal:true,counts:{washing:car.status==='washing'?1:0,
     ready:car.status==='ready'?1:0,delivered:car.status==='delivered'?1:0},
@@ -94,10 +95,10 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('.mixed-payment-fields').count(),0);
  checks.push('Three payment methods, orange oil option and selected state');
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
- await page.getByRole('dialog').waitFor();assert.match(await page.getByRole('dialog').innerText(),/25/);const dialog=page.getByRole('dialog');for(const method of ['cash','card']){const row=dialog.locator('[data-method="'+method+'"]');assert.equal(await row.locator('svg').count(),1);assert.ok((await row.locator('svg').boundingBox()).width>=36);}await page.getByTestId('registration-cancel').click();assert.equal(writes,0);
+ await page.getByRole('dialog').waitFor();assert.match(await page.getByRole('dialog').innerText(),/25/);const dialog=page.getByRole('dialog');for(const method of ['cash','card']){const row=dialog.locator('[data-method="'+method+'"]');assert.equal(await row.locator('svg').count(),1);assert.ok((await row.locator('svg').boundingBox()).width>=36);}await page.getByTestId('registration-cancel').click();assert.equal(writes,0);assert.deepEqual(await page.evaluate(()=>window.__vibrations),[]);
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByTestId('registration-confirm').click();
- await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();for(let i=0;i<100&&recorded.size!==1;i++)await page.waitForTimeout(100);assert.equal(recorded.size,1);assert.equal([...recorded.values()][0].cash,0);assert.equal([...recorded.values()][0].card,25);checks.push('Card payment saved once');
+ await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(recorded.size,0);await page.locator('.modern-car-record [data-method=card]').waitFor();assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30]);releaseFirst();for(let i=0;i<100&&recorded.size!==1;i++)await page.waitForTimeout(100);assert.equal(recorded.size,1);assert.equal([...recorded.values()][0].cash,0);assert.equal([...recorded.values()][0].card,25);checks.push('Card payment saved once');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'سيارة صغيرة',exact:true}).click();
  assert.equal(await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().getAttribute('aria-pressed'),'true',
   'Successful last service must preselect only for its own car size');
@@ -115,7 +116,7 @@ const assert=require('node:assert/strict');
  await page.getByTestId('service-choices').getByRole('button',{name:/غسيل كامل/}).first().click();
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).click();
  await page.getByTestId('registration-confirm').click();
- await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(await page.getByText('عمليات بانتظار المزامنة: 1',{exact:true}).count(),0);assert.equal(recorded.size,1);checks.push('Offline write stored with ordinary confirmation');
+ await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(await page.getByText('عمليات بانتظار المزامنة: 1',{exact:true}).count(),0);assert.equal(recorded.size,1);assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30,30]);checks.push('Offline write stored with ordinary confirmation');
  await context.setOffline(false);
  for(let i=0;i<120&&recorded.size!==2;i++)await page.waitForTimeout(100);assert.equal(recorded.size,2);assert.equal(writes,2);const oil=[...recorded.values()].find(x=>x.collectionSource==='oil_invoice');assert.ok(oil);assert.equal(oil.cash,20);assert.equal(oil.card,0);assert.deepEqual(oil.addons,[]);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));

@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {listWorkerRecords,type QueuedWorkerRecord,type WorkerCatalog} from "@/lib/workerOfflineQueue";
 import {localActiveCars,addLocalActiveTotals} from "@/lib/localActiveCars";
+import {subscribeCommittedCars} from "@/lib/registrationFeedback";
 import {supabase} from "@/lib/supabaseClient";
 import {riyadhDayKey} from "@/lib/carwashCalendarDay";
 import {workerText,workerMessage,workerCarName,workerServiceName,workerDirection,workerTime,type WorkerLocale} from "@/lib/workerI18n";
@@ -65,6 +66,10 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  useEffect(()=>{if(lastOutbox.current!==outboxKey){lastOutbox.current=outboxKey;localOverlay.current.clear();setLocalRows([]);setOpenDates([]);setSummary(null);setCars([]);++revision.current;}},[outboxKey]);
  const refreshLocal=useCallback(async()=>{if(outboxKey)try{for(const row of await listWorkerRecords(outboxKey))localOverlay.current.set(row.id,row);}catch{}},[outboxKey]);
  const publishLocal=useCallback((matched?:string[])=>{if(matched)for(const id of matched)localOverlay.current.delete(id);setLocalRows([...localOverlay.current.values()]);},[]);
+ useEffect(()=>subscribeCommittedCars(outboxKey,rows=>{
+  if(lastOutbox.current!==outboxKey)return;
+  ++revision.current;for(const row of rows)localOverlay.current.set(row.id,row);publishLocal();
+ }),[outboxKey,publishLocal]);
  const [summaryError,setSummaryError]=useState("");
 
  const [deleting,setDeleting]=useState<Car|null>(null);

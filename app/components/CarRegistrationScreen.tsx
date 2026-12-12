@@ -1,5 +1,6 @@
 "use client";
 import {confirmRegistration} from "@/lib/registrationConfirmation";
+import {announceCommittedCars,registrationHaptic} from "@/lib/registrationFeedback";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,countWorkerRecords,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
@@ -250,6 +251,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   savingNow.current=true;setBusy(true);
   try{
    await queueWorkerRecord(outboxKey,payload);
+   announceCommittedCars(outboxKey,[payload]);registrationHaptic();setSummaryVersion(v=>v+1);
    queueCount.current+=1;setQueued(queueCount.current);
    rememberServiceChoice();
    setStatus("تم تسجيل السيارة بنجاح.");
@@ -292,6 +294,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    setBusy(true);
    try{
     await queueWorkerRecords(outboxKey,payloads);
+    announceCommittedCars(outboxKey,payloads);registrationHaptic();setSummaryVersion(v=>v+1);
     queueCount.current+=payloads.length;setQueued(queueCount.current);
     if(navigator.onLine)void replay();
    }finally{setBusy(false);}
