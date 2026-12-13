@@ -38,7 +38,7 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale,o
  for(const el of [capture,remove,choose])el.style.cssText="padding:6px 10px;min-height:44px;border-radius:9px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,#edf2f8);color:var(--text,#172337);font:inherit;font-size:13px;font-weight:700";
  remove.textContent=t.remove;remove.hidden=true;choose.textContent="⚠ "+t.choose;choose.style.cursor="pointer";file.type="file";file.accept="image/*";file.setAttribute("capture","environment");file.className="sr-only";file.dataset.testid="registration-photo-file";choose.append(file);choose.hidden=true;
  capture.style.flex="1";buttons.append(capture,remove,choose);root.append(heading,preview,status,buttons);parent.append(root);
- let stream:MediaStream|null=null,photo="",disposed=false,epoch=0,ready=false;
+ let stream:MediaStream|null=null,photo="",disposed=false,epoch=0,ready=false,reading=false,fileEpoch=0;
  const required=locale==="ar"?"صوّر السيارة أولًا":locale==="en"?"Take a photo first":"Ɗauki hoton mota da farko";
  const syncRequired=()=>{const has=!!photo;root.dataset.photoRequired=String(!has);capture.dataset.photoRequired=String(!has);capture.style.background=has?"var(--surface-2,#edf2f8)":"#fff0e4";capture.style.color=has?"var(--text,#172337)":"#a33c18";capture.style.borderColor=has?"var(--border,#dbe3ed)":"#c45a30";capture.style.fontWeight="800";onChange(has);};
  syncRequired();
@@ -46,7 +46,7 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale,o
  function unavailable(){if(disposed)return;stop();preview.hidden=true;status.textContent=t.unavailable;capture.textContent="⚠ "+t.open;capture.disabled=false;choose.hidden=false;syncRequired();}
  function show(value:string){stop();photo=value;image.src=value;image.hidden=false;video.hidden=true;preview.hidden=false;status.textContent=t.saved;capture.textContent="✓ "+t.retake;capture.disabled=false;remove.hidden=false;choose.hidden=true;syncRequired();}
  async function start(){
-  stop();if(disposed||document.hidden||photo)return;
+  if(disposed||document.hidden||photo||reading)return;stop();
   const run=epoch;preview.hidden=false;video.hidden=false;image.hidden=true;choose.hidden=true;remove.hidden=true;capture.textContent="⚠ "+t.capture;capture.disabled=true;status.textContent=t.waiting;syncRequired();
   if(!navigator.mediaDevices?.getUserMedia){unavailable();return;}
   try{
@@ -61,9 +61,9 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale,o
  }
  capture.onclick=()=>{if(disposed)return;if(photo){photo="";image.removeAttribute("src");void start();return;}if(!ready){void start();return;}try{show(jpeg(video,video.videoWidth,video.videoHeight));}catch{unavailable();}};
  remove.onclick=()=>{photo="";image.removeAttribute("src");image.hidden=true;remove.hidden=true;void start();};
- file.onchange=()=>{const raw=file.files?.[0];file.value="";if(!raw||disposed)return;const url=URL.createObjectURL(raw),img=new Image(),run=epoch;img.onload=()=>{try{if(!disposed&&run===epoch)show(jpeg(img,img.width,img.height));}catch{if(!disposed&&run===epoch)unavailable();}finally{URL.revokeObjectURL(url);}};img.onerror=()=>{URL.revokeObjectURL(url);if(!disposed&&run===epoch)unavailable();};img.src=url;};
- const visibility=()=>{if(document.hidden){stop();if(!photo){capture.disabled=false;capture.textContent="⚠ "+t.open;status.textContent=t.waiting;}}else if(!photo)void start();};
+ file.onchange=()=>{const raw=file.files?.[0];file.value="";if(!raw||disposed)return;stop();reading=true;capture.disabled=true;const run=++fileEpoch,reader=new FileReader(),img=new Image();const valid=()=>!disposed&&run===fileEpoch;const failed=()=>{if(valid()){reading=false;unavailable();}};reader.onerror=failed;reader.onload=()=>{if(valid()&&typeof reader.result==="string")img.src=reader.result;};img.onerror=failed;img.onload=()=>{if(!valid())return;reading=false;try{show(jpeg(img,img.naturalWidth,img.naturalHeight));}catch{unavailable();}};reader.readAsDataURL(raw);};
+ const visibility=()=>{if(document.hidden){stop();if(!photo&&!reading){capture.disabled=false;capture.textContent="⚠ "+t.open;status.textContent=t.waiting;}}else if(!photo&&!reading)void start();};
  const pageHide=()=>stop();
  document.addEventListener("visibilitychange",visibility);window.addEventListener("pagehide",pageHide);
- return {start:()=>void start(),getPhoto:()=>photo,dispose:()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pagehide",pageHide);image.removeAttribute("src");photo="";}};
+ return {start:()=>void start(),getPhoto:()=>photo,dispose:()=>{disposed=true;++fileEpoch;reading=false;stop();document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pagehide",pageHide);image.removeAttribute("src");photo="";}};
 }
