@@ -144,7 +144,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  // instead if the browser cannot read a disk-backed file in inspector mode.
  // The alternate test blocks ALL HTTP(S) requests, keeps navigator.onLine false,
  // and still performs the real file selection, JPEG validation and encryption.
- const offlineHttp=/^https?:\\/\\//;
+ const offlineHttp=/^https?:/;
  const abortNetwork=route=>route.abort('internetdisconnected');
  let networkOnly=false;
  if(process.env.BROWSER==='webkit'){
