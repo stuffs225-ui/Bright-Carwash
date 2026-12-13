@@ -460,6 +460,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
       <label className="form-label">سبب فرق الموازنة
        <textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)}/>
       </label></>}
+     {reportForDay&&<section className="rounded-xl border p-3 space-y-2"><h4 className="font-bold text-sm">مصادر مطابقة الشبكة</h4>{[{name:"التسجيلات",value:totals.card},{name:"إفادة العامل",value:Number(reportForDay.actual_card)},{name:"إجمالي جهاز الشبكة في تقرير العامل",value:Number(reportForDay.terminal_total)}].map(x=><div key={x.name} className="flex justify-between gap-2 text-sm"><span>{x.name}</span><strong>{formatCurrency(x.value)}</strong></div>)}<p className="text-sm">فرق إفادة العامل عن التسجيلات: <strong>{workerCardDiff===null?"—":formatCurrency(workerCardDiff)}</strong></p><p className="text-sm">فرق الجهاز عن إفادة العامل: <strong>{terminalWorkerDiff===null?"—":formatCurrency(terminalWorkerDiff)}</strong></p><p className="text-xs txt-muted">هذه مقارنة للتحصيل فقط ولا تتضمن مصروفات أو رسوم البنك.</p></section>}
      <details className="rounded-xl border p-3">
       <summary className="cursor-pointer text-sm">إرفاق تقرير الشبكة (اختياري){managerProof&&" · تم الاختيار"}</summary>
       <input className="mt-2" aria-label="صورة تقرير الشبكة" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"

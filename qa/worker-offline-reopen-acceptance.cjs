@@ -5,11 +5,11 @@ const assert=require("node:assert/strict");
  const browser=await chromium.launch({headless:true});
  const context=await browser.newContext({...devices["iPhone 13"],serviceWorkers:"allow"});
  const token="b".repeat(64),url="http://localhost:3000/w/"+token,preset={id:"11111111-1111-4111-8111-111111111111",car_type:"سيارة صغيرة",service_type:"غسيل كامل",amount:25};
- const accepted=new Map();let attempts=0;
+ const accepted=new Map();let attempts=0,allowReceipt=false;
  await context.addInitScript(()=>localStorage.setItem("bright_carwash_worker_lang_v1","en"));
  await context.route("**/api/worker-links/**",async route=>{const u=route.request().url();if(u.endsWith("/photo"))return route.fulfill({json:{ok:true,photoAvailable:true}});const body=route.request().postDataJSON();let json={};
   if(u.endsWith("/catalog"))json={label:"QA",presets:[preset],addons:[],manualServiceEnabled:true};
-  else if(u.endsWith("/record")){attempts++;accepted.set(body.mutationId,body);json=attempts===1?{ok:false}:{ok:true,id:body.mutationId};}
+  else if(u.endsWith("/record")){attempts++;accepted.set(body.mutationId,body);json=!allowReceipt?{ok:false}:{ok:true,id:body.mutationId};}
   else if(u.endsWith("/summary"))json={days:[],matchedRegistrationIds:[]};
   else if(u.endsWith("/active"))json={cars:[]};
   await route.fulfill({json});
@@ -44,7 +44,10 @@ const assert=require("node:assert/strict");
  // after the backoff must use the very same mutation ID.
  for(let i=0;i<300&&attempts<1;i++)await page.waitForTimeout(100);
  assert.ok(attempts>=1);assert.equal((await getRows()).length,1);
+ await page.evaluate(async()=>{await navigator.serviceWorker.register("/sw-upgrade-qa.js",{scope:"/"});});
+ await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-upgrade-qa.js"));
+ const upgraded=await getRows();assert.equal(upgraded.length,1);assert.equal(upgraded[0].id,before[0].id);assert.deepEqual(upgraded[0].cipher,before[0].cipher);allowReceipt=true;
  for(let i=0;i<350&&(await getRows()).length>0;i++)await page.waitForTimeout(100);
  assert.equal((await getRows()).length,0);assert.equal(accepted.size,1);assert.ok(accepted.has(before[0].id));assert.equal(accepted.get(before[0].id).cash,25);
- await browser.close();console.log("REAL SERVICE WORKER: offline close/reopen and same-ID confirmed automatic retry passed");
+ await browser.close();console.log("REAL SERVICE WORKER: offline close/reopen, actual service-worker upgrade retaining encrypted record, and same-ID confirmed automatic retry passed");
 })().catch(e=>{console.error(e);process.exit(1)});

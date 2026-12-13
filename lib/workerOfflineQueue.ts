@@ -25,6 +25,8 @@ type Stored={id:string;linkHash:string;iv:number[];cipher:number[];createdAt:str
 type StoredDraft={hash:string;iv:number[];cipher:number[];savedAt:number};
 const DATABASE="bright-carwash-worker-encrypted-outbox-v1";
 const LIMIT=1000;
+export function managerRegistrationNamespace(userId:string):string{if(!/^[0-9a-f-]{36}$/i.test(userId))return "";return userId.toLowerCase().replace(/-/g,"").padEnd(64,"0");}
+function outboxChanged(){if(typeof window!=="undefined")window.dispatchEvent(new Event("worker-outbox-changed"));}
 export async function requestWorkerStoragePersistence(){try{if(navigator.storage?.persisted&&await navigator.storage.persisted())return true;return await navigator.storage?.persist?.()===true;}catch{return false;}}
 
 function result<T>(request:IDBRequest<T>):Promise<T>{
@@ -117,7 +119,7 @@ export async function queueWorkerRecords(token:string,payloads:WorkerSubmission[
    throw Error(error);
   }
   for(const entry of encrypted)records.add(entry);
-  await done;
+  await done;outboxChanged();
  }finally{db.close();}
 }
 export async function listWorkerRecords(token:string):Promise<QueuedWorkerRecord[]>{
@@ -140,7 +142,7 @@ export async function deleteWorkerRecord(id:string):Promise<void>{
  try{
   const tx=db.transaction("records","readwrite"),done=complete(tx);
   tx.objectStore("records").delete(id);
-  await done;
+  await done;outboxChanged();
  }finally{db.close();}
 }
 
@@ -183,8 +185,8 @@ export async function deleteWorkerDraft(token:string):Promise<void>{
 /** Never approve a day while locally stored registrations for the manager
  * namespace are known. A different offline device cannot be inspected. */
 export async function hasPendingManagerRegistrations(userId:string,day:string):Promise<boolean>{
- if(!/^[0-9a-f-]{36}$/i.test(userId))throw Error("Manager identity unavailable");
- const namespace=userId.toLowerCase().replace(/-/g,"").padEnd(64,"0");
+ const namespace=managerRegistrationNamespace(userId);
+ if(!namespace)throw Error("Manager identity unavailable");
  const rows=await listWorkerRecords(namespace);
  const localDay=(s:string)=>{const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"});const p=f.formatToParts(new Date(s));return p.find(x=>x.type==="year")?.value+"-"+p.find(x=>x.type==="month")?.value+"-"+p.find(x=>x.type==="day")?.value;};
  return rows.some(row=>!row.payload.recordedAt||localDay(row.payload.recordedAt)===day);

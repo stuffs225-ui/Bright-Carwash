@@ -20,7 +20,7 @@ import {CarPhotoThumbnail} from "./CarPhotoThumbnail";
 import {formatCurrency} from "@/lib/business";
 type Car={id:string;carType:string;serviceType:string;date:string;occurredAt:string;
  cash:number;card:number;discount:number;phone:string|null;consent:boolean;
- status:"washing"|"ready"|"delivered";photoAvailable:boolean;photoDataUrl?:string;readyAt:string|null;
+ status:"washing"|"ready"|"delivered";photoAvailable:boolean;photoRevision?:string;photoDataUrl?:string;readyAt:string|null;
  deliveredAt:string|null;shareRequestedAt:string|null;localOnly?:boolean;collectionSource?:string|null;registrationOrigin?:RegistrationOrigin;updatedAt?:string;oilAllowed?:boolean;corrections?:VehicleCorrection[]};
 type Status="washing"|"ready"|"delivered";
 type TodaySummary={today:string;cars:number;cash:number;card:number;crew:number;
@@ -72,7 +72,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const [localRows,setLocalRows]=useState<QueuedWorkerRecord[]>([]);
  const [openDates,setOpenDates]=useState<string[]>([]);
  const lastOutbox=useRef(outboxKey);
- useEffect(()=>{if(lastOutbox.current!==outboxKey){lastOutbox.current=outboxKey;localOverlay.current.clear();setLocalRows([]);setOpenDates([]);setSummary(null);setCars([]);++revision.current;}},[outboxKey]);
+ useEffect(()=>{if(lastOutbox.current!==outboxKey){lastOutbox.current=outboxKey;localOverlay.current.clear();setLocalRows([]);setOpenDates([]);setSummary(null);setCars([]);++viewerRequest.current;setViewer(null);++revision.current;}},[outboxKey]);
  const refreshLocal=useCallback(async()=>{if(outboxKey)try{for(const row of await listWorkerRecords(outboxKey))localOverlay.current.set(row.id,row);}catch{}},[outboxKey]);
  const publishLocal=useCallback((matched?:string[])=>{if(matched)for(const id of matched)localOverlay.current.delete(id);setLocalRows([...localOverlay.current.values()]);},[]);
  useEffect(()=>subscribeCommittedCars(outboxKey,rows=>{
@@ -271,7 +271,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
        </button>
        <details className="shrink-0" style={{position:"relative"}}>
         <summary className="cursor-pointer list-none flex items-center justify-center rounded-lg" style={{width:60,height:52,color:"var(--text-2)"}} aria-label={tt("ready.photoOptional")} title={tt("ready.photoOptional")} data-testid="car-photo-toggle">
-         <CarPhotoThumbnail id={car.id} available={car.photoAvailable} localPhoto={car.photoDataUrl} fetchPhoto={call} label={tt("ready.photoOptional")} active={active} revision={refreshKey}/>
+         <CarPhotoThumbnail id={car.id} available={car.photoAvailable} localPhoto={car.photoDataUrl} fetchPhoto={call} label={tt("ready.photoOptional")} active={active} revision={car.photoRevision??refreshKey}/>
          <span className="sr-only">{tt("ready.photoOptional")}</span>
         </summary>
         <div className="rounded-xl border p-2 space-y-2" style={{position:"absolute",insetInlineEnd:0,top:"100%",zIndex:10,minWidth:190,background:"var(--surface)",borderColor:"var(--border)",boxShadow:"0 8px 24px #0002"}} data-testid="car-photo-options">

@@ -95,7 +95,7 @@ export function weekdayPerformance(entries:Entry[],start:string,end:string){
 export function collectionReview(entries:Entry[],today:string){
  const day=shiftDay(today,-1),weekday=new Date(day+"T12:00:00Z").getUTCDay();
  const actual=summarize(entries,[],day,day),prior=weekdayPerformance(entries,shiftDay(day,-56),shiftDay(day,-1))[weekday];
- if(!actual.cars||prior.days<4||prior.cars===0||prior.revenue<=0)return null;
+ if(!actual.cars||actual.revenue<=0||prior.days<4||prior.cars===0||prior.revenue<=0)return null;
  const typical=prior.revenue/prior.cars,typicalCard=prior.card/prior.revenue,actualCard=actual.card/actual.revenue;
  return {day,samples:prior.days,actual:actual.avg,typical,actualCard,typicalCard,lowAverage:actual.avg<typical*.8,paymentShift:Math.abs(actualCard-typicalCard)>.2};
 }

@@ -5,7 +5,7 @@ import {COMMON_PRICES,isFixedCar,sharedPriceAmounts,priceChoice,defaultPrice,off
 import {announceCommittedCars,registrationHaptic,choiceHaptic,prepareRegistrationSound,registrationSuccessSound} from "@/lib/registrationFeedback";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,countWorkerRecords,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
+import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,countWorkerRecords,requestWorkerStoragePersistence,managerRegistrationNamespace,type WorkerSubmission} from "@/lib/workerOfflineQueue";
 import {normalizeSaudiMobile} from "@/lib/phone";
 import {supabase} from "@/lib/supabaseClient";
 import {RECENT_SERVICE_STORAGE_KEY,parseRecentByCar,recommendedForCar,recentPresetForCar,type RecentByCar}
@@ -32,7 +32,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  // Stable per-manager namespace, not an authorization credential.
  // Outbox records are encrypted using a random non-extractable device key.
  const outboxKey=manager
-  ? (/^[0-9a-f-]{36}$/i.test(managerUserId)?managerUserId.toLowerCase().replace(/-/g,"").padEnd(64,"0"):"")
+  ? managerRegistrationNamespace(managerUserId)
   :token;
  const [sunlight,setSunlight]=useState(false),[sound,setSound]=useState(false);
  useEffect(()=>{try{setSunlight(localStorage.getItem("bright_sunlight_v1")==="1");setSound(localStorage.getItem("bright_success_sound_v1")==="1");}catch{}},[]);
