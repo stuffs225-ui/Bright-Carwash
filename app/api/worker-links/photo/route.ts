@@ -1,4 +1,5 @@
 import {NextResponse} from "next/server";
+import {photoDigest,validImageSignature,registrationPhotoPath} from "@/lib/registrationPhotoIdentity";
 import {resolveCarwashActor} from "@/lib/carwashActiveActor";
 import {NO_STORE} from "@/lib/carwashCapability";
 export const runtime="nodejs";
@@ -49,19 +50,26 @@ export async function POST(request:Request){
   if(dError||!day||!["open","awaiting_owner"].includes(day.status))
    return bad(409,"لا يمكن تعديل سيارة في يوم معتمد");
   const extension=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
-  const path="active/"+id+"/"+crypto.randomUUID()+"."+extension;
-  const upload=await admin.storage.from("carwash-ready-photos")
-   .upload(path,new Uint8Array(await file.arrayBuffer()),{
-    contentType:file.type,upsert:false,cacheControl:"0"
-   });
-  if(upload.error)return bad(503,"فشل التخزين الخاص للصورة");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if(!validImageSignature(bytes,file.type))return bad(400,"ملف الصورة غير صالح؛ التقط صورة جديدة");
+  const immutable=typeof mutation==="string";
+  const path=immutable?registrationPhotoPath(id,mutation,bytes,extension):"active/"+id+"/"+crypto.randomUUID()+"."+extension;
+  const bucket=admin.storage.from("carwash-ready-photos");
+  const upload=await bucket.upload(path,bytes,{contentType:file.type,upsert:false,cacheControl:"0"});
+  if(upload.error){
+   // A simultaneous identical replay may have already written this immutable object.
+   if(!immutable)return bad(503,"فشل التخزين الخاص للصورة");
+   const existing=await bucket.download(path);
+   if(existing.error||!existing.data||photoDigest(new Uint8Array(await existing.data.arrayBuffer()))!==photoDigest(bytes))return bad(503,"فشل التخزين الخاص للصورة");
+  }
   const state=await admin.rpc("carwash_readiness_action",{
    p_entry_id:id,p_action:"photo_uploaded",p_actor_type:actor,
    p_actor_user:userId,p_actor_link:linkId,p_photo_path:path
   });
   if(state.error){
-   await admin.storage.from("carwash-ready-photos").remove([path]);
-   return bad(409,"تعذر ربط الصورة بالسيارة؛ لم يتم الاحتفاظ بالمرفق الجديد");
+   // Never delete an immutable replay object: another in-flight request may have linked it.
+   if(!immutable)await bucket.remove([path]);
+   return bad(409,"تعذر ربط الصورة بالسيارة؛ راجع حالة اليوم");
   }
   return NextResponse.json({ok:true,photoAvailable:true},{headers:NO_STORE});
  }catch{return bad(503,"فشل حفظ الصورة بشكل آمن");}

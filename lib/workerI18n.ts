@@ -67,10 +67,12 @@ export function workerTime(date:string,lang:WorkerLocale):string{
 // Backend messages may be Arabic, and are untrusted display data. Never expose
 // untranslated server output or database internals to Hausa/English users.
 export function workerMessage(lang:WorkerLocale,raw:string,fallback:WorkerKey="error.generic"):string{
- if(lang==="ar")return raw||workerText(lang,fallback);
+ if(lang==="ar"&&raw&&!/postgres|supabase|TypeError|ReferenceError|DOMException|SQLSTATE|fetch failed|networkerror/i.test(raw))return raw;
  for(const [key,translations] of Object.entries(STRINGS)){
   if(translations.ar===raw)return workerText(lang,key as WorkerKey);
  }
+ if(/تخزين|IndexedDB|QuotaExceeded|local storage/i.test(raw))return workerText(lang,"error.localSave");
+ if(/يوم مختلف|اليوم غير معتمد|not open|approved|اليوم معتمد/i.test(raw))return workerText(lang,"error.rejected");
  if(/مخزون|المادة|مواد الغسيل|inventory|stock|material/i.test(raw))return workerText(lang,"error.stock");
  if(/مزامن|sync/i.test(raw))return workerText(lang,"error.sync");
  if(/السعر|price|discount|الخصم/i.test(raw))return workerText(lang,"error.payment");

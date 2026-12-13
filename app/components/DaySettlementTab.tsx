@@ -49,6 +49,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
  const [rows,setRows]=useState<Entry[]>([]);
  const [origins,setOrigins]=useState<Record<string,RegistrationOrigin>>({});
  const [vehicleCorrections,setVehicleCorrections]=useState<VehicleCorrections>({});
+ const [photoMissing,setPhotoMissing]=useState<string[]|null>(null);
  const [lateDay,setLateDay]=useState<{date:string;open:boolean}|null>(null);
  const [deleting,setDeleting]=useState<Entry|null>(null);
  const [lateNotice,setLateNotice]=useState("");
@@ -173,7 +174,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    const sourceData=await sourceResponse.json();
    if(!stillSelected())return;
    if(sourceData.ok!==true||!sourceData.corrections||typeof sourceData.corrections!=="object")throw Error("سجل تعديلات السيارات غير مكتمل");
-   setOrigins(sourceData.sources||{});setVehicleCorrections(sourceData.corrections);
+   setOrigins(sourceData.sources||{});setVehicleCorrections(sourceData.corrections);setPhotoMissing(Array.isArray(sourceData.photoMissing)&&!sourceData.photoCoverageLimited?sourceData.photoMissing:null);
    const summaryResponse=await fetch("/api/worker-links/summary",{
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
     body:"{}",cache:"no-store"
@@ -212,7 +213,7 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
   scrollToDayRef.current=true;
   selectedDateRef.current=date;dayReadVersion.current++;
   setDayDataReady(false);
-  setRows([]);setOrigins({});setVehicleCorrections({});setDevices([]);
+  setRows([]);setOrigins({});setVehicleCorrections({});setPhotoMissing(null);setDevices([]);
   setSettlement(null);setPendingDeliveries(null);
   setSelected(date);setWorkerReport(null);setManagerProof(null);setLateNotice("");
   setCashActual("");setPosActual("");setReason("");setError("");setDetail(null);
@@ -392,6 +393,8 @@ export function DaySettlementTab({canApproveVariance,active=true}:{canApproveVar
    {current.status==="open"?(dayIsFinished(selected,now)?
     <section className="card space-y-4">
      <h3 className="section-title">اعتماد يوم {selected}</h3>
+     {photoMissing===null?<p className="text-xs txt-muted">حالة مرفقات الصور غير مؤكدة.</p>:photoMissing.length>0?<details className="rounded-xl border p-3" open><summary className="font-bold txt-warning cursor-pointer">⚠ {photoMissing.length} تسجيل بلا صورة مرتبطة</summary><p className="text-xs txt-muted">راجع الصور قبل الاعتماد. قد تشمل عمليات قديمة لم يكن التصوير فيها إلزاميًا. هذا تنبيه للمراجعة وليس فرقًا ماليًا.</p>{rows.filter(row=>photoMissing.includes(row.id)).map(row=><button type="button" key={row.id} className="btn-secondary w-full mt-1" onClick={()=>setDetail(row)}>{row.car_type} · {row.service_type} · {formatCurrency(Number(row.cash_paid)+Number(row.card_paid))}</button>)}</details>:null}
+     {devices.length>0&&<details className="rounded-xl border p-3"><summary className="font-bold cursor-pointer">الأجهزة المسجلة ({devices.length})</summary>{devices.map((device,index)=><div className="border-b py-2 text-xs" key={device.device_id}><strong>جهاز {index+1} — {device.sealed_at?"أكد الإغلاق":"لم يؤكد الإغلاق"}</strong><p>آخر ظهور مسجل: {device.last_seen_at?new Date(device.last_seen_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh"}):"غير معروف"}</p>{device.sealed_at&&<p>وقت تأكيد الإغلاق: {new Date(device.sealed_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh"})}</p>}</div>)}<p className="text-xs txt-muted">آخر ظهور لا يعني مزامنة كل العمليات؛ تحقق من الأجهزة المستخدمة.</p></details>}
      {rows.some(e=>vehicleCorrections[e.id]?.length)&&<details className="rounded-xl border p-3" data-testid="settlement-corrected-vehicles" open><summary className="cursor-pointer font-bold text-sm">عمليات معدلة ({rows.filter(e=>vehicleCorrections[e.id]?.length).length})</summary>{rows.filter(e=>vehicleCorrections[e.id]?.length).map(e=><div className="border-t py-2 mt-1" key={e.id}><span className="text-sm">{e.car_type} · {e.service_type}</span><VehicleCorrectionNote changes={vehicleCorrections[e.id]} expanded/></div>)}</details>}
      <div className="rounded-xl border p-3 space-y-2" style={{borderColor:"var(--border)"}}
       data-testid="day-close-checklist">

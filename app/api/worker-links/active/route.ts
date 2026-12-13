@@ -78,7 +78,15 @@ export async function POST(request:Request){
     rows.push(...(data||[]));if((data||[]).length<500)break;
    }
    const [sources,corrections]=await Promise.all([readRegistrationOrigins(admin,rows),readVehicleCorrections(admin,rows.map(r=>r.id))]);
-   return NextResponse.json({ok:true,sources,corrections},{headers:NO_STORE});
+   const withPhoto=new Set<string>();
+   for(let i=0;i<rows.length;i+=150){
+    const {data,error}=await admin.from("carwash_entry_readiness").select("entry_id,photo_path").in("entry_id",rows.slice(i,i+150).map(r=>r.id));
+    if(error)return reply(503,"تعذر التحقق من مرفقات السيارات");
+    for(const item of data||[])if(item.photo_path)withPhoto.add(item.entry_id);
+   }
+   // Advisory only: older registrations may legitimately have no photo.
+   const photoMissing=rows.filter(row=>!!row.client_mutation_id&&!row.legacy_ref&&!withPhoto.has(row.id)).map(row=>row.id);
+   return NextResponse.json({ok:true,sources,corrections,photoMissing,photoCoverageLimited:rows.length===5000},{headers:NO_STORE});
   }
   if(operation==="daily_list"){
    const rows:Array<{id:string;car_type:string;service_type:string;occurred_at:string;business_date:string;cash_paid:number;card_paid:number;discount_amount:number;customer_phone:string|null;whatsapp_consent:boolean;client_mutation_id?:string|null;collection_source?:string|null;legacy_ref?:string|null;created_by?:string|null;device_id?:string|null;updated_at:string;addon_ids:unknown;one_time_base_price:number|null;one_time_service_name:string|null;one_time_addons:unknown}>=[];
