@@ -14,3 +14,8 @@ export function announceCommittedCars(namespace:string,payloads:readonly WorkerS
 export function registrationHaptic(){
  try{if(typeof navigator!=="undefined"&&typeof navigator.vibrate==="function")navigator.vibrate(30);}catch{/* optional hardware capability */}
 }
+
+let soundContext:AudioContext|null=null;
+export function choiceHaptic(){try{if(typeof navigator!=="undefined"&&typeof navigator.vibrate==="function")navigator.vibrate(8);}catch{}}
+export function prepareRegistrationSound(){try{if(typeof window==="undefined"||typeof window.AudioContext!=="function")return;soundContext??=new AudioContext();void soundContext.resume().catch(()=>{});}catch{}}
+export function registrationSuccessSound(){try{if(!soundContext||soundContext.state!=="running")return;const c=soundContext,t=c.currentTime;const osc=c.createOscillator(),gain=c.createGain();osc.type="sine";osc.frequency.setValueAtTime(660,t);osc.frequency.setValueAtTime(880,t+.08);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.08,t+.015);gain.gain.exponentialRampToValueAtTime(.0001,t+.16);osc.connect(gain);gain.connect(c.destination);osc.start(t);osc.stop(t+.18);osc.onended=()=>{osc.disconnect();gain.disconnect();};}catch{}}

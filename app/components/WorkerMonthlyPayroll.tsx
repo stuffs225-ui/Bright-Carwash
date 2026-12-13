@@ -17,6 +17,8 @@ export function WorkerMonthlyPayroll({statement,locale}:{statement:PayrollStatem
  },[]);
  const {months,reconciled}=payrollMonths(statement,current);
  const active=months.find(m=>m.key===current)!;
+ const now=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const day=now.find(p=>p.type==="year")?.value+"-"+now.find(p=>p.type==="month")?.value+"-"+now.find(p=>p.type==="day")?.value;
+ const todayEarned=active.days.filter(d=>d.date===day).reduce((sum,d)=>sum+Number(d.earned),0);
  const archive=months.filter(m=>m.key!==current);
  const name=(key:string)=>new Intl.DateTimeFormat(locale==="ar"?"ar-SA-u-ca-gregory-nu-latn":locale==="ha-NG"?"ha-NG":"en-GB",{timeZone:"Asia/Riyadh",month:"long",year:"numeric",calendar:"gregory"}).format(new Date(key+"-01T12:00:00+03:00"));
  const money=(n:number)=><strong dir="ltr" className="block">{workerMoney(n)}</strong>;
@@ -38,6 +40,7 @@ export function WorkerMonthlyPayroll({statement,locale}:{statement:PayrollStatem
  </div>;
  return <div className="space-y-3" data-testid="worker-monthly-payroll">
   <h3 className="font-bold">{t("payroll.currentMonth")} · {name(current)}</h3>
+  <div className="modern-mini-stat"><span>{locale==="ar"?"أجور الغسيل المسجلة اليوم":locale==="en"?"Recorded wash wages today":"Kuɗin wanki na yau"}</span>{money(todayEarned)}</div>
   <div className="grid grid-cols-2 gap-2">
    <div className="modern-mini-stat"><span>{t("payroll.monthEarned")}</span>{money(active.earned)}</div>
    <div className="modern-mini-stat"><span>{t("payroll.monthPaid")}</span>{money(active.paid)}</div>

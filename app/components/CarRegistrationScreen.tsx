@@ -2,7 +2,7 @@
 import {confirmRegistration} from "@/lib/registrationConfirmation";
 import {registrationPhotoFile,registrationPhotoFailure} from "@/lib/registrationCamera";
 import {COMMON_PRICES,isFixedCar,sharedPriceAmounts,priceChoice,defaultPrice,officialOilPreset,type FixedPriceChoice} from "@/lib/fixedRegistrationPrices";
-import {announceCommittedCars,registrationHaptic} from "@/lib/registrationFeedback";
+import {announceCommittedCars,registrationHaptic,choiceHaptic,prepareRegistrationSound,registrationSuccessSound} from "@/lib/registrationFeedback";
 
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {storeWorkerCatalog,loadWorkerCatalog,queueWorkerRecord,queueWorkerRecords,listWorkerRecords,deleteWorkerRecord,countWorkerRecords,requestWorkerStoragePersistence,type WorkerSubmission} from "@/lib/workerOfflineQueue";
@@ -34,6 +34,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const outboxKey=manager
   ? (/^[0-9a-f-]{36}$/i.test(managerUserId)?managerUserId.toLowerCase().replace(/-/g,"").padEnd(64,"0"):"")
   :token;
+ const [sunlight,setSunlight]=useState(false),[sound,setSound]=useState(false);
+ useEffect(()=>{try{setSunlight(localStorage.getItem("bright_sunlight_v1")==="1");setSound(localStorage.getItem("bright_success_sound_v1")==="1");}catch{}},[]);
+ function toggleLocalSetting(key:string,value:boolean){try{localStorage.setItem(key,value?"1":"0");}catch{}}
  const [catalog,setCatalog]=useState<Catalog|null>(null);
  const [language,setLanguage]=useState<WorkerLocale>("en");
  const locale:WorkerLocale=manager?"ar":language;
@@ -213,6 +216,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const extraPrices=allPrices.filter(n=>!(COMMON_PRICES as readonly number[]).includes(n));
  const priceCopy=locale==="ar"?{heading:"اختر السعر",other:"أسعار أخرى",custom:"تعديل الخدمة أو السعر",oil:"فاتورة الزيت: 20 ر.س ثابتة",unavailable:"السعر غير متاح"}:locale==="en"?{heading:"Choose price",other:"Other prices",custom:"Edit service or price",oil:"Oil invoice: fixed SAR 20",unavailable:"Price unavailable"}:{heading:"Zaɓi farashi",other:"Sauran farashi",custom:"Gyara aiki ko farashi",oil:"Rasidin mai: SAR 20",unavailable:"Ba a samun farashin"};
  function selectFixed(choice:FixedPriceChoice<Preset>){
+   choiceHaptic();
   setPresetId(choice.preset?.id||"");setManualMode(!choice.preset);setQuickException(!choice.preset);setAdvancedPrice(false);
   setManualService(choice.preset?"":choice.service);setManualPrice(choice.preset?"":String(choice.amount));
   setPriceReason(choice.preset?"":"اختيار من قائمة الأسعار الموحدة");setError("");
@@ -272,6 +276,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     service:manualMode?manualService.trim():preset?.service_type||"",
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
+  if(sound)prepareRegistrationSound();
   let photoDataUrl="";
   if(!await confirmRegistration({camera:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):method==="card"?tt("reg.pos"):tt("reg.cash"),money(price),method]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   if(!photoDataUrl)return;
@@ -280,7 +285,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   savingNow.current=true;setBusy(true);
   try{
    await queueWorkerRecord(outboxKey,payload);
-   announceCommittedCars(outboxKey,[payload]);registrationHaptic();setSummaryVersion(v=>v+1);
+   announceCommittedCars(outboxKey,[payload]);registrationHaptic();if(sound)registrationSuccessSound();setSummaryVersion(v=>v+1);
    queueCount.current+=1;setQueued(queueCount.current);
    rememberServiceChoice();
    setStatus("تم تسجيل السيارة بنجاح.");
@@ -294,7 +299,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   }finally{savingNow.current=false;setBusy(false);}
  }
  return <main className="worker-screen min-h-screen px-3 sm:px-4 py-6 max-w-3xl mx-auto space-y-4"
-  dir={workerDirection(locale)} lang={locale}>
+  dir={workerDirection(locale)} lang={locale} data-sunlight={sunlight}>
+  {sunlight&&<style>{`[data-sunlight=true] .modern-registration{--text:#111827;--text-2:#263548;--border:#64748b;--surface:#fff;--surface-2:#fff;background:#fff;color:#111827;}[data-sunlight=true] .modern-registration button[aria-pressed=false]{border:2px solid #64748b;font-weight:800;}[data-sunlight=true] .modern-registration button[aria-pressed=true]{outline:3px solid #172337;outline-offset:1px;}[data-sunlight=true] .modern-registration .txt-muted{color:#263548!important;}`}</style>}
   <header className="card flex flex-wrap items-center justify-between gap-2" style={{padding:10}}>
    <h1 style={{fontSize:"1rem"}} className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
    {!manager&&<div className="flex gap-1 rounded-xl border p-1 text-xs" dir="ltr"
@@ -305,6 +311,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      {choice==="ha-NG"?"Hausa":choice==="en"?"English":"العربية"}
     </button>)}
    </div>}
+   <div className="flex gap-1 flex-wrap"><button type="button" className="btn-secondary text-xs" aria-pressed={sunlight} onClick={()=>{setSunlight(!sunlight);toggleLocalSetting("bright_sunlight_v1",!sunlight);}}>{locale==="ar"?"☀ وضع الشمس":locale==="en"?"☀ Sunlight":"☀ Rana"}</button><button type="button" className="btn-secondary text-xs" aria-pressed={sound} onClick={()=>{if(!sound)prepareRegistrationSound();setSound(!sound);toggleLocalSetting("bright_success_sound_v1",!sound);}}>{locale==="ar"?"صوت النجاح":locale==="en"?"Success sound":"Sautin nasara"}</button></div>
   </header>
   {!manager&&safeToken&&!invalid&&!loading&&<nav className="carwash-inner-tabs" aria-label={tt("reg.title")}>
    <button type="button" className={view==="register"?"active":""} aria-current={view==="register"?"page":undefined}
@@ -323,7 +330,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    setBusy(true);
    try{
     await queueWorkerRecords(outboxKey,payloads);
-    announceCommittedCars(outboxKey,payloads);registrationHaptic();setSummaryVersion(v=>v+1);
+    announceCommittedCars(outboxKey,payloads);registrationHaptic();if(sound)registrationSuccessSound();setSummaryVersion(v=>v+1);
     queueCount.current+=payloads.length;setQueued(queueCount.current);
     if(navigator.onLine)void replay();
    }finally{setBusy(false);}
@@ -423,7 +430,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     <p className="form-label">{tt("reg.payment")}{!method&&<span className="ms-2 text-xs" style={{color:paymentAttention?"#a33c18":"var(--text-2)",fontWeight:paymentAttention?800:500}} role={paymentAttention?"alert":undefined} data-testid="payment-required">{paymentAttention?"⚠ ":""}{locale==="ar"?"اختر طريقة الدفع":locale==="en"?"Select payment method":"Zaɓi hanyar biya"}</span>}</p>
     <PaymentMethodChoices compact={fixedGrid} value={method} locale={locale} disabled={busy} oilAllowed={!!preset||!!(fixedGrid&&officialOilPreset(catalog?.presets||[],carType))} onChange={x=>{
      if(x==="oil"){const chosen=preset||officialOilPreset(catalog?.presets||[],carType);if(!chosen){setError(tt("reg.oilChoose"));return;}setPresetId(chosen.id);setManualMode(false);setQuickException(false);setAdvancedPrice(false);setSelectedAddons([]);setPriceReason("");setError("");}
-     setMethod(x);setPaymentAttention(false);setError("");
+     choiceHaptic();setMethod(x);setPaymentAttention(false);setError("");
     }}/>
    </div>
    {oil&&<p className="txt-muted text-sm" data-testid="oil-invoice-hint">{tt("reg.oilHint")}</p>}

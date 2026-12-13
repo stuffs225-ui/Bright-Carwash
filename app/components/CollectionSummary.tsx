@@ -26,6 +26,7 @@ export function CollectionSummary({
 }:Props){
  const money=(amount:number)=>numbers.format(amount)+(locale==="ar"?" ر.س":" SAR");
  return <div className="collection-summary space-y-2" data-testid="collection-summary">
+  <style>{`.collection-summary-main>.metric-card:first-child .metric-value{font-size:clamp(1.65rem,6vw,2.25rem)}`}</style>
   <div className="collection-summary-main grid grid-cols-2 gap-2">
    <MetricCard label={carsLabel??workerText(locale,"days.cars")} value={numbers.format(cars)}
     tone="blue" onClick={onCars} pressed={carsSelected}/>

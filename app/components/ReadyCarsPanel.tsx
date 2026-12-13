@@ -58,6 +58,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const [cars,setCars]=useState<Car[]>([]);
  const [readyMessage,setReadyMessage]=useState("");
  const [busy,setBusy]=useState("");
+ const [viewer,setViewer]=useState<{id:string;url:string;loading:boolean;error:boolean}|null>(null);
+ const viewerRequest=useRef(0);
  const [preparedPhoto,setPreparedPhoto]=useState<{id:string;file:File}|null>(null);
  const revision=useRef(0);
  const summaryRead=useRef(0);
@@ -136,6 +138,9 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
    setTruncated(!!data.truncated);
   }catch(e){if(current()){publishLocal();if(navigator.onLine)setError(e instanceof Error?e.message:"تعذر قراءة السيارات");}}
  },[call,refreshLocal,publishLocal]);
+ function closeViewer(){++viewerRequest.current;setViewer(null);}
+ async function viewPhoto(car:Car){const req=++viewerRequest.current;setViewer({id:car.id,url:car.photoDataUrl||"",loading:!car.photoDataUrl,error:false});if(car.photoDataUrl)return;try{const result=await call("photo",car.id);if(typeof result.url!=="string"||!result.url.startsWith("https://"))throw Error("Photo unavailable");if(req===viewerRequest.current)setViewer({id:car.id,url:result.url,loading:false,error:false});}catch{if(req===viewerRequest.current)setViewer({id:car.id,url:"",loading:false,error:true});}}
+ const viewLabel=locale==="ar"?"عرض الصورة كاملة":locale==="en"?"View full photo":"Duba cikakken hoto";
  const refreshOperations=useCallback(()=>{void load();},[load]);
  useEffect(()=>{refreshOperations();},[refreshOperations,refreshKey,queued]);
  useEffect(()=>{
@@ -266,6 +271,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
          <span className="sr-only">{tt("ready.photoOptional")}</span>
         </summary>
         <div className="rounded-xl border p-2 space-y-2" style={{position:"absolute",insetInlineEnd:0,top:"100%",zIndex:10,minWidth:190,background:"var(--surface)",borderColor:"var(--border)",boxShadow:"0 8px 24px #0002"}} data-testid="car-photo-options">
+         {(car.photoAvailable||car.photoDataUrl)&&<button type="button" data-testid="view-full-car-photo" className="btn-secondary w-full" onClick={()=>void viewPhoto(car)}>{viewLabel}</button>}
          <label className="btn-secondary block text-center cursor-pointer">{tt("ready.capture")}<input type="file" className="sr-only" accept="image/*" capture="environment" disabled={car.localOnly||!!busy} onChange={e=>{const photo=e.currentTarget.files?.[0];if(photo)void upload(car,photo);e.currentTarget.value="";}}/></label>
          {preparedPhoto?.id===car.id?<button type="button" className="btn-secondary w-full" disabled={!!busy} onClick={()=>sharePhoto(car,preparedPhoto.file)}>{tt("ready.sharePhoto")}</button>:car.photoAvailable&&<button type="button" className="btn-secondary w-full" disabled={!!busy} onClick={()=>void preparePhoto(car)}>{tt("ready.preparePhoto")}</button>}
          {car.consent&&car.phone&&<button type="button" className="btn-secondary w-full" disabled={car.localOnly||!!busy} onClick={()=>share(car)}>{tt("ready.share")}</button>}
@@ -279,6 +285,7 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
 
 
   </>}
+  {viewer&&<Modal title={viewLabel} dir={workerDirection(locale)} closeLabel={locale==="ar"?"إغلاق":locale==="en"?"Close":"Rufe"} onClose={closeViewer}><div data-testid="full-car-photo" style={{minHeight:100}}>{viewer.loading?<p role="status">{locale==="ar"?"جارٍ تحميل الصورة…":locale==="en"?"Loading photo…":"Ana loda hoto…"}</p>:viewer.error?<p role="alert">{tt("ready.imageError")}</p>:<img src={viewer.url} referrerPolicy="no-referrer" alt={viewLabel} style={{width:"100%",maxHeight:"75dvh",objectFit:"contain",borderRadius:12}} onError={()=>setViewer(v=>v?{...v,error:true}:null)}/>}</div></Modal>}
   {!manager&&detail&&token&&<WorkerVehicleCorrectionDialog car={detail} token={token} locale={locale} editable={!detail.localOnly&&!!detail.updatedAt&&openDates.includes(today)&&detail.date===today} onClose={()=>setDetail(null)} onSaved={async()=>{setDetail(null);++revision.current;await Promise.all([load(),loadSummary()]);window.dispatchEvent(new Event("carwash:data-changed"));}}/>}
    {manager&&detail&&<Modal title="تفاصيل عملية السيارة" onClose={()=>setDetail(null)}>
    <div className="space-y-3" dir="rtl">

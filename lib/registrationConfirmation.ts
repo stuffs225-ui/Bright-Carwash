@@ -14,7 +14,7 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   const compact=!!copy.camera&&!expense&&!financial;
   const singlePayment=compact&&copy.rows.length===1&&!!copy.rows[0][2];
   dialog.style.cssText="position:fixed;inset:0;margin:auto;width:min(92vw,410px);max-height:85dvh;overflow:auto;padding:24px;box-sizing:border-box;border:1px solid var(--border,#dbe3ed);border-radius:24px;background:var(--surface,#fff);color:var(--text,#172337);box-shadow:0 24px 80px #0004;font:inherit;text-align:start";
-  if(compact){dialog.style.width="min(96vw,480px)";dialog.style.maxHeight="96dvh";dialog.style.padding="12px";dialog.style.borderRadius="18px";dialog.style.margin="auto";}
+  if(compact){dialog.style.width="min(98vw,480px)";dialog.style.maxHeight="98dvh";dialog.style.padding="12px";dialog.style.borderRadius="18px";dialog.style.margin="auto";}
   const style=document.createElement("style");style.textContent="dialog[data-registration-confirm]::backdrop{background:rgba(15,23,42,.52);backdrop-filter:blur(3px)}";dialog.append(style);
   const mark=document.createElement("div");mark.textContent=expense?"−":financial?"!":"✓";mark.style.cssText="margin:0 auto 12px;width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#e3f2eb;color:#257553;font-size:28px;font-weight:800";if(expense){mark.style.background="#fbe9e5";mark.style.color="#a54636";}else if(financial){mark.style.background="#fff4e8";mark.style.color="#a3541f";}if(!compact)dialog.append(mark);
   const heading=document.createElement("h2");heading.id="registration-confirm-title";heading.textContent=copy.title;heading.style.cssText="font-size:21px;font-weight:800;text-align:center;margin:0 0 16px";if(compact){heading.style.fontSize="16px";heading.style.margin="0 0 8px";}dialog.append(heading);
@@ -44,7 +44,7 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   cancel.dataset.testid=expense?"expense-confirmation-cancel":financial?"financial-confirmation-cancel":"registration-cancel";accept.dataset.testid=expense?"expense-confirmation-accept":financial?"financial-confirmation-accept":"registration-confirm";
   cancel.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,var(--surface2,#f3f6fa));color:var(--text,#172337);font:inherit;font-weight:700";
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
-  if(compact){actions.style.marginTop="8px";actions.style.gap="8px";accept.style.minHeight="46px";cancel.style.minHeight="46px";accept.style.fontSize="14px";cancel.style.fontSize="14px";}
+  if(compact){actions.style.position="sticky";actions.style.bottom="0";actions.style.background="var(--surface,#fff)";actions.style.paddingTop="4px";actions.style.marginTop="6px";actions.style.gap="8px";accept.style.minHeight="46px";cancel.style.minHeight="46px";accept.style.fontSize="14px";cancel.style.fontSize="14px";}
   if(camera){accept.dataset.photoRequired=String(!photoReady);accept.style.opacity=photoReady?"1":".72";}
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
