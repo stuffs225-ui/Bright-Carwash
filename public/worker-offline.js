@@ -34,8 +34,8 @@ function confirmRegistration(copy){
   let photo="";
   const photoPanel=document.createElement("div"),photoInput=document.createElement("input"),photoPreview=document.createElement("img"),photoLabel=document.createElement("label");
   photoPanel.style.cssText="margin-top:8px";photoInput.type="file";photoInput.accept="image/*";photoInput.setAttribute("capture","environment");photoInput.dataset.testid="registration-photo-file";
-  photoLabel.textContent=copy.dir==="rtl"?"⚠ صوّر السيارة أولًا":copy.photoPrompt||"⚠ Take a photo first";photoLabel.style.cssText="display:block;padding:10px;background:#fff0e4;color:#a33c18;font-weight:800;border-radius:10px";photoLabel.append(photoInput);
-  photoPreview.hidden=true;photoPreview.style.cssText="width:100%;height:clamp(160px,44dvh,440px);object-fit:cover;border-radius:10px";photoPreview.dataset.testid="registration-captured-photo";
+  photoLabel.textContent=copy.dir==="rtl"?"⚠ صوّر السيارة أولًا":copy.photoPrompt||"⚠ Take a photo first";photoLabel.style.cssText="display:block;padding:14px;background:#243b53;color:#fff;font-weight:800;border-radius:14px;min-height:54px";photoLabel.append(photoInput);
+  photoPreview.hidden=true;photoPreview.style.cssText="width:100%;height:clamp(180px,58dvh,580px);object-fit:cover;border-radius:10px";photoPreview.dataset.testid="registration-captured-photo";
   photoPanel.append(photoPreview,photoLabel);dialog.append(photoPanel);
   const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
@@ -43,12 +43,12 @@ function confirmRegistration(copy){
   cancel.dataset.testid="registration-cancel";accept.dataset.testid="registration-confirm";
   cancel.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,var(--surface2,#f3f6fa));color:var(--text,#172337);font:inherit;font-weight:700";
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
-  accept.disabled=true;accept.style.opacity=".45";
+  accept.dataset.photoRequired="true";accept.style.opacity=".72";
   let imageEpoch=0;
-  photoInput.onchange=()=>{const epoch=++imageEpoch;const file=photoInput.files?.[0];photo="";accept.disabled=true;accept.style.opacity=".45";photoPreview.hidden=true;if(!file)return;const reader=new FileReader(),img=new Image();img.onload=()=>{try{const scale=Math.min(1,768/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);let value=canvas.toDataURL("image/jpeg",.65);if(value.length>180000)value=canvas.toDataURL("image/jpeg",.35);if(epoch!==imageEpoch)return;if(!value.startsWith("data:image/jpeg;base64,")||value.length>180000)return;photo=value;photoPreview.src=value;photoPreview.hidden=false;accept.disabled=false;accept.style.opacity="1";}catch{photo="";accept.disabled=true;}};reader.onload=()=>{if(epoch===imageEpoch&&typeof reader.result==="string")img.src=reader.result;};reader.readAsDataURL(file);};
+  photoInput.onchange=()=>{const epoch=++imageEpoch;const file=photoInput.files?.[0];photo="";accept.dataset.photoRequired="true";accept.style.opacity=".72";photoPreview.hidden=true;if(!file)return;const reader=new FileReader(),img=new Image();img.onload=()=>{try{const scale=Math.min(1,768/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);let value=canvas.toDataURL("image/jpeg",.65);if(value.length>180000)value=canvas.toDataURL("image/jpeg",.35);if(epoch!==imageEpoch)return;if(!value.startsWith("data:image/jpeg;base64,")||value.length>180000)return;photo=value;delete photoLabel.dataset.photoAttention;photoLabel.style.outline="none";photoPreview.src=value;photoPreview.hidden=false;accept.dataset.photoRequired="false";accept.style.opacity="1";}catch{photo="";accept.dataset.photoRequired="true";}};reader.onload=()=>{if(epoch===imageEpoch&&typeof reader.result==="string")img.src=reader.result;};reader.readAsDataURL(file);};
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
-  const finish=(ok)=>{if(settled||(ok&&!photo))return;settled=true;if(ok)copy.onPhoto(photo);dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
+  const finish=(ok)=>{if(settled)return;if(ok&&!photo){photoLabel.dataset.photoAttention="true";photoLabel.style.outline="2px solid #c65b32";photoLabel.style.outlineOffset="3px";photoLabel.scrollIntoView({block:"nearest",behavior:"auto"});if(!matchMedia("(prefers-reduced-motion: reduce)").matches)photoLabel.animate([{transform:"translateX(0)"},{transform:"translateX(-6px)"},{transform:"translateX(6px)"},{transform:"translateX(0)"}],{duration:320});return;}settled=true;if(ok)copy.onPhoto(photo);dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
   cancel.onclick=()=>finish(false);accept.onclick=()=>finish(true);
   dialog.addEventListener("cancel",e=>{e.preventDefault();finish(false);});
   dialog.addEventListener("close",()=>finish(false));
@@ -221,9 +221,10 @@ function confirmRegistration(copy){
   if(method==="cash"||method==="oil"){$("cash").value=String(total);$("card").value="0";}
   else if(method==="card"){$("cash").value="0";$("card").value=String(total);}
   else{$("cash").value="0";$("card").value="0";}
-  $("save").disabled=saving||!method||total<=0||(workerMode&&!carType)||(!selectedPreset()&&!manualMode)||(manualMode&&catalog.manualServiceEnabled===false);
+  $("save").disabled=saving||total<=0||(workerMode&&!carType)||(!selectedPreset()&&!manualMode)||(manualMode&&catalog.manualServiceEnabled===false);
  }
- function resetPayment(){method=null;$("addons").hidden=false;for(const button of $("payment-method").querySelectorAll("button"))button.setAttribute("aria-pressed","false");}
+ function clearPaymentAttention(){const panel=$("payment-method");delete panel.dataset.paymentAttention;panel.style.outline="none";$("payment-prompt")?.remove();}
+ function resetPayment(){method=null;clearPaymentAttention();$("addons").hidden=false;for(const button of $("payment-method").querySelectorAll("button"))button.setAttribute("aria-pressed","false");}
  function setManual(active){
   manualMode=active;
   const box=$("manual-box"),toggle=$("manual-toggle");
@@ -270,7 +271,7 @@ function confirmRegistration(copy){
  for(const button of $("payment-method").querySelectorAll("button")){
   button.addEventListener("click",()=>{
    if(button.dataset.method==="oil"){if(!selectedPreset())return notify("reg.oilChoose",true);setManual(false);for(const box of $("addons").querySelectorAll("input"))box.checked=false;}
-   method=button.dataset.method;
+   method=button.dataset.method;clearPaymentAttention();
    $("addons").hidden=method==="oil";
 
    for(const item of $("payment-method").querySelectorAll("button"))
@@ -328,7 +329,7 @@ function confirmRegistration(copy){
  if(workerMode)window.setInterval(()=>void replay(),10000);
  try{void navigator.storage?.persist?.().catch(()=>{});}catch{}
  $("form").addEventListener("submit",async event=>{
-  event.preventDefault();if(saving||!method)return;
+  event.preventDefault();if(saving)return;if(!method){const panel=$("payment-method");panel.dataset.paymentAttention="true";panel.style.outline="2px solid #c65b32";panel.style.outlineOffset="4px";panel.style.borderRadius="12px";if(!$("payment-prompt")){const message=document.createElement("p");message.id="payment-prompt";message.setAttribute("role","alert");message.style.cssText="color:#a33c18;font-weight:800;margin:6px 0";message.textContent=lang==="ar"?"⚠ اختر طريقة الدفع":lang==="en"?"⚠ Select payment method":"⚠ Zaɓi hanyar biya";panel.before(message);}panel.scrollIntoView({block:"center",behavior:"auto"});if(!matchMedia("(prefers-reduced-motion: reduce)").matches)panel.animate([{transform:"translateX(0)"},{transform:"translateX(-5px)"},{transform:"translateX(5px)"},{transform:"translateX(0)"}],{duration:300});return;}
   const base=manualMode?manualPrice():Number(selectedPreset()?.amount||0);
   const oil=method==="oil";
   if(oil&&(!selectedPreset()||manualMode))return notify("reg.oilChoose",true);
