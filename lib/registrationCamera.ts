@@ -26,17 +26,18 @@ function jpeg(source:CanvasImageSource,width:number,height:number){
 // Worker explicitly opens registration; no audio, auto-capture, or background stream.
 export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale){
  const t=copy[locale],root=document.createElement("section"),heading=document.createElement("strong"),preview=document.createElement("div"),video=document.createElement("video"),image=document.createElement("img"),status=document.createElement("p"),buttons=document.createElement("div"),capture=document.createElement("button"),remove=document.createElement("button"),choose=document.createElement("label"),file=document.createElement("input");
- root.dataset.testid="registration-camera";root.style.cssText="margin-top:12px;padding:10px;border:1px solid var(--border,#dbe3ed);border-radius:14px";
- heading.textContent=t.label;heading.style.cssText="display:block;font-size:13px;margin-bottom:6px";
- preview.style.cssText="position:relative;height:104px;background:var(--surface-2,#e7edf3);border-radius:10px;overflow:hidden";
- video.muted=true;video.autoplay=true;video.playsInline=true;video.setAttribute("playsinline","");video.dataset.testid="registration-camera-preview";video.style.cssText="width:100%;height:100%;object-fit:contain";
+ root.dataset.testid="registration-camera";root.style.cssText="margin-top:8px;padding:0;border:0;min-width:0";
+ const cameraStyle=document.createElement("style");cameraStyle.textContent='[data-testid="registration-camera"] [hidden]{display:none!important;} [data-testid="registration-camera"] video,[data-testid="registration-camera"] img{position:absolute!important;inset:0!important;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;} [data-testid="registration-camera"] video[hidden],[data-testid="registration-camera"] img[hidden]{display:none!important;}';root.append(cameraStyle);
+ heading.textContent=t.label;heading.style.cssText="display:block;font-size:12px;margin-bottom:5px";
+ preview.dataset.testid="registration-camera-frame";preview.style.cssText="position:relative;display:block;width:100%;height:clamp(160px,48dvh,480px);background:#151b24;border-radius:12px;overflow:hidden;isolation:isolate";
+ video.muted=true;video.autoplay=true;video.playsInline=true;video.setAttribute("playsinline","");video.dataset.testid="registration-camera-preview";video.style.cssText="position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;display:block";
  image.alt=t.saved;image.dataset.testid="registration-captured-photo";image.style.cssText=video.style.cssText;image.hidden=true;preview.append(video,image);
- status.setAttribute("role","status");status.style.cssText="margin:4px 0;font-size:12px;color:var(--text-2,#596779)";
- buttons.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap";
+ status.setAttribute("role","status");status.style.cssText="margin:3px 0;font-size:11px;color:var(--text-2,#596779)";
+ buttons.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px";
  capture.type=remove.type="button";capture.dataset.testid="registration-take-photo";remove.dataset.testid="registration-remove-photo";
- for(const el of [capture,remove,choose])el.style.cssText="padding:6px 10px;min-height:40px;border-radius:9px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,#edf2f8);color:var(--text,#172337);font:inherit;font-size:13px;font-weight:700";
+ for(const el of [capture,remove,choose])el.style.cssText="padding:6px 10px;min-height:44px;border-radius:9px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,#edf2f8);color:var(--text,#172337);font:inherit;font-size:13px;font-weight:700";
  remove.textContent=t.remove;remove.hidden=true;choose.textContent=t.choose;choose.style.cursor="pointer";file.type="file";file.accept="image/*";file.className="sr-only";file.dataset.testid="registration-photo-file";choose.append(file);choose.hidden=true;
- buttons.append(capture,remove,choose);root.append(heading,preview,status,buttons);parent.append(root);
+ capture.style.flex="1";buttons.append(capture,remove,choose);root.append(heading,preview,status,buttons);parent.append(root);
  let stream:MediaStream|null=null,photo="",disposed=false,epoch=0,ready=false;
  function stop(){++epoch;ready=false;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;}
  function unavailable(){if(disposed)return;stop();preview.hidden=true;status.textContent=t.unavailable;capture.textContent=t.open;capture.disabled=false;choose.hidden=false;}
@@ -46,7 +47,7 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale){
   const run=epoch;preview.hidden=false;video.hidden=false;image.hidden=true;choose.hidden=true;remove.hidden=true;capture.textContent=t.capture;capture.disabled=true;status.textContent=t.waiting;
   if(!navigator.mediaDevices?.getUserMedia){unavailable();return;}
   try{
-   const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480}}});
+   const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:960}}});
    if(disposed||run!==epoch||document.hidden){next.getTracks().forEach(track=>track.stop());return;}
    stream=next;video.srcObject=next;
    await video.play();

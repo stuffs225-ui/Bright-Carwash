@@ -27,6 +27,8 @@ const assert=require("node:assert/strict");
  if(await page.getByTestId("fixed-price-grid").count())await page.getByTestId("fixed-price-grid").locator('[data-price="25"]').click();
   else if(await page.getByTestId("service-choices").count())await page.getByTestId("service-choices").getByRole("button",{name:/Full wash/}).first().click();
  else if(await page.locator("#preset").count())await page.locator("#preset").selectOption(preset.id);
+ assert.equal(await page.getByRole("button",{name:"Register car",exact:true}).isDisabled(),true);
+ await page.locator('button[data-method="cash"]').first().click();
  await page.getByRole("button",{name:"Register car",exact:true}).click();
  await page.getByTestId("registration-confirm").click();
  await page.getByText("Car registered successfully.",{exact:true}).waitFor();

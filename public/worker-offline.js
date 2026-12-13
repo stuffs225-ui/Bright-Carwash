@@ -74,7 +74,7 @@ function confirmRegistration(copy){
  if(!supported.includes(lang))lang=workerMode?"en":"ar";
  const localeFiles=new Map(),ui={};
  let strings={},lastNotice=null,hash="",db=null,catalog=null;
- let method="cash",carType="",manualMode=false;
+ let method=null,carType="",manualMode=false;
  const carKeys={"سيارة صغيرة":"car.small","سيارة كبيرة":"car.large","شاحنة":"car.truck",
   "باص صغير":"car.smallBus","باص كبير":"car.largeBus","سيدان":"car.sedan","SUV":"car.suv"};
  const serviceKeys={"غسيل كامل":"service.full","غسيل خارجي":"service.exterior","غسيل بستم":"service.piston"};
@@ -211,8 +211,10 @@ function confirmRegistration(copy){
   $("total").textContent=money(Math.max(0,total));
   if(method==="cash"||method==="oil"){$("cash").value=String(total);$("card").value="0";}
   else if(method==="card"){$("cash").value="0";$("card").value=String(total);}
-
+  else{$("cash").value="0";$("card").value="0";}
+  $("save").disabled=!method||total<=0||(workerMode&&!carType)||(!selectedPreset()&&!manualMode)||(manualMode&&catalog.manualServiceEnabled===false);
  }
+ function resetPayment(){method=null;$("addons").hidden=false;for(const button of $("payment-method").querySelectorAll("button"))button.setAttribute("aria-pressed","false");}
  function setManual(active){
   manualMode=active;
   const box=$("manual-box"),toggle=$("manual-toggle");
@@ -227,6 +229,7 @@ function confirmRegistration(copy){
   update();
  }
  function chooseType(type){
+  if(carType!==type)resetPayment();
   carType=type;
   for(const btn of document.querySelectorAll("[data-car]"))
    btn.setAttribute("aria-pressed",String(btn.dataset.car===type));
@@ -237,7 +240,7 @@ function confirmRegistration(copy){
   setManual(noOfficial);
   if(noOfficial&&catalog.manualServiceEnabled===false){
    $("save").disabled=true;notify("error.customDisabled",true);
-  }else{$("save").disabled=false;}
+  }else{update();}
  }
  for(const button of document.querySelectorAll("[data-car]"))
   button.addEventListener("click",()=>chooseType(button.dataset.car));
@@ -247,6 +250,7 @@ function confirmRegistration(copy){
   setManual(!manualMode);
  });
  $("preset").addEventListener("change",()=>{
+  resetPayment();
   if($("manual-service")&&selectedPreset())$("manual-service").value=selectedPreset().service_type;
   if(manualMode&&$("manual-price")&&selectedPreset())
    $("manual-price").value=String(selectedPreset().amount);
@@ -315,7 +319,7 @@ function confirmRegistration(copy){
  if(workerMode)window.setInterval(()=>void replay(),10000);
  try{void navigator.storage?.persist?.().catch(()=>{});}catch{}
  $("form").addEventListener("submit",async event=>{
-  event.preventDefault();if(saving)return;
+  event.preventDefault();if(saving||!method)return;
   const base=manualMode?manualPrice():Number(selectedPreset()?.amount||0);
   const oil=method==="oil";
   if(oil&&(!selectedPreset()||manualMode))return notify("reg.oilChoose",true);
@@ -335,7 +339,7 @@ function confirmRegistration(copy){
   if(/^05[0-9]{8}$/.test(phone))phone="+966"+phone.slice(1);
   if(phone&&!/^\+9665[0-9]{8}$/.test(phone)){notify("error.phone",true);return;}
   const addonsSelected=Array.from($("addons").querySelectorAll("input:checked")).map(x=>x.dataset.addon);
-  if(!await confirmRegistration({dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[oil?t("reg.oil"):t("reg.cash"),money(cash),oil?"oil":"cash"],[t("reg.pos"),money(card),"card"]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[oil?t("reg.oil"):method==="card"?t("reg.pos"):t("reg.cash"),money(net),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
   const payload={
    presetId:manualMode?"":$("preset").value,
    addons:oil?[]:addonsSelected,cash,card,discount:discountValue,...(oil?{collectionSource:"oil_invoice"}:{}),notes:$("notes").value.trim(),
@@ -361,11 +365,11 @@ function confirmRegistration(copy){
    $("notes").value="";$("phone").value="";
    if(workerMode){carType="";$("service-panel").hidden=true;
     for(const btn of document.querySelectorAll("[data-car]"))btn.setAttribute("aria-pressed","false");}
-   if(oil){method="cash";$("addons").hidden=false;for(const button of $("payment-method").querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.method==="cash"));}
+   resetPayment();
    setManual(false);update();
    await refresh();notify("reg.success");
   }catch(err){notify(err?.message==="Queue full"?"offline.limit":"offline.failure",true);}
-  finally{saving=false;$("save").disabled=false;if(workerMode&&navigator.onLine)void replay();}
+  finally{saving=false;update();if(workerMode&&navigator.onLine)void replay();}
  });
  $("form").hidden=false;drawPresets();drawAddons();update();await refresh();
  if(workerMode)void replay();

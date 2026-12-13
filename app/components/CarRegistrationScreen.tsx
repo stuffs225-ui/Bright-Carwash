@@ -78,7 +78,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [priceReason,setPriceReason]=useState("");
 
  const [selectedAddons,setSelectedAddons]=useState<string[]>([]);
- const [method,setMethod]=useState<NewPaymentMethod>("cash");
+ const [method,setMethod]=useState<NewPaymentMethod|null>(null);
  const [queued,setQueued]=useState(0);
  const [customerPhone,setCustomerPhone]=useState("");
  const [notes,setNotes]=useState("");
@@ -117,10 +117,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     if(!cancelled){
      setCatalog(info);
      if(info.presets?.length){
-      let lastPayment:string|null=null;
-      try{lastPayment=localStorage.getItem("carwash_last_payment_v1");}catch{}
-      setPresetId("");setCarType("");setShowServiceChoices(false);
-      if(lastPayment==="cash"||lastPayment==="card")setMethod(lastPayment);
+      setPresetId("");setCarType("");setShowServiceChoices(false);setMethod(null);
      }
      if(outboxKey)void storeWorkerCatalog(outboxKey,info).catch(()=>setError(tt("error.localSave")));
     }
@@ -222,13 +219,10 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  function chooseCarType(name:string,chosenPreset?:string){
   setShowServiceChoices(chosenPreset===undefined);
   if(chosenPreset===undefined&&name===carType)return;
-  setCarType(name);setShowMoreServices(false);setSelectedAddons([]);setAdvancedPrice(false);setQuickException(false);
+  setCarType(name);setMethod(null);setShowMoreServices(false);setSelectedAddons([]);setAdvancedPrice(false);setQuickException(false);
   if(isFixedCar(name)&&chosenPreset===undefined){
    const available=catalog?.presets||[];
    const suggested=defaultPrice(available,name,manager||catalog?.manualServiceEnabled!==false);
-   const oilPreset=method==="oil"?officialOilPreset(available,name):null;
-   if(oilPreset){selectFixed({...priceChoice(available,name,Number(oilPreset.amount)),preset:oilPreset});return;}
-   if(method==="oil")setMethod("cash");
    if(suggested){selectFixed(suggested);return;}
   }
   const last=catalog?.fastRecentEnabled===false?null:recentPresetForCar(catalog?.presets||[],name,recentByCar);
@@ -253,7 +247,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const price=oil?20:rounded(basePrice+totalAddons+manualExtras-discountNumber);
  async function submit(e:React.FormEvent){
   e.preventDefault();setError("");setStatus("");
-  if(!catalog||busy||savingNow.current||(!preset&&!manualMode))return;
+  if(!catalog||busy||savingNow.current||(!preset&&!manualMode)||!method)return;
   if(oil&&(!preset||manualMode)){setError(tt("reg.oilChoose"));return;}
   if(manualMode&&!manualServiceAllowed){setError("السعر الاستثنائي معطل في الإعدادات");return;}
   if(useException&&priceReason.trim().length<3){setError("اكتب سبب الخدمة أو السعر الاستثنائي");return;}
@@ -277,7 +271,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
   let photoDataUrl="";
-  if(!await confirmRegistration({camera:manager?undefined:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):tt("reg.cash"),money(c),oil?"oil":"cash"],[tt("reg.pos"),money(d),"card"]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({camera:manager?undefined:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):method==="card"?tt("reg.pos"):tt("reg.cash"),money(price),method]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString(),...(photoDataUrl?{photoDataUrl}:{})};
   savingNow.current=true;setBusy(true);
@@ -289,7 +283,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    setStatus("تم تسجيل السيارة بنجاح.");
    setNotes("");setSelectedAddons([]);
    setManualMode(false);setQuickException(false);setAdvancedPrice(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
-   setManualService("");setManualPrice("");setCustomerPhone("");if(oil)setMethod("cash");
+   setManualService("");setManualPrice("");setCustomerPhone("");setMethod(null);
    if(navigator.onLine)void replay();
    window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
@@ -423,10 +417,10 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    </details>}
    {(preset||manualMode)&&<>
    <div className="space-y-2" ref={paymentSection} style={{scrollMarginTop:16}} data-testid="payment-section">
-    <p className="form-label">{tt("reg.payment")}</p>
+    <p className="form-label">{tt("reg.payment")}{!method&&<span className="ms-2 text-xs txt-muted" data-testid="payment-required">{locale==="ar"?"اختر طريقة الدفع":locale==="en"?"Select payment method":"Zaɓi hanyar biya"}</span>}</p>
     <PaymentMethodChoices compact={fixedGrid} value={method} locale={locale} disabled={busy} oilAllowed={!!preset||!!(fixedGrid&&officialOilPreset(catalog?.presets||[],carType))} onChange={x=>{
      if(x==="oil"){const chosen=preset||officialOilPreset(catalog?.presets||[],carType);if(!chosen){setError(tt("reg.oilChoose"));return;}setPresetId(chosen.id);setManualMode(false);setQuickException(false);setAdvancedPrice(false);setSelectedAddons([]);setPriceReason("");setError("");}
-     setMethod(x);try{localStorage.setItem("carwash_last_payment_v1",x==="oil"?"cash":x);}catch{}
+     setMethod(x);setError("");
     }}/>
    </div>
    {oil&&<p className="txt-muted text-sm" data-testid="oil-invoice-hint">{tt("reg.oilHint")}</p>}
@@ -448,7 +442,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    </details>
    <div className="modern-action-dock" style={{position:"static"}} data-testid="registration-action-dock">
     <div className="modern-dock-total"><span>{tt("reg.total")}</span><strong dir="ltr">{preset||manualMode?money(Math.max(0,price)):"—"}</strong></div>
-    <button className="btn-primary" type="submit" disabled={busy||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
+    <button className="btn-primary" type="submit" disabled={busy||!method||(!preset&&!manualMode)||price<=0}>{busy?tt("reg.saving"):tt("reg.save")}</button>
    </div>
 
   </form>}

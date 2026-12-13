@@ -63,11 +63,11 @@ export function BulkCarRegistration({presets,locale,format,save}:{
      <option value="">{labels.choose}</option>{vehicles.map(car=><option key={car} value={car}>{workerCarName(locale,car)}</option>)}
     </select></label>
     <label className="form-label">{t("reg.service")}<select required disabled={!row.car} value={row.preset}
-     onChange={e=>{const id=e.target.value,p=pricing.get(id);changes(row.key,{preset:id,cash:p?String(p.amount):"",card:"",oil:false});}}>
+     onChange={e=>{const id=e.target.value;changes(row.key,{preset:id,cash:"",card:"",oil:false});}}>
      <option value="">{labels.choose}</option>{presets.filter(p=>p.car_type===row.car).map(p=><option key={p.id} value={p.id}>{workerServiceName(locale,p.service_type)} · {format(p.amount)}</option>)}
     </select></label>
    </div>
-   {row.preset&&<PaymentMethodChoices testId="bulk-payment-choices" locale={locale} value={row.oil?"oil":Number(row.card)>0?"card":"cash"} disabled={busy} onChange={method=>{
+   {row.preset&&<PaymentMethodChoices testId="bulk-payment-choices" locale={locale} value={row.oil?"oil":Number(row.card)>0?"card":Number(row.cash)>0?"cash":null} disabled={busy} onChange={method=>{
     const amount=String(pricing.get(row.preset)?.amount||0);changes(row.key,{oil:method==="oil",cash:method==="oil"?"20":method==="cash"?amount:"0",card:method==="card"?amount:"0"});
    }}/>}
    <details><summary className="cursor-pointer text-sm">{t("reg.notes")}</summary><input aria-label={t("reg.notes")} maxLength={500} value={row.notes} onChange={e=>changes(row.key,{notes:e.target.value})}/></details>
@@ -77,7 +77,7 @@ export function BulkCarRegistration({presets,locale,format,save}:{
   <div className="flex flex-wrap items-center justify-between gap-2">
    <button type="button" className="btn-secondary" disabled={busy||rows.length>=30} onClick={()=>{
     const key=seq.current++,last=rows[rows.length-1];
-    setRows(old=>[...old,{...blank,car:last.car,preset:last.preset,cash:last.cash,card:last.card,oil:last.oil,key}]);
+    setRows(old=>[...old,{...blank,car:last.car,preset:last.preset,key}]);
    }}>{labels.add}</button>
    <strong>{t("reg.total")} · {format(total)}</strong>
   </div>
