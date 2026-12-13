@@ -1,7 +1,7 @@
 name: Carwash financial review - free synthetic checks
 on:
   push:
-    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211, chatgpt/bright-modern-v25, codex/bright-worker-today-corrections, chatgpt/bright-inline-camera, chatgpt/bright-fixed-price-grid, chatgpt/bright-camera-payment-v2, chatgpt/bright-v33-approved]
+    branches: [chatgpt/financial-integrity-review-20261206, chatgpt/approved-day-release-20261211, chatgpt/bright-modern-v25, codex/bright-worker-today-corrections, chatgpt/bright-inline-camera, chatgpt/bright-fixed-price-grid, chatgpt/bright-camera-payment-v2, chatgpt/bright-v33-approved, chatgpt/bright-worker-settings-v1]
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,7 @@ jobs:
           mkdir -p app/qa-tabs-test app/qa-modern-manager
           cp qa/tab-reorder-fixture.tsx.txt app/qa-tabs-test/page.tsx
           cp qa/modern-manager-fixture.tsx.txt app/qa-modern-manager/page.tsx
-          sed 's/carwash-offline-shell-v22-photo-retry/carwash-offline-shell-v23-qa-upgrade/g' public/sw.js > public/sw-upgrade-qa.js
+          sed 's/carwash-offline-shell-v24-worker-settings/carwash-offline-shell-v25-qa-upgrade/g' public/sw.js > public/sw-upgrade-qa.js
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co

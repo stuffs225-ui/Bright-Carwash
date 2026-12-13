@@ -19,9 +19,10 @@ const cents=(raw:string)=>{
  const n=Number(raw);
  return Number.isFinite(n)&&n>=0&&Math.abs(n*100-Math.round(n*100))<0.000001?Math.round(n*100):NaN;
 };
-export function BulkCarRegistration({presets,locale,format,save}:{
+export function BulkCarRegistration({presets,locale,format,save,onStart}:{
  presets:WorkerCatalog["presets"];locale:WorkerLocale;format:(value:number)=>string;
  save:(payloads:WorkerSubmission[])=>Promise<void>;
+ onStart?:()=>void;
 }){
  const labels=copy[locale], t=(key:Parameters<typeof workerText>[1])=>workerText(locale,key);
  const seq=useRef(1), locked=useRef(false);
@@ -36,6 +37,7 @@ export function BulkCarRegistration({presets,locale,format,save}:{
  });
  const total=rows.reduce((sum,row)=>sum+(cents(row.cash)||0)+(cents(row.card)||0),0)/100;
  async function submit(e:React.FormEvent){
+  onStart?.();
   e.preventDefault();
   if(locked.current)return;
   if(!valid){setError(labels.invalid);return;}

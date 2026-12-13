@@ -16,6 +16,8 @@ import {BulkCarRegistration,bulkRegistrationLabel} from "./BulkCarRegistration";
 import {ReadyCarsPanel} from "./ReadyCarsPanel";
 import {VehicleIllustration} from "./VehicleIllustration";
 import {NavIcon} from "./NavIcon";
+import {WorkerSettings} from "./WorkerSettings";
+import {DEFAULT_WORKER_PREFS,readWorkerPreferences,saveWorkerPreferences,type WorkerPreferences} from "@/lib/workerPreferences";
 import {PaymentMethodChoices,type NewPaymentMethod} from "./PaymentMethodChoices";
 import {workerText,workerCarName,workerServiceName,workerAddonName,workerMessage,workerMoney,readWorkerLocale,persistWorkerLocale,workerDirection,type WorkerLocale,type WorkerKey} from "@/lib/workerI18n";
 
@@ -34,9 +36,11 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const outboxKey=manager
   ? managerRegistrationNamespace(managerUserId)
   :token;
- const [sunlight,setSunlight]=useState(false),[sound,setSound]=useState(false);
- useEffect(()=>{try{setSunlight(localStorage.getItem("bright_sunlight_v1")==="1");setSound(localStorage.getItem("bright_success_sound_v1")==="1");}catch{}},[]);
- function toggleLocalSetting(key:string,value:boolean){try{localStorage.setItem(key,value?"1":"0");}catch{}}
+ const [preferences,setPreferences]=useState<WorkerPreferences>(DEFAULT_WORKER_PREFS);
+ const {sound,sunlight,accent,large}=manager?DEFAULT_WORKER_PREFS:preferences;
+ useEffect(()=>{if(!manager)setPreferences(readWorkerPreferences());},[manager]);
+ function updatePreferences(next:WorkerPreferences){setPreferences(next);return saveWorkerPreferences(next);}
+ useEffect(()=>{if(manager)return;const root=document.documentElement;root.dataset.workerAccent=accent;root.dataset.workerSun=String(sunlight);root.dataset.workerLarge=String(large);return()=>{delete root.dataset.workerAccent;delete root.dataset.workerSun;delete root.dataset.workerLarge;};},[manager,accent,sunlight,large]);
  const [catalog,setCatalog]=useState<Catalog|null>(null);
  const [language,setLanguage]=useState<WorkerLocale>("en");
  const locale:WorkerLocale=manager?"ar":language;
@@ -96,7 +100,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const savingNow=useRef(false);
  const retryAfter=useRef(0);
  const queueCount=useRef(0);
- const [view,setView]=useState<"register"|"payroll">("register");
+ const [view,setView]=useState<"register"|"payroll"|"settings">("register");
  const [payrollUnread,setPayrollUnread]=useState(false);
  const notifyPayroll=useCallback(()=>setPayrollUnread(true),[]);
  const safeToken=manager||/^[a-f0-9]{64}$/.test(token);
@@ -300,7 +304,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   }finally{savingNow.current=false;setBusy(false);}
  }
  return <main className="worker-screen min-h-screen px-3 sm:px-4 py-6 max-w-3xl mx-auto space-y-4"
-  dir={workerDirection(locale)} lang={locale} data-sunlight={sunlight}>
+  dir={workerDirection(locale)} lang={locale} data-sunlight={sunlight} data-worker-accent={accent}>
+  {!manager&&<style>{`html[data-worker-accent=teal]{--primary:#3b726c;--primary-strong:#2e5b56;--on-primary:#fff}html[data-worker-accent=violet]{--primary:#68588e;--primary-strong:#514371;--on-primary:#fff}html[data-worker-large=true] .worker-screen{font-size:1.1rem}html[data-worker-large=true] .worker-screen .text-xs{font-size:.84rem}html[data-worker-large=true] .worker-screen .text-sm{font-size:1rem}html[data-worker-sun=true]{--bg:#fff;--surface:#fff;--surface-2:#f3f5f7;--surface-3:#e8edf3;--text:#111827;--text-2:#263548;--muted:#334155;--border:#64748b;--border-strong:#475569;--cash:#047857;--card:#7e22ce;--on-primary:#fff}html[data-worker-sun=true] .worker-screen{background:#fff;color:#111827}`}</style>}
   {sunlight&&<style>{`[data-sunlight=true] .modern-registration{--text:#111827;--text-2:#263548;--border:#64748b;--surface:#fff;--surface-2:#fff;background:#fff;color:#111827;}[data-sunlight=true] .modern-registration button[aria-pressed=false]{border:2px solid #64748b;font-weight:800;}[data-sunlight=true] .modern-registration button[aria-pressed=true]{outline:3px solid #172337;outline-offset:1px;}[data-sunlight=true] .modern-registration .txt-muted{color:#263548!important;}`}</style>}
   <header className="card flex flex-wrap items-center justify-between gap-2" style={{padding:10}}>
    <h1 style={{fontSize:"1rem"}} className={manager?"section-title compact-manager-heading mb-0":"section-title mb-0"}>{manager?<span className="inline-heading-icon"><NavIcon name="car"/> تسجيل السيارات — الإدارة</span>:tt("reg.title")}</h1>
@@ -312,22 +317,24 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      {choice==="ha-NG"?"Hausa":choice==="en"?"English":"العربية"}
     </button>)}
    </div>}
-   <div className="flex gap-1 flex-wrap"><button type="button" className="btn-secondary text-xs" aria-pressed={sunlight} onClick={()=>{setSunlight(!sunlight);toggleLocalSetting("bright_sunlight_v1",!sunlight);}}>{locale==="ar"?"☀ وضع الشمس":locale==="en"?"☀ Sunlight":"☀ Rana"}</button><button type="button" className="btn-secondary text-xs" aria-pressed={sound} onClick={()=>{if(!sound)prepareRegistrationSound();setSound(!sound);toggleLocalSetting("bright_success_sound_v1",!sound);}}>{locale==="ar"?"صوت النجاح":locale==="en"?"Success sound":"Sautin nasara"}</button></div>
+
   </header>
   {!manager&&safeToken&&!invalid&&!loading&&<nav className="carwash-inner-tabs" aria-label={tt("reg.title")}>
    <button type="button" className={view==="register"?"active":""} aria-current={view==="register"?"page":undefined}
     onClick={()=>setView("register")}>{tt("reg.title")}</button>
    <button type="button" className={view==="payroll"?"active":""} aria-current={view==="payroll"?"page":undefined}
     onClick={()=>{setView("payroll");setPayrollUnread(false);}}>{tt("payroll.title")}{payrollUnread&&<span className="ms-1 txt-cash" aria-label={locale==="ar"?"عملية جديدة":locale==="en"?"New activity":"Sabon aiki"}> ●</span>}</button>
+   <button type="button" data-testid="worker-settings-tab" className={view==="settings"?"active":""} aria-current={view==="settings"?"page":undefined} disabled={busy} onClick={()=>setView("settings")}>{locale==="ar"?"الإعدادات":locale==="en"?"Settings":"Saituna"}</button>
   </nav>}
   {!manager&&safeToken&&!invalid&&!loading&&<div hidden={view!=="payroll"}><CrewPayroll token={token} locale={locale} refreshKey={summaryVersion} onNewActivity={notifyPayroll}/></div>}
-  <div hidden={view==="payroll"&&!invalid} className="space-y-4">
+  {!manager&&safeToken&&!invalid&&!loading&&view==="settings"&&<WorkerSettings locale={locale} value={preferences} onChange={updatePreferences}/>}
+  <div hidden={view!=="register"&&!invalid} className="space-y-4">
   {!loading&&!invalid&&catalog&&bulk&&<button type="button" className="btn-secondary"
    aria-pressed={bulk} disabled={busy} onClick={()=>setBulk(value=>!value)}>{bulkRegistrationLabel(locale,bulk)}</button>}
   {loading?<section className="card text-center">{tt("reg.loading")}</section>:
    invalid?<section className="card"><p className="txt-danger">{workerMessage(locale,invalid,"error.invalidLink")}</p>
     <p className="txt-muted text-sm mt-2">{tt("reg.invalid")}</p></section>:
-  bulk&&catalog?<BulkCarRegistration presets={catalog.presets} locale={locale} format={money} save={async payloads=>{
+  bulk&&catalog?<BulkCarRegistration presets={catalog.presets} locale={locale} format={money} onStart={()=>{if(sound)prepareRegistrationSound();}} save={async payloads=>{
    setBusy(true);
    try{
     await queueWorkerRecords(outboxKey,payloads);

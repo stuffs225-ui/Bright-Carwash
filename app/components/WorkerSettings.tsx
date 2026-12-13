@@ -1,0 +1,23 @@
+"use client";
+import {useState} from "react";
+import {NavIcon} from "./NavIcon";
+import {DEFAULT_WORKER_PREFS,type WorkerPreferences} from "@/lib/workerPreferences";
+import {prepareRegistrationSound,registrationSuccessSound} from "@/lib/registrationFeedback";
+import type {WorkerLocale} from "@/lib/workerI18n";
+const translations={
+ ar:{title:"إعداداتي",intro:"خصص طريقة عرض النظام على جهازك. لا تؤثر هذه الخيارات على الأسعار أو الحسابات.",sound:"صوت نجاح التسجيل",soundHint:"يعمل تلقائيًا بعد حفظ السيارة. يمكنك إيقافه من هنا.",sun:"وضع الشمس",sunHint:"تباين أوضح عند العمل خارج المغسلة.",color:"لون الواجهة",slate:"أزرق رمادي",teal:"أخضر هادئ",violet:"بنفسجي هادئ",large:"خط أكبر",largeHint:"تكبير النصوص لقراءة أسهل.",on:"تشغيل",off:"إيقاف",test:"تجربة الصوت",reset:"استعادة الإعدادات",saved:"تم الحفظ على هذا الجهاز.",failed:"تعذر حفظ التفضيل؛ سيطبق حتى إغلاق الصفحة.",audio:"يعتمد تشغيل الصوت على إعدادات الصوت والمتصفح."},
+ en:{title:"My settings",intro:"Personalize this device. These choices never change prices or accounts.",sound:"Registration success sound",soundHint:"On by default after a car is saved. Turn it off here.",sun:"Sunlight mode",sunHint:"Higher contrast when working outdoors.",color:"Interface color",slate:"Slate blue",teal:"Soft teal",violet:"Soft violet",large:"Larger text",largeHint:"Make text easier to read.",on:"On",off:"Off",test:"Test sound",reset:"Reset settings",saved:"Saved on this device.",failed:"Could not save the preference; it applies until the page closes.",audio:"Sound depends on device and browser audio settings."},
+ "ha-NG":{title:"Saitunana",intro:"Keɓance wannan na’ura. Saitunan ba sa canza farashi ko lissafi.",sound:"Sautin nasarar rajista",soundHint:"Sauti yana kunne idan an ajiye mota. Kashe shi a nan.",sun:"Yanayin rana",sunHint:"Rubutu ya fi bayyana a waje.",color:"Launin shafi",slate:"Shuɗi",teal:"Kore",violet:"Shunayya",large:"Babban rubutu",largeHint:"Sauƙaƙa karanta rubutu.",on:"Kunna",off:"Kashe",test:"Gwada sauti",reset:"Mayar da saituna",saved:"An ajiye a wannan na’ura.",failed:"Ba a iya ajiye saituna ba; za su yi aiki har a rufe shafin.",audio:"Sauti ya danganta da saitunan na’ura da burauza."}
+} as const;
+export function WorkerSettings({locale,value,onChange}:{locale:WorkerLocale;value:WorkerPreferences;onChange:(next:WorkerPreferences)=>boolean}){
+ const t=translations[locale], [notice,setNotice]=useState<"saved"|"failed"|null>(null);
+ function update(next:WorkerPreferences){setNotice(onChange(next)?"saved":"failed");}
+ function toggle(key:"sound"|"sunlight"|"large",label:string,hint:string){return <div className="flex items-center justify-between gap-3 rounded-xl border p-3"><div className="min-w-0"><strong className="block">{label}</strong><p className="text-xs txt-muted mt-1">{hint}</p></div><button type="button" role="switch" aria-label={label} aria-checked={value[key]} data-testid={"worker-pref-"+key} className={value[key]?"btn-primary shrink-0":"btn-secondary shrink-0"} style={{minWidth:72,minHeight:44}} onClick={()=>{if(key==="sound"&&!value.sound)prepareRegistrationSound();update({...value,[key]:!value[key]});}}>{value[key]?t.on:t.off}</button></div>}
+ return <section className="card space-y-3" data-testid="worker-settings"><h2 className="section-title"><span className="inline-heading-icon"><NavIcon name="settings"/>{t.title}</span></h2><p className="text-sm txt-muted">{t.intro}</p>
+ {toggle("sound",t.sound,t.soundHint)}
+ <button type="button" className="btn-secondary w-full" onClick={()=>{prepareRegistrationSound();registrationSuccessSound();}}>{t.test}</button><p className="text-xs txt-muted">{t.audio}</p>
+ {toggle("sunlight",t.sun,t.sunHint)}
+ <fieldset className="rounded-xl border p-3"><legend className="font-bold px-1">{t.color}</legend><div className="grid grid-cols-3 gap-2">{(["slate","teal","violet"] as const).map((accent,i)=><button type="button" key={accent} aria-pressed={value.accent===accent} data-testid={"worker-accent-"+accent} className="btn-secondary" style={{minHeight:64,display:"grid",justifyItems:"center",gap:4,outline:value.accent===accent?"2px solid var(--primary)":"none",outlineOffset:1}} onClick={()=>update({...value,accent})}><span aria-hidden="true" style={{width:24,height:24,borderRadius:"50%",background:["#46658e","#3b726c","#68588e"][i]}}/><span className="text-xs">{t[accent]}</span></button>)}</div></fieldset>
+ {toggle("large",t.large,t.largeHint)}
+ <button type="button" className="btn-secondary w-full" onClick={()=>update({...DEFAULT_WORKER_PREFS})}>{t.reset}</button>{notice&&<p role="status" className="text-sm txt-muted">{t[notice]}</p>}</section>;
+}

@@ -33,6 +33,7 @@ html[data-worker-locale-pending="1"] body{visibility:hidden}
 #service-panel[hidden],#manual-box[hidden]{display:none}
 #manual-box{margin-top:12px;background:var(--surface2);padding:10px;border-radius:12px}
 #count:empty{display:none}
+[hidden]{display:none!important}html[data-worker-accent=teal]{--blue:#3b726c}html[data-worker-accent=violet]{--blue:#68588e}html[data-worker-sun=true]{--bg:#fff;--surface:#fff;--surface2:#f3f5f7;--text:#111827;--muted:#334155;--border:#64748b;--blue:#354f73}html[data-worker-large=true] body{font-size:18px}#worker-settings-panel button{min-height:44px}
 html[dir="ltr"] select,html[dir="ltr"] input{direction:ltr}
 button,summary{font-family:inherit}
 @media(max-width:480px){body{padding:10px}.card{padding:14px}.choice{gap:5px}.choice button{padding:8px}}
@@ -51,10 +52,12 @@ button,summary{font-family:inherit}
   </div>
  </header>
  
+ <button type="button" id="worker-settings-tab" hidden>Settings</button>
  <div id="status" role="status"></div><div id="error" role="alert"></div>
  
  
 </section>
+<section class="card" id="worker-settings-panel" hidden><h2 id="worker-settings-heading"></h2><p class="muted" id="worker-settings-intro"></p><button type="button" id="worker-sound" role="switch"></button><button type="button" id="worker-test-sound"></button><button type="button" id="worker-sun" role="switch"></button><label for="worker-accent" id="worker-accent-label"></label><select id="worker-accent"><option value="slate">Slate blue</option><option value="teal">Teal</option><option value="violet">Violet</option></select><button type="button" id="worker-large" role="switch"></button><button type="button" id="worker-reset"></button><p id="worker-settings-status" class="muted" role="status"></p><button type="button" id="worker-settings-back"></button></section>
 <form class="card" id="form" hidden novalidate>
  <label data-i18n="reg.vehicle">Nau'in mota</label>
  <div id="car-types" class="choice">

@@ -46,6 +46,7 @@ const assert=require("node:assert/strict");
  showOffline=true;
  await page.reload();
  await page.getByRole("heading",{name:/Rijistar motoci/}).waitFor();
+ await page.locator("#worker-settings-tab").click();assert.equal(await page.locator("#worker-sound").getAttribute("aria-checked"),"true");await page.locator("#worker-sun").click();assert.equal(await page.locator("html").getAttribute("data-worker-sun"),"true");await page.locator("#worker-reset").click();await page.locator("#worker-settings-back").click();
  await page.getByRole("button",{name:/Babbar motar kaya/}).click();
  await page.getByLabel("Farashin wannan motar (SAR)").fill("55");
  assert.equal(await page.getByLabel("Farashin wannan motar (SAR)").inputValue(),"55");

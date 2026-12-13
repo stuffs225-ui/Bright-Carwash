@@ -73,6 +73,15 @@ function confirmRegistration(copy){
  const managerNamespace=managerValid?offlineManager.userId.toLowerCase().replace(/-/g,"").padEnd(64,"0"):"";
  const namespace=token||managerNamespace;
  const workerMode=!!token;
+ const preferenceKey="bright_worker_preferences_v1",defaults={sound:true,sunlight:false,accent:"slate",large:false};let prefs={...defaults},audioContext=null,settingsOpen=false,formReady=false;
+ try{if(workerMode){const raw=localStorage.getItem(preferenceKey);const p=raw?JSON.parse(raw):{sunlight:localStorage.getItem("bright_sunlight_v1")==="1"};prefs={sound:p?.sound!==false,sunlight:p?.sunlight===true,accent:["teal","violet"].includes(p?.accent)?p.accent:"slate",large:p?.large===true};}}catch{}
+ function prepareSound(){try{if(!prefs.sound&&!settingsOpen)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioContext??=new Audio();void audioContext.resume().catch(()=>{});}catch{}}
+ function playSound(){try{if(!audioContext||audioContext.state!=="running")return;const c=audioContext,t=c.currentTime,osc=c.createOscillator(),gain=c.createGain();osc.frequency.setValueAtTime(660,t);osc.frequency.setValueAtTime(880,t+.08);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.08,t+.015);gain.gain.exponentialRampToValueAtTime(.0001,t+.16);osc.connect(gain);gain.connect(c.destination);osc.start(t);osc.stop(t+.18);osc.onended=()=>{osc.disconnect();gain.disconnect();};}catch{}}
+ const settingsCopy={ar:["الإعدادات","إعداداتي","تفضيلات هذا الجهاز فقط","صوت النجاح","وضع الشمس","لون الواجهة","خط أكبر","تجربة الصوت","استعادة الإعدادات","العودة للتسجيل","تشغيل","إيقاف","تم الحفظ","تعذر الحفظ","أزرق رمادي","أخضر هادئ","بنفسجي هادئ"],en:["Settings","My settings","Preferences on this device only","Success sound","Sunlight mode","Interface color","Larger text","Test sound","Reset settings","Back to registration","On","Off","Saved","Could not save","Slate blue","Soft teal","Soft violet"],"ha-NG":["Saituna","Saitunana","Saitunan wannan na’ura kawai","Sautin nasara","Yanayin rana","Launin shafi","Babban rubutu","Gwada sauti","Mayar da saituna","Komawa rajista","Kunna","Kashe","An ajiye","Ba a ajiye ba","Shuɗi","Kore","Shunayya"]};
+ function drawSettings(){if(!workerMode||!$("worker-settings-tab"))return;const c=settingsCopy[lang]||settingsCopy.en;const root=document.documentElement;root.dataset.workerAccent=prefs.accent;root.dataset.workerSun=String(prefs.sunlight);root.dataset.workerLarge=String(prefs.large);$("worker-settings-tab").textContent=c[0];$("worker-settings-heading").textContent=c[1];$("worker-settings-intro").textContent=c[2];for(const [id,key,index] of [["worker-sound","sound",3],["worker-sun","sunlight",4],["worker-large","large",6]]){const el=$(id);el.textContent=c[index]+" — "+c[prefs[key]?10:11];el.setAttribute("aria-label",c[index]);el.setAttribute("aria-checked",String(prefs[key]));}$("worker-accent-label").textContent=c[5];$("worker-accent").value=prefs.accent;Array.from($("worker-accent").options).forEach((el,i)=>el.textContent=c[14+i]);$("worker-test-sound").textContent=c[7];$("worker-reset").textContent=c[8];$("worker-settings-back").textContent=c[9];}
+ function savePrefs(){let ok=true;try{localStorage.setItem(preferenceKey,JSON.stringify(prefs));}catch{ok=false;}drawSettings();$("worker-settings-status").textContent=(settingsCopy[lang]||settingsCopy.en)[ok?12:13];}
+ function showSettings(value){settingsOpen=value;$("worker-settings-panel").hidden=!value;$("form").hidden=value||!formReady;}
+ if(workerMode&&$("worker-settings-tab")){$("worker-settings-tab").hidden=false;$("worker-settings-tab").onclick=()=>showSettings(!settingsOpen);$("worker-settings-back").onclick=()=>showSettings(false);$("worker-sound").onclick=()=>{prefs.sound=!prefs.sound;if(prefs.sound)prepareSound();savePrefs();};$("worker-sun").onclick=()=>{prefs.sunlight=!prefs.sunlight;savePrefs();};$("worker-large").onclick=()=>{prefs.large=!prefs.large;savePrefs();};$("worker-accent").onchange=()=>{prefs.accent=$("worker-accent").value;savePrefs();};$("worker-test-sound").onclick=()=>{prepareSound();playSound();};$("worker-reset").onclick=()=>{prefs={...defaults};savePrefs();};}
  const supported=["ha-NG","en","ar"];
  const LOCALE_KEY="bright_carwash_worker_lang_v1";
  let lang="en";
@@ -111,6 +120,7 @@ function confirmRegistration(copy){
    el.placeholder=t(el.getAttribute("data-i18n-placeholder"));
   for(const btn of document.querySelectorAll("[data-locale]"))
    btn.setAttribute("aria-pressed",String(btn.getAttribute("data-locale")===lang));
+  drawSettings();
   if(lastNotice)notify(lastNotice.key,lastNotice.error,lastNotice.vars);
   drawPresets();drawAddons();update();
   if($("count"))void refresh().catch(()=>{});
@@ -349,6 +359,7 @@ function confirmRegistration(copy){
   if(/^05[0-9]{8}$/.test(phone))phone="+966"+phone.slice(1);
   if(phone&&!/^\+9665[0-9]{8}$/.test(phone)){notify("error.phone",true);return;}
   const addonsSelected=Array.from($("addons").querySelectorAll("input:checked")).map(x=>x.dataset.addon);
+  if(prefs.sound)prepareSound();
   let photoDataUrl="";
   if(!await confirmRegistration({onPhoto:value=>{photoDataUrl=value;},photoPrompt:lang==="ha-NG"?"⚠ Ɗauki hoton mota da farko":"⚠ Take a photo first",dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[oil?t("reg.oil"):method==="card"?t("reg.pos"):t("reg.cash"),money(net),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
   if(!photoDataUrl)return;
@@ -373,6 +384,7 @@ function confirmRegistration(copy){
    records.add({id:payload.mutationId,linkHash:hash,createdAt:new Date().toISOString(),
     iv:Array.from(iv),cipher:Array.from(cipher)});
    await done;
+   if(prefs.sound)playSound();
    try{if(typeof navigator.vibrate==="function")navigator.vibrate(30);}catch{}
    $("notes").value="";$("phone").value="";
    if(workerMode){carType="";$("service-panel").hidden=true;
@@ -383,7 +395,7 @@ function confirmRegistration(copy){
   }catch(err){notify(err?.message==="Queue full"?"offline.limit":"offline.failure",true);}
   finally{saving=false;update();if(workerMode&&navigator.onLine)void replay();}
  });
- $("form").hidden=false;drawPresets();drawAddons();update();await refresh();
+ formReady=true;$("form").hidden=settingsOpen;drawPresets();drawAddons();update();await refresh();
  if(workerMode)void replay();
 })().catch(()=>{
  document.documentElement.removeAttribute("data-worker-locale-pending");
