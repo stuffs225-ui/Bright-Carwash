@@ -42,8 +42,17 @@ export function BulkCarRegistration({presets,locale,format,save}:{
   if(!await confirmRegistration({dir:locale==="ar"?"rtl":"ltr",title:workerText(locale,"reg.groupConfirmTitle",{n:rows.length}),totalLabel:t("reg.total"),total:format(total),rows:[[t("reg.cash"),format(rows.reduce((sum,row)=>sum+(row.oil?0:cents(row.cash)),0)/100),"cash"],[t("reg.pos"),format(rows.reduce((sum,row)=>sum+cents(row.card),0)/100),"card"],...(rows.some(row=>row.oil)?[[t("reg.oil"),format(rows.filter(row=>row.oil).length*20),"oil"] as [string,string,"oil"]]:[])],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
   locked.current=true;setBusy(true);setError("");
   try{
+   const photos:string[]=[];
+   for(const [i,row] of rows.entries()){
+    let photo="";
+    const amount=(cents(row.cash)+cents(row.card))/100;
+    const method=row.oil?"oil":Number(row.card)>0?"card":"cash";
+    if(!await confirmRegistration({camera:{locale,onPhoto:data=>{photo=data;}},dir:locale==="ar"?"rtl":"ltr",title:labels.row+" "+(i+1)+" / "+rows.length,totalLabel:t("reg.total"),total:format(amount),rows:[[t(method==="oil"?"reg.oil":method==="card"?"reg.pos":"reg.cash"),format(amount),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
+    if(!photo)return;photos.push(photo);
+   }
    const recordedAt=new Date().toISOString();
-   await save(rows.map(row=>({
+   await save(rows.map((row,i)=>({
+    photoDataUrl:photos[i],
     mutationId:crypto.randomUUID(),recordedAt,presetId:row.preset,addons:[],
     display:{carType:row.car,serviceType:pricing.get(row.preset)?.service_type||""},
     cash:cents(row.cash)/100,card:cents(row.card)/100,discount:0,...(row.oil?{collectionSource:"oil_invoice" as const}:{}),

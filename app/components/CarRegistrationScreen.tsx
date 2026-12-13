@@ -166,12 +166,12 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      });
      const receipt=await response.json().catch(()=>null);
      if(response.ok&&receipt?.ok===true&&typeof receipt.id==="string"&&receipt.id){
-      if(photoDataUrl&&!manager){
+      if(photoDataUrl){
        // The financial receipt is authoritative; retry the same immutable registration reference.
        try{
-        const form=new FormData();form.append("entryId",receipt.id);form.append("token",token);form.append("registrationMutationId",row.payload.mutationId);form.append("photo",registrationPhotoFile(photoDataUrl));
-        const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,cache:"no-store",credentials:"same-origin",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
-        if(!upload.ok){if(upload.status>=500||upload.status===429){sent++;continue;}setPhotoNotice(registrationPhotoFailure(locale));}
+        const form=new FormData();form.append("entryId",receipt.id);if(!manager)form.append("token",token);form.append("registrationMutationId",row.payload.mutationId);form.append("photo",registrationPhotoFile(photoDataUrl));
+        const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,headers:manager?{authorization:"Bearer "+bearer}:undefined,cache:"no-store",credentials:"same-origin",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
+        if(!upload.ok){setPhotoNotice(registrationPhotoFailure(locale));sent++;continue;}
         else {const result=await upload.json().catch(()=>null);if(result?.ok!==true){sent++;continue;}}
        }catch{sent++;continue;}
       }
@@ -271,7 +271,8 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
     price:rounded(basePrice),addons:[],reason:priceReason.trim()}}:{})
   };
   let photoDataUrl="";
-  if(!await confirmRegistration({camera:manager?undefined:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):method==="card"?tt("reg.pos"):tt("reg.cash"),money(price),method]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({camera:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):method==="card"?tt("reg.pos"):tt("reg.cash"),money(price),method]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  if(!photoDataUrl)return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString(),...(photoDataUrl?{photoDataUrl}:{})};
   savingNow.current=true;setBusy(true);

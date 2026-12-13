@@ -31,15 +31,23 @@ function confirmRegistration(copy){
    }
    name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir="ltr";amount.textContent=value;amount.style.cssText="font-size:20px;font-weight:850;white-space:nowrap";line.append(name,amount);dialog.append(line);
   }
+  let photo="";
+  const photoPanel=document.createElement("div"),photoInput=document.createElement("input"),photoPreview=document.createElement("img"),photoLabel=document.createElement("label");
+  photoPanel.style.cssText="margin-top:8px";photoInput.type="file";photoInput.accept="image/*";photoInput.setAttribute("capture","environment");photoInput.dataset.testid="registration-photo-file";
+  photoLabel.textContent=copy.dir==="rtl"?"⚠ صوّر السيارة أولًا":copy.photoPrompt||"⚠ Take a photo first";photoLabel.style.cssText="display:block;padding:10px;background:#fff0e4;color:#a33c18;font-weight:800;border-radius:10px";photoLabel.append(photoInput);
+  photoPreview.hidden=true;photoPreview.style.cssText="width:100%;height:clamp(160px,44dvh,440px);object-fit:cover;border-radius:10px";photoPreview.dataset.testid="registration-captured-photo";
+  photoPanel.append(photoPreview,photoLabel);dialog.append(photoPanel);
   const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
   cancel.type=accept.type="button";cancel.textContent=copy.cancel;accept.textContent=copy.accept;
   cancel.dataset.testid="registration-cancel";accept.dataset.testid="registration-confirm";
   cancel.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,var(--surface2,#f3f6fa));color:var(--text,#172337);font:inherit;font-weight:700";
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
+  accept.disabled=true;accept.style.opacity=".45";
+  photoInput.onchange=()=>{const file=photoInput.files?.[0];photo="";accept.disabled=true;accept.style.opacity=".45";photoPreview.hidden=true;if(!file)return;const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,768/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);let value=canvas.toDataURL("image/jpeg",.65);if(value.length>180000)value=canvas.toDataURL("image/jpeg",.35);if(!/^data:image\\/jpeg;base64,/.test(value)||value.length>180000)return;photo=value;photoPreview.src=value;photoPreview.hidden=false;accept.disabled=false;accept.style.opacity="1";}finally{URL.revokeObjectURL(url);}};img.onerror=()=>URL.revokeObjectURL(url);img.src=url;};
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
-  const finish=(ok)=>{if(settled)return;settled=true;dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
+  const finish=(ok)=>{if(settled||(ok&&!photo))return;settled=true;if(ok)copy.onPhoto(photo);dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
   cancel.onclick=()=>finish(false);accept.onclick=()=>finish(true);
   dialog.addEventListener("cancel",e=>{e.preventDefault();finish(false);});
   dialog.addEventListener("close",()=>finish(false));
@@ -299,7 +307,7 @@ function confirmRegistration(copy){
       const bytes=Uint8Array.from(atob(photoDataUrl.slice(23)),c=>c.charCodeAt(0));
       const form=new FormData();form.append("entryId",receipt.id);form.append("token",token);form.append("registrationMutationId",payload.mutationId);form.append("photo",new Blob([bytes],{type:"image/jpeg"}),"carwash-registration.jpg");
       const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,credentials:"same-origin",cache:"no-store",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
-      if(!upload.ok){if(upload.status>=500||upload.status===429)continue;notify("ready.imageError",true);}else if((await upload.json().catch(()=>null))?.ok!==true)continue;
+      if(!upload.ok){notify("ready.imageError",true);continue;}else if((await upload.json().catch(()=>null))?.ok!==true)continue;
      }catch{continue;}}
      const tx=db.transaction("records","readwrite"),done=txDone(tx);tx.objectStore("records").delete(row.id);await done;continue;
     }
@@ -339,8 +347,10 @@ function confirmRegistration(copy){
   if(/^05[0-9]{8}$/.test(phone))phone="+966"+phone.slice(1);
   if(phone&&!/^\+9665[0-9]{8}$/.test(phone)){notify("error.phone",true);return;}
   const addonsSelected=Array.from($("addons").querySelectorAll("input:checked")).map(x=>x.dataset.addon);
-  if(!await confirmRegistration({dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[oil?t("reg.oil"):method==="card"?t("reg.pos"):t("reg.cash"),money(net),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
-  const payload={
+  let photoDataUrl="";
+  if(!await confirmRegistration({onPhoto:value=>{photoDataUrl=value;},photoPrompt:lang==="ha-NG"?"⚠ Ɗauki hoton mota da farko":"⚠ Take a photo first",dir:lang==="ar"?"rtl":"ltr",title:t("reg.confirmTitle"),totalLabel:t("reg.total"),total:money(net),rows:[[oil?t("reg.oil"):method==="card"?t("reg.pos"):t("reg.cash"),money(net),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
+  if(!photoDataUrl)return;
+  const payload={photoDataUrl,
    presetId:manualMode?"":$("preset").value,
    addons:oil?[]:addonsSelected,cash,card,discount:discountValue,...(oil?{collectionSource:"oil_invoice"}:{}),notes:$("notes").value.trim(),
    display:{carType:manualMode?carType:selectedPreset()?.car_type||carType,serviceType:manualMode?$("manual-service").value:selectedPreset()?.service_type||""},

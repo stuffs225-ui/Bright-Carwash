@@ -23,6 +23,7 @@ const assert=require("node:assert/strict");
   if(op.endsWith("/catalog"))json=catalog;
   else if(op.endsWith("/summary"))json={days:[]};
   else if(op.endsWith("/active"))json={cars:[]};
+  else if(op.endsWith("/photo"))json={ok:true};
   else if(op.endsWith("/record")){sent.push(route.request().postDataJSON());json=allowReceipt?{ok:true,id:"fake"}:{ok:false};}
   await route.fulfill({json});
  });
@@ -59,6 +60,9 @@ const assert=require("node:assert/strict");
  await page.getByRole("button",{name:"Register car",exact:true}).click();
  assert.equal(await page.getByRole("dialog").locator("[data-method=cash]").count(),0);
  await page.getByRole("dialog").locator("[data-method=card] svg").waitFor();
+ assert.equal(await page.getByTestId("registration-confirm").isDisabled(),true);
+ const jpeg=Buffer.from(await page.evaluate(()=>{const c=document.createElement("canvas");c.width=100;c.height=100;c.getContext("2d").fillRect(0,0,100,100);return c.toDataURL("image/jpeg").split(",")[1];}),"base64");
+ await page.getByTestId("registration-photo-file").setInputFiles({name:"car.jpg",mimeType:"image/jpeg",buffer:jpeg});await page.getByTestId("registration-captured-photo").waitFor();
  await page.getByTestId("registration-confirm").click();
  await page.getByText("Car registered successfully.",{exact:true}).waitFor();
  const rows=await page.evaluate(async()=>{

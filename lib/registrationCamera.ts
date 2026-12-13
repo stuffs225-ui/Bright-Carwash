@@ -1,9 +1,9 @@
 "use client";
 import type {WorkerLocale} from "./workerI18n";
 const copy={
- ar:{label:"صورة السيارة (اختياري)",capture:"التقاط صورة",retake:"إعادة التصوير",remove:"حذف الصورة",waiting:"جارٍ تشغيل الكاميرا…",unavailable:"الكاميرا غير متاحة. يمكنك التأكيد بدون صورة.",choose:"اختيار صورة",saved:"تم التقاط الصورة",open:"تشغيل الكاميرا",failed:"تم تسجيل السيارة، لكن تعذر إرفاق الصورة. يمكنك إضافتها من قائمة السيارات."},
- en:{label:"Car photo (optional)",capture:"Take photo",retake:"Retake",remove:"Remove photo",waiting:"Opening camera…",unavailable:"Camera unavailable. You can confirm without a photo.",choose:"Choose photo",saved:"Photo captured",open:"Open camera",failed:"Car registered, but the photo could not be attached. Add it from the car list."},
- "ha-NG":{label:"Hoton mota (na zaɓi)",capture:"Ɗauki hoto",retake:"Sake ɗauka",remove:"Cire hoto",waiting:"Ana buɗe kyamara…",unavailable:"Kyamara ba ta samuwa. Za ka iya tabbatarwa ba tare da hoto ba.",choose:"Zaɓi hoto",saved:"An ɗauki hoto",open:"Buɗe kyamara",failed:"An yi rajistar mota, amma an kasa haɗa hoton. Za ka iya ƙara shi daga jerin motoci."}
+ ar:{label:"صورة السيارة — إلزامية",capture:"التقاط صورة",retake:"إعادة التصوير",remove:"حذف الصورة",waiting:"جارٍ تشغيل الكاميرا…",unavailable:"اسمح بالكاميرا أو التقط صورة لإكمال التسجيل.",choose:"اختيار صورة",saved:"تم التقاط الصورة",open:"تشغيل الكاميرا",failed:"تم تسجيل السيارة، لكن تعذر إرفاق الصورة. يمكنك إضافتها من قائمة السيارات."},
+ en:{label:"Car photo — required",capture:"Take photo",retake:"Retake",remove:"Remove photo",waiting:"Opening camera…",unavailable:"Allow camera access or take a photo to continue.",choose:"Choose photo",saved:"Photo captured",open:"Open camera",failed:"Car registered, but the photo could not be attached. Add it from the car list."},
+ "ha-NG":{label:"Hoton mota — dole",capture:"Ɗauki hoto",retake:"Sake ɗauka",remove:"Cire hoto",waiting:"Ana buɗe kyamara…",unavailable:"Bada izinin kyamara ko ɗauki hoto don ci gaba.",choose:"Zaɓi hoto",saved:"An ɗauki hoto",open:"Buɗe kyamara",failed:"An yi rajistar mota, amma an kasa haɗa hoton. Za ka iya ƙara shi daga jerin motoci."}
 };
 export const registrationPhotoFailure=(locale:WorkerLocale)=>copy[locale].failed;
 const MAX_DATA_URL=180000;
@@ -24,7 +24,7 @@ function jpeg(source:CanvasImageSource,width:number,height:number){
  registrationPhotoFile(value);return value;
 }
 // Worker explicitly opens registration; no audio, auto-capture, or background stream.
-export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale){
+export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale,onChange:(hasPhoto:boolean)=>void){
  const t=copy[locale],root=document.createElement("section"),heading=document.createElement("strong"),preview=document.createElement("div"),video=document.createElement("video"),image=document.createElement("img"),status=document.createElement("p"),buttons=document.createElement("div"),capture=document.createElement("button"),remove=document.createElement("button"),choose=document.createElement("label"),file=document.createElement("input");
  root.dataset.testid="registration-camera";root.style.cssText="margin-top:8px;padding:0;border:0;min-width:0";
  const cameraStyle=document.createElement("style");cameraStyle.textContent='[data-testid="registration-camera"] [hidden]{display:none!important;} [data-testid="registration-camera"] video,[data-testid="registration-camera"] img{position:absolute!important;inset:0!important;display:block;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;} [data-testid="registration-camera"] video[hidden],[data-testid="registration-camera"] img[hidden]{display:none!important;}';root.append(cameraStyle);
@@ -36,15 +36,18 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale){
  buttons.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px";
  capture.type=remove.type="button";capture.dataset.testid="registration-take-photo";remove.dataset.testid="registration-remove-photo";
  for(const el of [capture,remove,choose])el.style.cssText="padding:6px 10px;min-height:44px;border-radius:9px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,#edf2f8);color:var(--text,#172337);font:inherit;font-size:13px;font-weight:700";
- remove.textContent=t.remove;remove.hidden=true;choose.textContent=t.choose;choose.style.cursor="pointer";file.type="file";file.accept="image/*";file.className="sr-only";file.dataset.testid="registration-photo-file";choose.append(file);choose.hidden=true;
+ remove.textContent=t.remove;remove.hidden=true;choose.textContent=t.choose;choose.style.cursor="pointer";file.type="file";file.accept="image/*";file.setAttribute("capture","environment");file.className="sr-only";file.dataset.testid="registration-photo-file";choose.append(file);choose.hidden=true;
  capture.style.flex="1";buttons.append(capture,remove,choose);root.append(heading,preview,status,buttons);parent.append(root);
  let stream:MediaStream|null=null,photo="",disposed=false,epoch=0,ready=false;
+ const required=locale==="ar"?"صوّر السيارة أولًا":locale==="en"?"Take a photo first":"Ɗauki hoton mota da farko";
+ const syncRequired=()=>{const has=!!photo;root.dataset.photoRequired=String(!has);capture.dataset.photoRequired=String(!has);capture.style.background=has?"var(--surface-2,#edf2f8)":"#fff0e4";capture.style.color=has?"var(--text,#172337)":"#a33c18";capture.style.borderColor=has?"var(--border,#dbe3ed)":"#c45a30";capture.style.fontWeight="800";onChange(has);};
+ syncRequired();
  function stop(){++epoch;ready=false;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;}
- function unavailable(){if(disposed)return;stop();preview.hidden=true;status.textContent=t.unavailable;capture.textContent=t.open;capture.disabled=false;choose.hidden=false;}
- function show(value:string){stop();photo=value;image.src=value;image.hidden=false;video.hidden=true;preview.hidden=false;status.textContent=t.saved;capture.textContent=t.retake;capture.disabled=false;remove.hidden=false;choose.hidden=true;}
+ function unavailable(){if(disposed)return;stop();preview.hidden=true;status.textContent=t.unavailable;capture.textContent="⚠ "+t.open;capture.disabled=false;choose.hidden=false;syncRequired();}
+ function show(value:string){stop();photo=value;image.src=value;image.hidden=false;video.hidden=true;preview.hidden=false;status.textContent=t.saved;capture.textContent=t.retake;capture.disabled=false;remove.hidden=false;choose.hidden=true;syncRequired();}
  async function start(){
   stop();if(disposed||document.hidden||photo)return;
-  const run=epoch;preview.hidden=false;video.hidden=false;image.hidden=true;choose.hidden=true;remove.hidden=true;capture.textContent=t.capture;capture.disabled=true;status.textContent=t.waiting;
+  const run=epoch;preview.hidden=false;video.hidden=false;image.hidden=true;choose.hidden=true;remove.hidden=true;capture.textContent="⚠ "+t.capture;capture.disabled=true;status.textContent=t.waiting;syncRequired();
   if(!navigator.mediaDevices?.getUserMedia){unavailable();return;}
   try{
    const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:960}}});
@@ -52,14 +55,14 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale){
    stream=next;video.srcObject=next;
    await video.play();
    if(disposed||run!==epoch)return;
-   const enable=()=>{if(!disposed&&run===epoch&&video.videoWidth&&video.videoHeight){ready=true;capture.disabled=false;status.textContent="";}};
+   const enable=()=>{if(!disposed&&run===epoch&&video.videoWidth&&video.videoHeight){ready=true;capture.disabled=false;status.textContent=required;}};
    enable();video.addEventListener("loadeddata",enable,{once:true});
   }catch{if(!disposed&&run===epoch)unavailable();}
  }
  capture.onclick=()=>{if(disposed)return;if(photo){photo="";image.removeAttribute("src");void start();return;}if(!ready){void start();return;}try{show(jpeg(video,video.videoWidth,video.videoHeight));}catch{unavailable();}};
  remove.onclick=()=>{photo="";image.removeAttribute("src");image.hidden=true;remove.hidden=true;void start();};
  file.onchange=()=>{const raw=file.files?.[0];file.value="";if(!raw||disposed)return;const url=URL.createObjectURL(raw),img=new Image(),run=epoch;img.onload=()=>{try{if(!disposed&&run===epoch)show(jpeg(img,img.width,img.height));}catch{if(!disposed&&run===epoch)unavailable();}finally{URL.revokeObjectURL(url);}};img.onerror=()=>{URL.revokeObjectURL(url);if(!disposed&&run===epoch)unavailable();};img.src=url;};
- const visibility=()=>{if(document.hidden){stop();if(!photo){capture.disabled=false;capture.textContent=t.open;status.textContent=t.waiting;}}else if(!photo)void start();};
+ const visibility=()=>{if(document.hidden){stop();if(!photo){capture.disabled=false;capture.textContent="⚠ "+t.open;status.textContent=t.waiting;}}else if(!photo)void start();};
  const pageHide=()=>stop();
  document.addEventListener("visibilitychange",visibility);window.addEventListener("pagehide",pageHide);
  return {start:()=>void start(),getPhoto:()=>photo,dispose:()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.removeEventListener("pagehide",pageHide);image.removeAttribute("src");photo="";}};

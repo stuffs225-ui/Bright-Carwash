@@ -35,7 +35,8 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
    }
    name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir=expense||financial?"auto":"ltr";amount.textContent=value;amount.style.cssText=expense||financial?"font-size:16px;font-weight:750;overflow-wrap:anywhere;min-width:0;max-width:65%;text-align:end":"font-size:20px;font-weight:850;white-space:nowrap";if(compact){line.style.padding="5px 9px";line.style.marginTop="4px";line.style.borderRadius="10px";name.style.fontSize="13px";amount.style.fontSize="14px";const svg=name.querySelector("svg");if(svg){svg.style.width="25px";svg.style.height="23px";}}line.append(name,amount);dialog.append(line);
   }
-  const camera=copy.camera&&!expense&&!financial?mountRegistrationCamera(dialog,copy.camera.locale):null;
+  let photoReady=false;
+  const camera=copy.camera&&!expense&&!financial?mountRegistrationCamera(dialog,copy.camera.locale,has=>{photoReady=has;const button=dialog.querySelector<HTMLButtonElement>('[data-testid="registration-confirm"]');if(button){button.disabled=!has;button.style.opacity=has?"1":".45";}}):null;
   const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
   cancel.type=accept.type="button";cancel.textContent=copy.cancel;accept.textContent=copy.accept;
@@ -43,9 +44,10 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   cancel.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,var(--surface2,#f3f6fa));color:var(--text,#172337);font:inherit;font-weight:700";
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
   if(compact){actions.style.marginTop="8px";actions.style.gap="8px";accept.style.minHeight="46px";cancel.style.minHeight="46px";accept.style.fontSize="14px";cancel.style.fontSize="14px";}
+  if(camera){accept.disabled=!photoReady;accept.style.opacity=photoReady?"1":".45";}
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
-  const finish=(ok:boolean)=>{if(settled)return;settled=true;if(ok&&camera&&copy.camera)copy.camera.onPhoto(camera.getPhoto());camera?.dispose();dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
+  const finish=(ok:boolean)=>{if(settled||(ok&&camera&&!camera.getPhoto()))return;settled=true;if(ok&&camera&&copy.camera)copy.camera.onPhoto(camera.getPhoto());camera?.dispose();dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
   cancel.onclick=()=>finish(false);accept.onclick=()=>finish(true);
   dialog.addEventListener("cancel",e=>{e.preventDefault();finish(false);});
   dialog.addEventListener("close",()=>finish(false));
