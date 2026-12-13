@@ -1,7 +1,7 @@
 "use client";
 import {mountRegistrationCamera} from "./registrationCamera";
 import type {WorkerLocale} from "./workerI18n";
-export type RegistrationConfirmation={variant?:"expense"|"financial";dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string;camera?:{locale:WorkerLocale;onPhoto:(data:string)=>void}};
+export type RegistrationConfirmation={variant?:"expense"|"financial";dir:"rtl"|"ltr";title:string;totalLabel:string;total:string;rows:[string,string,("cash"|"card"|"oil")?][];cancel:string;accept:string;onAccept?:()=>void;camera?:{locale:WorkerLocale;onPhoto:(data:string)=>void}};
 export function confirmRegistration(copy:RegistrationConfirmation):Promise<boolean>{
  if(document.querySelector('[data-registration-confirm]'))return Promise.resolve(false);
  return new Promise(resolve=>{
@@ -48,7 +48,7 @@ export function confirmRegistration(copy:RegistrationConfirmation):Promise<boole
   if(camera){accept.dataset.photoRequired=String(!photoReady);accept.style.opacity=photoReady?"1":".72";}
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
-  const finish=(ok:boolean)=>{if(settled)return;if(ok&&camera&&!camera.getPhoto()){camera.requestPhoto();return;}settled=true;if(ok&&camera&&copy.camera)copy.camera.onPhoto(camera.getPhoto());camera?.dispose();dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
+  const finish=(ok:boolean)=>{if(settled)return;if(ok&&camera&&!camera.getPhoto()){camera.requestPhoto();return;}settled=true;if(ok){try{copy.onAccept?.();}catch{}}if(ok&&camera&&copy.camera)copy.camera.onPhoto(camera.getPhoto());camera?.dispose();dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
   cancel.onclick=()=>finish(false);accept.onclick=()=>finish(true);
   dialog.addEventListener("cancel",e=>{e.preventDefault();finish(false);});
   dialog.addEventListener("close",()=>finish(false));

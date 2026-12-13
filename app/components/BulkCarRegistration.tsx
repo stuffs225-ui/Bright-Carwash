@@ -49,7 +49,7 @@ export function BulkCarRegistration({presets,locale,format,save,onStart}:{
     let photo="";
     const amount=(cents(row.cash)+cents(row.card))/100;
     const method=row.oil?"oil":Number(row.card)>0?"card":"cash";
-    if(!await confirmRegistration({camera:{locale,onPhoto:data=>{photo=data;}},dir:locale==="ar"?"rtl":"ltr",title:labels.row+" "+(i+1)+" / "+rows.length,totalLabel:t("reg.total"),total:format(amount),rows:[[t(method==="oil"?"reg.oil":method==="card"?"reg.pos":"reg.cash"),format(amount),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
+    if(!await confirmRegistration({onAccept:onStart,camera:{locale,onPhoto:data=>{photo=data;}},dir:locale==="ar"?"rtl":"ltr",title:labels.row+" "+(i+1)+" / "+rows.length,totalLabel:t("reg.total"),total:format(amount),rows:[[t(method==="oil"?"reg.oil":method==="card"?"reg.pos":"reg.cash"),format(amount),method]],cancel:t("reg.cancelConfirm"),accept:t("reg.acceptConfirm")}))return;
     if(!photo)return;photos.push(photo);
    }
    const recordedAt=new Date().toISOString();

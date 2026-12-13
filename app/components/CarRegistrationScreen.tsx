@@ -283,7 +283,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
   };
   if(sound)prepareRegistrationSound();
   let photoDataUrl="";
-  if(!await confirmRegistration({camera:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):method==="card"?tt("reg.pos"):tt("reg.cash"),money(price),method]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
+  if(!await confirmRegistration({onAccept:()=>{if(sound)void prepareRegistrationSound();},camera:{locale,onPhoto:data=>{photoDataUrl=data;}},dir:workerDirection(locale),title:tt("reg.confirmTitle"),totalLabel:tt("reg.total"),total:money(price),rows:[[oil?tt("reg.oil"):method==="card"?tt("reg.pos"):tt("reg.cash"),money(price),method]],cancel:tt("reg.cancelConfirm"),accept:tt("reg.acceptConfirm")}))return;
   if(!photoDataUrl)return;
   const id=crypto.randomUUID(); // Each confirmed car receives its own immutable idempotency key.
   const payload:WorkerSubmission={...basis,mutationId:id,recordedAt:new Date().toISOString(),...(photoDataUrl?{photoDataUrl}:{})};
