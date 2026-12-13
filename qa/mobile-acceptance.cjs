@@ -1,6 +1,7 @@
 // Local browser regression with synthetic API fixtures; never targets production.
 const {chromium,webkit,devices}=require('playwright');
 const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 (async()=>{
  const engine=process.env.BROWSER==='webkit'?webkit:chromium;
  const browser=await engine.launch({headless:true});
@@ -57,7 +58,8 @@ const assert=require('node:assert/strict');
  await page.goto('http://localhost:3000/w/'+'a'.repeat(64));
  await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).waitFor();
  sample=Buffer.from(await page.evaluate(()=>{const c=document.createElement("canvas");c.width=100;c.height=100;const x=c.getContext("2d");x.fillStyle="#527693";x.fillRect(0,0,100,100);return c.toDataURL("image/jpeg").split(",")[1];}),"base64");
- const capturePhoto=async(forceFile=false)=>{const camera=page.getByTestId('registration-camera');await camera.waitFor();if(forceFile||process.env.BROWSER==='webkit'){await camera.getByTestId('registration-photo-file').locator('..').waitFor({state:'visible'});await camera.getByTestId('registration-photo-file').setInputFiles({name:'car.jpg',mimeType:'image/jpeg',buffer:sample});}else{await page.getByTestId('registration-take-photo').click();}try{await page.getByTestId('registration-captured-photo').waitFor({state:'visible'});}catch(e){console.error('Camera state',await camera.innerText(),await camera.getByTestId('registration-photo-file').evaluate(el=>({files:el.files?.length,size:el.files?.[0]?.size,type:el.files?.[0]?.type,online:navigator.onLine})));throw e;}assert.match(await page.getByTestId('registration-captured-photo').getAttribute('src'),/^data:image\/jpeg;base64,/);};
+ const fixtureDir=fs.mkdtempSync(path.join(os.tmpdir(),'bright-car-photo-'));const fixturePath=path.join(fixtureDir,'car.jpg');fs.writeFileSync(fixturePath,sample);process.once('exit',()=>fs.rmSync(fixtureDir,{recursive:true,force:true}));
+ const capturePhoto=async(forceFile=false)=>{const camera=page.getByTestId('registration-camera');await camera.waitFor();if(forceFile||process.env.BROWSER==='webkit'){await camera.getByTestId('registration-photo-file').locator('..').waitFor({state:'visible'});await camera.getByTestId('registration-photo-file').setInputFiles(fixturePath);}else{await page.getByTestId('registration-take-photo').click();}try{await page.getByTestId('registration-captured-photo').waitFor({state:'visible'});}catch(e){console.error('Camera state',await camera.innerText(),await camera.getByTestId('registration-photo-file').evaluate(el=>({files:el.files?.length,size:el.files?.[0]?.size,type:el.files?.[0]?.type,online:navigator.onLine})));throw e;}assert.match(await page.getByTestId('registration-captured-photo').getAttribute('src'),/^data:image\/jpeg;base64,/);};
  await page.getByTestId('car-type-choices').waitFor({state:'visible'});assert.equal(await page.getByTestId('quick-vehicle-services').count(),0,'Worker quick registration shortcuts must be absent');
  assert.equal(await page.getByTestId('service-choices').count(),0,'Service menu stays hidden before car type selection');
  await page.getByTestId('car-type-choices').getByRole('button',{name:'شاحنة',exact:true}).click();
