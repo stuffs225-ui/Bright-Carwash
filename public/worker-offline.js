@@ -9,13 +9,13 @@ function confirmRegistration(copy){
   dialog.setAttribute("data-registration-confirm","");
   dialog.setAttribute("aria-labelledby","registration-confirm-title");
   dialog.setAttribute("aria-modal","true");dialog.dir=copy.dir;
-  dialog.style.cssText="position:fixed;inset:0;margin:auto;width:min(92vw,410px);max-height:85dvh;overflow:auto;padding:24px;box-sizing:border-box;border:1px solid var(--border,#dbe3ed);border-radius:24px;background:var(--surface,#fff);color:var(--text,#172337);box-shadow:0 24px 80px #0004;font:inherit;text-align:start";
+  dialog.style.cssText="position:fixed;inset:0;margin:auto;width:min(96vw,480px);max-height:96dvh;overflow:auto;padding:12px;box-sizing:border-box;border:1px solid var(--border,#dbe3ed);border-radius:24px;background:var(--surface,#fff);color:var(--text,#172337);box-shadow:0 24px 80px #0004;font:inherit;text-align:start";
   const style=document.createElement("style");style.textContent="dialog[data-registration-confirm]::backdrop{background:rgba(15,23,42,.52);backdrop-filter:blur(3px)}";dialog.append(style);
-  const mark=document.createElement("div");mark.textContent="✓";mark.style.cssText="margin:0 auto 12px;width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#e3f2eb;color:#257553;font-size:28px;font-weight:800";dialog.append(mark);
-  const heading=document.createElement("h2");heading.id="registration-confirm-title";heading.textContent=copy.title;heading.style.cssText="font-size:21px;font-weight:800;text-align:center;margin:0 0 16px";dialog.append(heading);
+  const mark=document.createElement("div");mark.textContent="✓";mark.style.cssText="margin:0 auto 12px;width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:#e3f2eb;color:#257553;font-size:28px;font-weight:800";
+  const heading=document.createElement("h2");heading.id="registration-confirm-title";heading.textContent=copy.title;heading.style.cssText="font-size:16px;font-weight:800;text-align:center;margin:0 0 8px";dialog.append(heading);
   const hero=document.createElement("div");hero.style.cssText="padding:16px;border-radius:16px;background:var(--surface-2,var(--surface2,#f0f5f9));text-align:center;margin-bottom:12px";
   const label=document.createElement("div");label.textContent=copy.totalLabel;label.style.cssText="font-size:13px;opacity:.8";
-  const total=document.createElement("strong");total.dir="ltr";total.textContent=copy.total;total.style.cssText="display:block;font-size:36px;font-weight:850;margin-top:5px;color:var(--text,#172337)";hero.append(label,total);dialog.append(hero);
+  const total=document.createElement("strong");total.dir="ltr";total.textContent=copy.total;total.style.cssText="display:block;font-size:36px;font-weight:850;margin-top:5px;color:var(--text,#172337)";hero.append(label,total);if(copy.rows.length!==1){hero.dataset.testid="confirmation-total";dialog.append(hero);}
   for(const [label,value,method] of copy.rows){
    const line=document.createElement("div");line.dataset.testid="confirmation-payment-row";
    if(method)line.dataset.method=method;
@@ -29,15 +29,15 @@ function confirmRegistration(copy){
     for(const d of paths[method]){const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p);}
     name.append(svg);
    }
-   name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir="ltr";amount.textContent=value;amount.style.cssText="font-size:20px;font-weight:850;white-space:nowrap";line.append(name,amount);dialog.append(line);
+   name.append(document.createTextNode(label));const amount=document.createElement("strong");amount.dir="ltr";amount.textContent=value;amount.style.cssText="font-size:23px;font-weight:850;white-space:nowrap";if(copy.rows.length===1){amount.textContent=copy.total;amount.setAttribute("aria-label",copy.totalLabel+" "+copy.total);}line.append(name,amount);dialog.append(line);
   }
   let photo="";
   const photoPanel=document.createElement("div"),photoInput=document.createElement("input"),photoPreview=document.createElement("img"),photoLabel=document.createElement("label");
   photoPanel.style.cssText="margin-top:8px";photoInput.type="file";photoInput.accept="image/*";photoInput.setAttribute("capture","environment");photoInput.dataset.testid="registration-photo-file";
   photoLabel.textContent=copy.dir==="rtl"?"⚠ صوّر السيارة أولًا":copy.photoPrompt||"⚠ Take a photo first";photoLabel.style.cssText="display:block;padding:14px;background:#243b53;color:#fff;font-weight:800;border-radius:14px;min-height:54px";photoLabel.append(photoInput);
-  photoPreview.hidden=true;photoPreview.style.cssText="width:100%;height:clamp(180px,58dvh,580px);object-fit:cover;border-radius:10px";photoPreview.dataset.testid="registration-captured-photo";
+  photoPreview.hidden=true;photoPreview.style.cssText="width:100%;height:clamp(180px,64dvh,640px);object-fit:cover;border-radius:10px";photoPreview.dataset.testid="registration-captured-photo";
   photoPanel.append(photoPreview,photoLabel);dialog.append(photoPanel);
-  const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px";
+  const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px";
   const cancel=document.createElement("button"),accept=document.createElement("button");
   cancel.type=accept.type="button";cancel.textContent=copy.cancel;accept.textContent=copy.accept;
   cancel.dataset.testid="registration-cancel";accept.dataset.testid="registration-confirm";
