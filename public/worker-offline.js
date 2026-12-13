@@ -44,7 +44,8 @@ function confirmRegistration(copy){
   cancel.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,var(--surface2,#f3f6fa));color:var(--text,#172337);font:inherit;font-weight:700";
   accept.style.cssText="margin:0;width:100%;min-height:52px;border-radius:13px;border:0;background:var(--brand,var(--blue,#456182));color:#fff;font:inherit;font-weight:800";
   accept.disabled=true;accept.style.opacity=".45";
-  photoInput.onchange=()=>{const file=photoInput.files?.[0];photo="";accept.disabled=true;accept.style.opacity=".45";photoPreview.hidden=true;if(!file)return;const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,768/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);let value=canvas.toDataURL("image/jpeg",.65);if(value.length>180000)value=canvas.toDataURL("image/jpeg",.35);if(!/^data:image\\/jpeg;base64,/.test(value)||value.length>180000)return;photo=value;photoPreview.src=value;photoPreview.hidden=false;accept.disabled=false;accept.style.opacity="1";}finally{URL.revokeObjectURL(url);}};img.onerror=()=>URL.revokeObjectURL(url);img.src=url;};
+  let imageEpoch=0;
+  photoInput.onchange=()=>{const epoch=++imageEpoch;const file=photoInput.files?.[0];photo="";accept.disabled=true;accept.style.opacity=".45";photoPreview.hidden=true;if(!file)return;const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const scale=Math.min(1,768/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);let value=canvas.toDataURL("image/jpeg",.65);if(value.length>180000)value=canvas.toDataURL("image/jpeg",.35);if(epoch!==imageEpoch)return;if(!/^data:image\\/jpeg;base64,/.test(value)||value.length>180000)return;photo=value;photoPreview.src=value;photoPreview.hidden=false;accept.disabled=false;accept.style.opacity="1";}finally{URL.revokeObjectURL(url);}};img.onerror=()=>URL.revokeObjectURL(url);img.src=url;};
   actions.append(accept,cancel);dialog.append(actions);
   let settled=false;
   const finish=(ok)=>{if(settled||(ok&&!photo))return;settled=true;if(ok)copy.onPhoto(photo);dialog.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});resolve(ok);};
@@ -82,7 +83,7 @@ function confirmRegistration(copy){
  if(!supported.includes(lang))lang=workerMode?"en":"ar";
  const localeFiles=new Map(),ui={};
  let strings={},lastNotice=null,hash="",db=null,catalog=null;
- let method=null,carType="",manualMode=false;
+ let method=null,carType="",manualMode=false,saving=false;
  const carKeys={"سيارة صغيرة":"car.small","سيارة كبيرة":"car.large","شاحنة":"car.truck",
   "باص صغير":"car.smallBus","باص كبير":"car.largeBus","سيدان":"car.sedan","SUV":"car.suv"};
  const serviceKeys={"غسيل كامل":"service.full","غسيل خارجي":"service.exterior","غسيل بستم":"service.piston"};
@@ -220,7 +221,7 @@ function confirmRegistration(copy){
   if(method==="cash"||method==="oil"){$("cash").value=String(total);$("card").value="0";}
   else if(method==="card"){$("cash").value="0";$("card").value=String(total);}
   else{$("cash").value="0";$("card").value="0";}
-  $("save").disabled=!method||total<=0||(workerMode&&!carType)||(!selectedPreset()&&!manualMode)||(manualMode&&catalog.manualServiceEnabled===false);
+  $("save").disabled=saving||!method||total<=0||(workerMode&&!carType)||(!selectedPreset()&&!manualMode)||(manualMode&&catalog.manualServiceEnabled===false);
  }
  function resetPayment(){method=null;$("addons").hidden=false;for(const button of $("payment-method").querySelectorAll("button"))button.setAttribute("aria-pressed","false");}
  function setManual(active){
@@ -289,7 +290,7 @@ function confirmRegistration(copy){
   if(!row)tx.objectStore("keys").put({id:"device",key:candidate});
   await done;return row?.key||candidate;
  }
- let saving=false,syncing=false,retryAfter=0;
+ let syncing=false,retryAfter=0;
  async function replay(){
   if(!workerMode||saving||syncing||!navigator.onLine||document.hidden||Date.now()<retryAfter)return;
   syncing=true;

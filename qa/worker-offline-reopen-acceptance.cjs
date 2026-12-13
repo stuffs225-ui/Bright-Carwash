@@ -7,7 +7,7 @@ const assert=require("node:assert/strict");
  const token="b".repeat(64),url="http://localhost:3000/w/"+token,preset={id:"11111111-1111-4111-8111-111111111111",car_type:"سيارة صغيرة",service_type:"غسيل كامل",amount:25};
  const accepted=new Map();let attempts=0;
  await context.addInitScript(()=>localStorage.setItem("bright_carwash_worker_lang_v1","en"));
- await context.route("**/api/worker-links/**",async route=>{const u=route.request().url(),body=route.request().postDataJSON();let json={};
+ await context.route("**/api/worker-links/**",async route=>{const u=route.request().url();if(u.endsWith("/photo"))return route.fulfill({json:{ok:true,photoAvailable:true}});const body=route.request().postDataJSON();let json={};
   if(u.endsWith("/catalog"))json={label:"QA",presets:[preset],addons:[],manualServiceEnabled:true};
   else if(u.endsWith("/record")){attempts++;accepted.set(body.mutationId,body);json=attempts===1?{ok:false}:{ok:true,id:body.mutationId};}
   else if(u.endsWith("/summary"))json={days:[],matchedRegistrationIds:[]};

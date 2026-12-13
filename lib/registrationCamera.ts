@@ -36,7 +36,7 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale,o
  buttons.style.cssText="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px";
  capture.type=remove.type="button";capture.dataset.testid="registration-take-photo";remove.dataset.testid="registration-remove-photo";
  for(const el of [capture,remove,choose])el.style.cssText="padding:6px 10px;min-height:44px;border-radius:9px;border:1px solid var(--border,#dbe3ed);background:var(--surface-2,#edf2f8);color:var(--text,#172337);font:inherit;font-size:13px;font-weight:700";
- remove.textContent=t.remove;remove.hidden=true;choose.textContent=t.choose;choose.style.cursor="pointer";file.type="file";file.accept="image/*";file.setAttribute("capture","environment");file.className="sr-only";file.dataset.testid="registration-photo-file";choose.append(file);choose.hidden=true;
+ remove.textContent=t.remove;remove.hidden=true;choose.textContent="⚠ "+t.choose;choose.style.cursor="pointer";file.type="file";file.accept="image/*";file.setAttribute("capture","environment");file.className="sr-only";file.dataset.testid="registration-photo-file";choose.append(file);choose.hidden=true;
  capture.style.flex="1";buttons.append(capture,remove,choose);root.append(heading,preview,status,buttons);parent.append(root);
  let stream:MediaStream|null=null,photo="",disposed=false,epoch=0,ready=false;
  const required=locale==="ar"?"صوّر السيارة أولًا":locale==="en"?"Take a photo first":"Ɗauki hoton mota da farko";
@@ -44,7 +44,7 @@ export function mountRegistrationCamera(parent:HTMLElement,locale:WorkerLocale,o
  syncRequired();
  function stop(){++epoch;ready=false;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null;}
  function unavailable(){if(disposed)return;stop();preview.hidden=true;status.textContent=t.unavailable;capture.textContent="⚠ "+t.open;capture.disabled=false;choose.hidden=false;syncRequired();}
- function show(value:string){stop();photo=value;image.src=value;image.hidden=false;video.hidden=true;preview.hidden=false;status.textContent=t.saved;capture.textContent=t.retake;capture.disabled=false;remove.hidden=false;choose.hidden=true;syncRequired();}
+ function show(value:string){stop();photo=value;image.src=value;image.hidden=false;video.hidden=true;preview.hidden=false;status.textContent=t.saved;capture.textContent="✓ "+t.retake;capture.disabled=false;remove.hidden=false;choose.hidden=true;syncRequired();}
  async function start(){
   stop();if(disposed||document.hidden||photo)return;
   const run=epoch;preview.hidden=false;video.hidden=false;image.hidden=true;choose.hidden=true;remove.hidden=true;capture.textContent="⚠ "+t.capture;capture.disabled=true;status.textContent=t.waiting;syncRequired();
