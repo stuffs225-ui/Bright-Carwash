@@ -83,3 +83,29 @@ export function breakEven(fixed:number,price:number,variable:number,days:number)
  if(![fixed,price,variable,days].every(Number.isFinite)||fixed<0||variable<0||price<=variable||days<=0)return null;
  return {monthly:Math.ceil(fixed/(price-variable)),daily:Math.ceil(fixed/(price-variable)/days)};
 }
+
+/** Descriptive statistics only: days with no recorded vehicles are not presumed closed or zero. */
+export function weekdayPerformance(entries:Entry[],start:string,end:string){
+ const days=new Map<string,{cars:number;revenue:number;card:number}>();
+ for(const row of entries){const day=entryDay(row);if(day<start||day>end)continue;const v=days.get(day)||{cars:0,revenue:0,card:0};v.cars++;v.revenue+=c(row.gross);v.card+=c(row.card_paid);days.set(day,v);}
+ const result=Array.from({length:7},(_,weekday)=>({weekday,days:0,cars:0,revenue:0,card:0}));
+ for(const [day,v] of days){const x=result[new Date(day+"T12:00:00Z").getUTCDay()];x.days++;x.cars+=v.cars;x.revenue+=v.revenue;x.card+=v.card;}
+ return result.map(x=>({...x,revenue:money(x.revenue),card:money(x.card),averageRevenue:x.days?money(x.revenue)/x.days:null,averageCars:x.days?x.cars/x.days:null}));
+}
+export function collectionReview(entries:Entry[],today:string){
+ const day=shiftDay(today,-1),weekday=new Date(day+"T12:00:00Z").getUTCDay();
+ const actual=summarize(entries,[],day,day),prior=weekdayPerformance(entries,shiftDay(day,-56),shiftDay(day,-1))[weekday];
+ if(!actual.cars||prior.days<4||prior.cars===0||prior.revenue<=0)return null;
+ const typical=prior.revenue/prior.cars,typicalCard=prior.card/prior.revenue,actualCard=actual.card/actual.revenue;
+ return {day,samples:prior.days,actual:actual.avg,typical,actualCard,typicalCard,lowAverage:actual.avg<typical*.8,paymentShift:Math.abs(actualCard-typicalCard)>.2};
+}
+export function revenueTarget(fixed:number,price:number,variable:number,days:number,profit:number){
+ if(!Number.isFinite(profit)||profit<0||!breakEven(fixed,price,variable,days)||!Number.isInteger(days)||days>31)return null;
+ const monthlyCars=Math.ceil((fixed+profit)/(price-variable)),dailyCars=Math.ceil(monthlyCars/days);
+ return {monthlyCars,dailyCars,dailyRevenue:money(c(price)*dailyCars)};
+}
+export function recordedWorkerActivity(entries:Entry[],start:string,end:string){
+ const result=new Map<string,{name:string;cars:number;revenue:number}>();
+ for(const row of entries){const day=entryDay(row);if(day<start||day>end)continue;const name=row.worker_name?.trim()||"غير منسوب";const x=result.get(name)||{name,cars:0,revenue:0};x.cars++;x.revenue+=c(row.gross);result.set(name,x);}
+ return [...result.values()].map(x=>({...x,revenue:money(x.revenue)})).sort((a,b)=>b.cars-a.cars||a.name.localeCompare(b.name));
+}

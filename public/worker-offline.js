@@ -309,8 +309,8 @@ function confirmRegistration(copy){
       const bytes=Uint8Array.from(atob(photoDataUrl.slice(23)),c=>c.charCodeAt(0));
       const form=new FormData();form.append("entryId",receipt.id);form.append("token",token);form.append("registrationMutationId",payload.mutationId);form.append("photo",new Blob([bytes],{type:"image/jpeg"}),"carwash-registration.jpg");
       const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,credentials:"same-origin",cache:"no-store",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
-      if(!upload.ok){notify("ready.imageError",true);continue;}else if((await upload.json().catch(()=>null))?.ok!==true)continue;
-     }catch{continue;}}
+      if(!upload.ok){notify("ready.imageError",true);retryAfter=Math.max(retryAfter,Date.now()+(upload.status===429?65000:upload.status>=500?15000:60000));continue;}else if((await upload.json().catch(()=>null))?.ok!==true){retryAfter=Math.max(retryAfter,Date.now()+15000);continue;}
+     }catch{retryAfter=Math.max(retryAfter,Date.now()+15000);continue;}}
      const tx=db.transaction("records","readwrite"),done=txDone(tx);tx.objectStore("records").delete(row.id);await done;continue;
     }
     if(response.status===429){retryAfter=Date.now()+65000;break;}

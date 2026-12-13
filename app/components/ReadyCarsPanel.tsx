@@ -234,6 +234,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
  const localCars=localActiveCars(localRows,presets,today,currentSummary?.acceptsLocal??!currentSummary?.archived,openDates,truncated||!!currentSummary?.truncated);
  const summary=currentSummary?addLocalActiveTotals(currentSummary,localCars):localCars.some(c=>c.date===today)?addLocalActiveTotals({today,cars:0,cash:0,card:0,crew:0,counts:{washing:0,ready:0,delivered:0},truncated:false,updatedAt:""} satisfies TodaySummary,localCars):null;
  const visibleCars:Car[]=[...cars,...localCars].filter(c=>c.date===today).sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt));
+ const correctionTimeline=manager?visibleCars.flatMap(car=>(car.corrections||[]).map(change=>({car,change}))).sort((a,b)=>b.change.at.localeCompare(a.change.at)):[];
+ const nearbyMatches=manager?visibleCars.filter((car,index)=>{const next=visibleCars[index+1];return !!next&&car.id!==next.id&&car.carType===next.carType&&car.serviceType===next.serviceType&&Number(car.cash)===Number(next.cash)&&Number(car.card)===Number(next.card)&&car.collectionSource===next.collectionSource&&Math.abs(Date.parse(car.occurredAt)-Date.parse(next.occurredAt))<=60000;}):[];
  return <section className="card space-y-3" dir={workerDirection(locale)} lang={locale} data-testid="today-operations-center">
   <button type="button" className="w-full flex items-center justify-between text-start gap-2"
    aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
@@ -249,6 +251,8 @@ export function ReadyCarsPanel({token,manager=false,locale="ar",refreshKey=0,act
   {summaryError&&<p className="txt-warning text-xs" role="status">{workerMessage(locale,summaryError,"error.cars")}</p>}
   {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error,"ready.deliveryFailed")}</p>}
   {notice&&<p className="txt-cash text-sm" role="status">{workerMessage(locale,notice,"ready.savedReady")}</p>}
+  {manager&&correctionTimeline.length>0&&<details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">سجل تعديلات اليوم ({correctionTimeline.length})</summary>{correctionTimeline.map(({car,change})=><div className="border-b py-2" key={change.id}><span className="text-sm">{car.carType} · {car.serviceType}</span><VehicleCorrectionNote changes={[change]} expanded/></div>)}</details>}
+  {manager&&nearbyMatches.length>0&&<details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold txt-warning">عمليات متشابهة خلال دقيقة ({nearbyMatches.length})</summary><p className="text-xs txt-muted">للمراجعة فقط؛ قد تكون سيارات مختلفة. لا يحذف النظام أي تسجيل تلقائيًا.</p>{nearbyMatches.map(car=><button key={car.id} type="button" className="btn-secondary w-full mt-1" onClick={()=>setDetail(car)}>{workerTime(car.occurredAt,locale)} · {car.carType} · {formatCurrency(Number(car.cash)+Number(car.card))}</button>)}</details>}
   {open&&<>
    {truncated&&<p className="txt-warning text-sm">{tt("ready.truncated")}</p>}
 

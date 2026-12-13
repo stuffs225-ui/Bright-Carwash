@@ -175,9 +175,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
        try{
         const form=new FormData();form.append("entryId",receipt.id);if(!manager)form.append("token",token);form.append("registrationMutationId",row.payload.mutationId);form.append("photo",registrationPhotoFile(photoDataUrl));
         const upload=await fetch("/api/worker-links/photo",{method:"POST",body:form,headers:manager?{authorization:"Bearer "+bearer}:undefined,cache:"no-store",credentials:"same-origin",signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(15000):undefined});
-        if(!upload.ok){setPhotoNotice(registrationPhotoFailure(locale));sent++;continue;}
-        else {const result=await upload.json().catch(()=>null);if(result?.ok!==true){sent++;continue;}}
-       }catch{sent++;continue;}
+        if(!upload.ok){setPhotoNotice(registrationPhotoFailure(locale));retryAfter.current=Math.max(retryAfter.current,Date.now()+(upload.status===429?65000:upload.status>=500?15000:60000));continue;}
+        else {const result=await upload.json().catch(()=>null);if(result?.ok!==true){retryAfter.current=Math.max(retryAfter.current,Date.now()+15000);continue;}}
+       }catch{retryAfter.current=Math.max(retryAfter.current,Date.now()+15000);continue;}
       }
       await deleteWorkerRecord(row.id);sent++;continue;
      }
@@ -189,6 +189,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    const remaining=(await listWorkerRecords(outboxKey)).length;
    queueCount.current=remaining;setQueued(remaining);
    if(blocked){retryAfter.current=Math.max(retryAfter.current,Date.now()+60000);setError(workerText(locale,"error.rejected"));}
+   if(remaining===0)setPhotoNotice("");
    if(sent){setSummaryVersion(v=>v+1);window.dispatchEvent(new Event("carwash:data-changed"));}
   }catch{setError(workerText(locale,"error.localRead"));retryAfter.current=Date.now()+30000;}
   finally{syncActive.current=false;}

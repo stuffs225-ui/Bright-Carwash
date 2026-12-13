@@ -241,6 +241,7 @@ export function InventoryTab(){
   <section className="card space-y-3">
    <div className="flex justify-between items-center">
     <h3 className="font-bold">الأرصدة الحالية</h3>
+    {low.length>0&&<details className="rounded-xl border p-3 mb-3"><summary className="font-bold cursor-pointer">قائمة مشتريات مقترحة ({low.length})</summary><p className="text-xs txt-muted">مواد بلغت حد التنبيه أو أقل؛ الكمية المعروضة هي النقص للوصول للحد الأدنى فقط، وليست أمر شراء.</p>{low.map(item=><div key={item.id} className="flex justify-between gap-2 border-b py-2 text-sm"><span>{item.name}</span><strong>{Number(item.min_qty)>Number(item.stock_qty)?qtyFormat(Number(item.min_qty)-Number(item.stock_qty))+" "+item.unit:"عند الحد — حدد الكمية"}</strong></div>)}</details>}
     <button type="button" className="btn-secondary" disabled={loading} onClick={()=>void load()}>
      تحديث</button>
    </div>
