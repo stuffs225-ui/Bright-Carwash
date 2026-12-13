@@ -139,6 +139,35 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  checks.push('Current-day collection summary has no delivery states');
  await page.evaluate(()=>{window.__fakeCamera=false;});
  await context.setOffline(true);
+ // WebKit's inspector offline switch may deny the local file/blob loader itself.
+ // Diagnose independently of the application, then emulate an HTTP outage
+ // instead if the browser cannot read a disk-backed file in inspector mode.
+ // The alternate test blocks ALL HTTP(S) requests, keeps navigator.onLine false,
+ // and still performs the real file selection, JPEG validation and encryption.
+ const offlineHttp=/^https?:\\/\\//;
+ const abortNetwork=route=>route.abort('internetdisconnected');
+ let networkOnly=false;
+ if(process.env.BROWSER==='webkit'){
+  await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='offline-file-probe';document.body.append(input);});
+  await page.locator('#offline-file-probe').setInputFiles(fixturePath);
+  const probe=await page.locator('#offline-file-probe').evaluate(async el=>{
+   const file=el.files[0];if(!file)return {ok:false,error:'No native file'};
+   return await Promise.race([file.arrayBuffer().then(buf=>({ok:buf.byteLength===file.size,bytes:buf.byteLength}),e=>({ok:false,error:String(e)})),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:'Local read timed out'}),3000))]);
+  });
+  await page.locator('#offline-file-probe').evaluate(el=>el.remove());
+  console.log('Independent offline local-file probe:',JSON.stringify(probe));
+  if(!probe.ok){
+   await page.route(offlineHttp,abortNetwork);
+   await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+   await context.setOffline(false);
+   await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+   networkOnly=true;
+   checks.push('WebKit local-file inspector failure reproduced independently; all HTTP blocked during mandatory capture');
+  }
+ }
+ assert.equal(await page.evaluate(()=>navigator.onLine),false);
+ const networkProbe=await page.evaluate(async()=>{try{await fetch('/__offline_camera_probe__?'+Date.now(),{cache:'no-store'});return false;}catch{return true;}});
+ assert.equal(networkProbe,true,'HTTP must fail during offline camera registration');
  assert.equal(await page.getByTestId('payment-method-choices').locator('[aria-pressed="true"]').count(),0,'New car requires a new payment choice');
  assert.equal(await page.getByRole('button',{name:'تسجيل السيارة',exact:true}).isDisabled(),true);
  await page.getByRole('button',{name:'فاتورة الزيت',exact:true}).click();
@@ -147,7 +176,9 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  await page.getByRole('dialog').waitFor();assert.equal(await page.getByRole('dialog').getByTestId('confirmation-payment-row').count(),1);assert.equal(await page.getByRole('dialog').locator('[data-method=oil]').count(),1);
  assert.equal(await page.getByTestId('registration-confirm').isDisabled(),true);await capturePhoto(true);await page.getByTestId('registration-confirm').click();
  await page.getByText('تم تسجيل السيارة بنجاح.',{exact:true}).waitFor();assert.equal(photoWrites.length,1);assert.equal(await page.getByText('عمليات بانتظار المزامنة: 1',{exact:true}).count(),0);assert.equal(recorded.size,1);assert.deepEqual(await page.evaluate(()=>window.__vibrations),[30,30]);checks.push('Offline write stored with ordinary confirmation');
+ if(networkOnly){await page.unroute(offlineHttp,abortNetwork);await page.evaluate(()=>{delete navigator.onLine;});}
  await context.setOffline(false);
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  for(let i=0;i<120&&recorded.size!==2;i++)await page.waitForTimeout(100);assert.equal(recorded.size,2);assert.equal(writes,2);const oil=[...recorded.values()].find(x=>x.collectionSource==='oil_invoice');assert.ok(oil);assert.equal(oil.cash,20);assert.equal(oil.card,0);assert.deepEqual(oil.addons,[]);
  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await page.waitForTimeout(300);assert.equal(writes,2);await page.waitForFunction(()=>document.querySelector('[data-testid=today-status-summary] .collection-summary-main .metric-card:nth-child(2) .metric-value')?.textContent?.trim().startsWith('65'));assert.equal(await page.locator('.modern-car-record').count(),3);assert.equal(await page.locator('[data-testid=registration-origin][data-source=worker]').count(),2);assert.equal(await page.locator('[data-testid=registration-origin][data-source=manager]').count(),1);checks.push('Reconnect and repeated online event do not duplicate');
