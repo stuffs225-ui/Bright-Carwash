@@ -66,7 +66,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
  await settings.getByTestId('worker-pref-sound').click();assert.equal(await settings.getByTestId('worker-pref-sound').getAttribute('aria-checked'),'false');
  await page.reload();await page.getByTestId('worker-settings-tab').click();assert.equal(await settings.getByTestId('worker-pref-sound').getAttribute('aria-checked'),'false');assert.equal(await settings.getByTestId('worker-pref-sunlight').getAttribute('aria-checked'),'true');
  await settings.getByRole('button',{name:'استعادة الإعدادات'}).click();assert.equal(await settings.getByTestId('worker-pref-sound').getAttribute('aria-checked'),'true');
- await page.getByTestId('worker-main-tabs').getByRole('button',{name:'تسجيل السيارات',exact:true}).click();
+ await page.getByTestId('worker-main-tabs').getByRole('button',{name:/تسجيل السيارات/}).click();
  assert.equal(await page.locator('form.modern-registration').isVisible(),true);assert.equal(await settings.count(),0);
  checks.push('Worker settings separate from registration; default sound, saved preferences, reset');
  sample=Buffer.from(await page.evaluate(()=>{const c=document.createElement("canvas");c.width=100;c.height=100;const x=c.getContext("2d");x.fillStyle="#527693";x.fillRect(0,0,100,100);return c.toDataURL("image/jpeg").split(",")[1];}),"base64");
