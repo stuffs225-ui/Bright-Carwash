@@ -91,6 +91,11 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const [customerPhone,setCustomerPhone]=useState("");
  const [notes,setNotes]=useState("");
  const [status,setStatus]=useState("");
+ const [catalogReload,setCatalogReload]=useState(0);
+ const [catalogNeedsConnection,setCatalogNeedsConnection]=useState(false);
+ const [connected,setConnected]=useState(true);
+ useEffect(()=>{const update=()=>setConnected(navigator.onLine);update();window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update);};},[]);
+ useEffect(()=>{if(!catalogNeedsConnection)return;const retry=()=>setCatalogReload(v=>v+1);window.addEventListener("online",retry);return()=>window.removeEventListener("online",retry);},[catalogNeedsConnection]);
  const [summaryVersion,setSummaryVersion]=useState(0);
  const [error,setError]=useState("");
  const [photoNotice,setPhotoNotice]=useState("");
@@ -109,7 +114,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  useEffect(()=>{
   let cancelled=false;
   async function load(){
-   setLoading(true);
+   setLoading(true);setInvalid("");
    try{
     const headers:Record<string,string>={"content-type":"application/json"};
     if(manager){
@@ -121,9 +126,9 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      method:"POST",headers,body:JSON.stringify(manager?{}:{token}),cache:"no-store"
     });
     const info=await res.json().catch(()=>({}));
-    if(!res.ok){if([400,401,403,410].includes(res.status)){if(!cancelled)setInvalid(info.error||"الرابط غير صالح");return;}throw Error(info.error||"تعذر تحميل البيانات");}
+    if(!res.ok){if([400,401,403,410].includes(res.status)){if(!cancelled){setInvalid(info.error||"الرابط غير صالح");setCatalogNeedsConnection(false);}return;}throw Error(info.error||"تعذر تحميل البيانات");}
     if(!cancelled){
-     setCatalog(info);
+     setCatalog(info);setCatalogNeedsConnection(false);
      if(info.presets?.length){
       setPresetId("");setCarType("");setShowServiceChoices(false);setMethod(null);setPaymentAttention(false);
      }
@@ -132,14 +137,14 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    }catch(e){
     const fallback=outboxKey?await loadWorkerCatalog(outboxKey).catch(()=>null):null;
     if(!cancelled){
-     if(fallback){setCatalog(fallback);}
-     else setInvalid(e instanceof Error?e.message:"تعذر فتح الرابط");
+     if(fallback){setCatalog(fallback);setCatalogNeedsConnection(false);}
+     else{setCatalogNeedsConnection(true);setInvalid("لا توجد أسعار محفوظة. اتصل بالإنترنت ثم أعد المحاولة.");}
     }
    }
    finally{if(!cancelled)setLoading(false);}
   }
   void load();return()=>{cancelled=true;};
- },[token,manager,outboxKey]);
+ },[token,manager,outboxKey,catalogReload]);
 
  useEffect(()=>{
   if(manager)return;
@@ -154,7 +159,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
  const replay=useCallback(async()=>{
   if(!outboxKey||syncActive.current||!navigator.onLine||Date.now()<retryAfter.current)return;
   syncActive.current=true;
-  let sent=0,blocked=0;
+  let sent=0,blocked=0,blockedReason="";
   try{
    const rows=await listWorkerRecords(outboxKey);
    queueCount.current=rows.length;setQueued(rows.length);
@@ -187,13 +192,13 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
      }
      if(response.status===429){retryAfter.current=Date.now()+65000;break;}
      if(response.status>=500||response.ok){retryAfter.current=Date.now()+10000;break;}
-     blocked++;
+     blocked++;blockedReason=typeof receipt?.error==="string"?receipt.error:"";
     }catch{retryAfter.current=Date.now()+10000;break;}
    }
    const remaining=(await listWorkerRecords(outboxKey)).length;
    queueCount.current=remaining;setQueued(remaining);
-   if(blocked){retryAfter.current=Math.max(retryAfter.current,Date.now()+60000);setError(workerText(locale,"error.rejected"));}
-   if(remaining===0)setPhotoNotice("");
+   if(blocked){retryAfter.current=Math.max(retryAfter.current,Date.now()+60000);setError(blockedReason||workerText(locale,"error.rejected"));}
+   if(remaining===0){setPhotoNotice("");if(sent)setStatus(old=>old==="حُفظت السيارة على الجهاز؛ بانتظار تأكيد التسجيل."?"تم تسجيل السيارة بنجاح.":old);}
    if(sent){setSummaryVersion(v=>v+1);window.dispatchEvent(new Event("carwash:data-changed"));}
   }catch{setError(workerText(locale,"error.localRead"));retryAfter.current=Date.now()+30000;}
   finally{syncActive.current=false;}
@@ -293,7 +298,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    announceCommittedCars(outboxKey,[payload]);registrationHaptic();if(sound)registrationSuccessSound();setSummaryVersion(v=>v+1);
    queueCount.current+=1;setQueued(queueCount.current);
    rememberServiceChoice();
-   setStatus("تم تسجيل السيارة بنجاح.");
+   setStatus("حُفظت السيارة على الجهاز؛ بانتظار تأكيد التسجيل.");
    setNotes("");setSelectedAddons([]);
    setManualMode(false);setQuickException(false);setAdvancedPrice(false);setPriceReason("");setCarType("");setPresetId("");setShowServiceChoices(false);
    setManualService("");setManualPrice("");setCustomerPhone("");setMethod(null);setPaymentAttention(false);
@@ -319,6 +324,7 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    </div>}
 
   </header>
+  {(!connected||queued>0)&&<section className="card text-sm" data-testid="worker-sync-status" role="status" style={{borderColor:"#c58b45"}}>{!connected&&<p className="txt-warning">{tt("reg.offline")}</p>}{queued>0&&<p className="font-bold">{tt("reg.pendingCount",{n:queued})}</p>}</section>}
   {!manager&&safeToken&&!invalid&&!loading&&<nav className="carwash-inner-tabs" data-testid="worker-main-tabs" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:5,padding:5}} aria-label={tt("reg.title")}>
    <button type="button" className={view==="register"?"active":""} aria-current={view==="register"?"page":undefined}
     onClick={()=>setView("register")}>{tt("reg.title")}</button>
@@ -333,17 +339,17 @@ export function CarRegistrationScreen({token="",manager=false,managerUserId="",a
    aria-pressed={bulk} disabled={busy} onClick={()=>setBulk(value=>!value)}>{bulkRegistrationLabel(locale,bulk)}</button>}
   {loading?<section className="card text-center">{tt("reg.loading")}</section>:
    invalid?<section className="card"><p className="txt-danger">{workerMessage(locale,invalid,"error.invalidLink")}</p>
-    <p className="txt-muted text-sm mt-2">{tt("reg.invalid")}</p></section>:
+    <p className="txt-muted text-sm mt-2">{catalogNeedsConnection?tt("reg.noCatalog"):tt("reg.invalid")}</p>{catalogNeedsConnection&&<button type="button" className="btn-primary w-full mt-3" onClick={()=>setCatalogReload(v=>v+1)}>{tt("reg.retryConnection")}</button>}</section>:
   bulk&&catalog?<BulkCarRegistration presets={catalog.presets} locale={locale} format={money} onStart={()=>{if(sound)prepareRegistrationSound();}} save={async payloads=>{
    setBusy(true);
    try{
     await queueWorkerRecords(outboxKey,payloads);
     announceCommittedCars(outboxKey,payloads);registrationHaptic();if(sound)registrationSuccessSound();setSummaryVersion(v=>v+1);
-    queueCount.current+=payloads.length;setQueued(queueCount.current);
+    queueCount.current+=payloads.length;setQueued(queueCount.current);setStatus("حُفظت السيارة على الجهاز؛ بانتظار تأكيد التسجيل.");
     if(navigator.onLine)void replay();
    }finally{setBusy(false);}
   }}/>:<form onSubmit={submit} noValidate={!manager} className="card space-y-4 modern-registration">
-   {status&&<p className="rounded-lg p-3 text-sm modern-success" style={{background:"var(--tone-green-bg)",color:"var(--tone-green-fg)"} } role="status">{workerMessage(locale,status,"reg.success")}</p>}
+   {status&&<p data-testid="registration-status" className="rounded-lg p-3 text-sm" style={{background:status==="تم تسجيل السيارة بنجاح."?"var(--tone-green-bg)":"var(--surface-2)",color:status==="تم تسجيل السيارة بنجاح."?"var(--tone-green-fg)":"var(--text)"}} role="status">{workerMessage(locale,status,"reg.success")}</p>}
    {photoNotice&&<p className="txt-warning text-xs" role="status">{photoNotice}</p>}
    {error&&<p className="txt-danger text-sm" role="alert">{workerMessage(locale,error)}</p>}
    <div className="space-y-3">

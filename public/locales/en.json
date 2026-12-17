@@ -203,5 +203,9 @@
   "reg.acceptConfirm": "Confirm registration",
   "reg.oil": "Oil shop voucher",
   "reg.oilHint": "SAR 20 cash — no add-ons; team wage SAR 10.",
-  "reg.oilChoose": "Select a listed service first."
+  "reg.oilChoose": "Select a listed service first.",
+  "reg.pendingLocal": "Saved on this device; waiting for registration confirmation.",
+  "reg.pendingCount": "Registrations awaiting confirmation: {n}",
+  "reg.noCatalog": "No saved prices. Connect to the internet and try again.",
+  "reg.retryConnection": "Retry connection"
 }

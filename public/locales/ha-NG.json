@@ -203,5 +203,9 @@
   "reg.acceptConfirm": "Tabbatar da rajista",
   "reg.oil": "Rasidin mai",
   "reg.oilHint": "Riyal 20 a hannu — babu ƙari; ladan ƙungiya riyal 10.",
-  "reg.oilChoose": "Zaɓi sabis daga jerin tukuna."
+  "reg.oilChoose": "Zaɓi sabis daga jerin tukuna.",
+  "reg.pendingLocal": "An ajiye a wannan na’ura; ana jiran tabbatar da rajista.",
+  "reg.pendingCount": "Rajistar da ake jiran tabbatarwa: {n}",
+  "reg.noCatalog": "Babu farashin da aka ajiye. Haɗa intanet sannan a sake gwadawa.",
+  "reg.retryConnection": "Sake haɗawa"
 }

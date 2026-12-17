@@ -17,11 +17,13 @@ const assert=require("node:assert/strict");
  let page=await context.newPage();await page.goto(url);
  await page.getByRole("heading",{name:/Register cars/}).waitFor();
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.waitForFunction(async()=>!!(await caches.match("/w/offline")));
+ const cached=await page.evaluate(async()=>{const keys=await caches.keys();const paths=[];for(const k of keys){for(const r of await(await caches.open(k)).keys())paths.push(new URL(r.url).pathname);}return paths;});assert.ok(cached.includes("/w/offline"));assert.ok(!cached.includes("/w/"+token));
  await page.waitForFunction(async()=>{const req=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);return new Promise(resolve=>{req.onsuccess=()=>{const d=req.result,g=d.transaction("catalogs","readonly").objectStore("catalogs").count();g.onsuccess=()=>{d.close();resolve(g.result>0);};};req.onerror=()=>resolve(false);});});
  await context.setOffline(true);await page.close();
  page=await context.newPage();await page.goto(url);
- await page.getByRole("heading",{name:/Register cars/}).waitFor();
- await page.getByRole("button",{name:"Small car",exact:true}).click();
+ await page.getByRole("heading",{name:/Register cars/}).waitFor();assert.equal(new URL(page.url()).pathname,"/w/offline");
+ await page.getByTestId("worker-main-tabs").waitFor();assert.equal(await page.locator("#worker-settings-tab").count(),0);await page.getByRole("button",{name:"Small car",exact:true}).click();
  // The browser may reuse the application shell and hashed assets instead of
  // the public fallback; both must support durable offline registration.
  if(await page.getByTestId("fixed-price-grid").count())await page.getByTestId("fixed-price-grid").locator('[data-price="25"]').click();
@@ -34,11 +36,11 @@ const assert=require("node:assert/strict");
  const jpeg=Buffer.from(await page.evaluate(()=>{const c=document.createElement("canvas");c.width=100;c.height=100;c.getContext("2d").fillRect(0,0,100,100);return c.toDataURL("image/jpeg").split(",")[1];}),"base64");
  await page.getByTestId("registration-photo-file").setInputFiles({name:"car.jpg",mimeType:"image/jpeg",buffer:jpeg});await page.getByTestId("registration-captured-photo").waitFor();
  await page.getByTestId("registration-confirm").click();
- await page.getByText("Car registered successfully.",{exact:true}).waitFor();
+ await page.getByText("Saved on this device; waiting for registration confirmation.",{exact:true}).waitFor();
  const getRows=()=>page.evaluate(async()=>{const req=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);return new Promise((resolve,reject)=>{req.onsuccess=()=>{const d=req.result,g=d.transaction("records","readonly").objectStore("records").getAll();g.onsuccess=()=>{d.close();resolve(g.result);};g.onerror=()=>reject(g.error);};req.onerror=()=>reject(req.error);});});
  const before=await getRows();assert.equal(before.length,1);assert.ok(before[0].cipher.length>0);assert.equal(accepted.size,0);
  await page.close();page=await context.newPage();await page.goto(url);
- await page.getByRole("heading",{name:/Register cars/}).waitFor();assert.equal((await getRows())[0].id,before[0].id);
+ await page.getByRole("heading",{name:/Register cars/}).waitFor();await page.getByTestId("worker-main-tabs").waitFor();assert.equal((await getRows())[0].id,before[0].id);
  await context.setOffline(false);
  // First HTTP 200 with no valid receipt must retain the operation. Automatic retry
  // after the backoff must use the very same mutation ID.
