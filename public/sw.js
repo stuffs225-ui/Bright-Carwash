@@ -94,7 +94,7 @@ self.addEventListener("fetch",event=>{
   }));return;
  }
  const publicHashedAsset=url.pathname.startsWith("/_next/static/")&&["script","style","font","image"].includes(request.destination);
- if(!publicHashedAsset||request.headers.has("authorization"))return;
+ if(!publicHashedAsset||request.headers.has("authorization")||request.headers.has("cookie"))return;
  event.respondWith(caches.open(ASSETS_CACHE).then(async cache=>{
   const existing=await cache.match(request);
   if(isUsableAsset(existing,request.destination))return existing;

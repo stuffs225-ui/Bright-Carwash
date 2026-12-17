@@ -20,7 +20,7 @@ function boot(){
     skipWaiting:()=>{},
     clients:{claim:()=>{}},
   };
-  runInNewContext(source,{self,caches,fetch:fetching,URL});
+  runInNewContext(source,{self,caches,fetch:fetching,URL,Request,Response});
   return {listeners,caching,fetching,cache};
 }
 function request(url:string,destination="document",headers=new Headers()){
@@ -61,19 +61,28 @@ describe("Carwash worker service worker private data isolation",()=>{
     expect(caching).not.toHaveBeenCalled();
     expect(cache.match).toHaveBeenCalledWith("/offline-manager.html");
   });
-  it("never stores shared worker bearer URLs and serves the public offline worker form only when disconnected",async()=>{
+  it("never stores a worker bearer URL; disconnected navigation transfers to the shared public shell",async()=>{
     const {listeners,cache,fetching,caching}=boot();
-    const link="https://carwash.example/w/"+"a".repeat(64);
+    const token="a".repeat(64),link="https://carwash.example/w/"+token;
     fetching.mockRejectedValueOnce(Error("offline"));
-    const offline={status:200,body:"public worker shell"};
-    cache.match.mockResolvedValueOnce(offline);
     const respondWith=vi.fn();
     listeners.get("fetch")?.({request:{...request(link),mode:"navigate"},respondWith});
-    expect(respondWith).toHaveBeenCalledTimes(1);
-    expect(await respondWith.mock.calls[0][0]).toBe(offline);
-    expect(cache.match).toHaveBeenCalledWith("/offline-worker.html");
+    const response=await respondWith.mock.calls[0][0] as Response;
+    const html=await response.text();
+    expect(html).toContain('/w/offline#');
+    expect(html).not.toContain(token);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(cache.match).not.toHaveBeenCalled();
     expect(caching).not.toHaveBeenCalled();
     expect(fetching).toHaveBeenCalledTimes(1);
+    fetching.mockRejectedValueOnce(Error("offline"));
+    const shell={status:200,body:"shared public app shell"};
+    cache.match.mockResolvedValueOnce(shell);
+    respondWith.mockClear();
+    listeners.get("fetch")?.({request:{...request("https://carwash.example/w/offline"),mode:"navigate"},respondWith});
+    expect(await respondWith.mock.calls[0][0]).toBe(shell);
+    expect(cache.match).toHaveBeenCalledWith("/w/offline");
+    expect(caching).not.toHaveBeenCalled();
   });
   it("serves only the generic cached offline JavaScript asset, not data APIs",async()=>{
     const {listeners,cache,caching}=boot();
