@@ -22,7 +22,16 @@ const assert=require("node:assert/strict");
  await page.waitForFunction(async()=>{const req=indexedDB.open("bright-carwash-worker-encrypted-outbox-v1",2);return new Promise(resolve=>{req.onsuccess=()=>{const d=req.result,g=d.transaction("catalogs","readonly").objectStore("catalogs").count();g.onsuccess=()=>{d.close();resolve(g.result>0);};};req.onerror=()=>resolve(false);});});
  await context.setOffline(true);await page.close();
  page=await context.newPage();await page.goto(url);
- await page.getByRole("heading",{name:/Register cars/}).waitFor();assert.equal(new URL(page.url()).pathname,"/w/offline");
+ await page.getByRole("heading",{name:/Register cars/}).waitFor();
+ // Chromium can reuse the original document from its own navigation cache.
+ // Either document must mount the identical React controls. Explicitly open
+ // the uncached, token-free shell as well while the network remains offline.
+ assert.equal(await page.evaluate(()=>navigator.onLine),false);
+ await page.getByTestId("worker-main-tabs").waitFor();
+ if(new URL(page.url()).pathname!=="/w/offline")await page.goto("http://localhost:3000/w/offline#"+token);
+ await page.getByTestId("worker-main-tabs").waitFor();
+ assert.equal(new URL(page.url()).pathname,"/w/offline");
+ assert.equal(await page.evaluate(()=>navigator.onLine),false);
  await page.getByTestId("worker-main-tabs").waitFor();assert.equal(await page.locator("#worker-settings-tab").count(),0);await page.getByRole("button",{name:"Small car",exact:true}).click();
  // The browser may reuse the application shell and hashed assets instead of
  // the public fallback; both must support durable offline registration.
